@@ -1,21 +1,25 @@
 import { useMemo, useState } from 'react'
-import { EXERCISES } from '../../config/exercises'
+import { allExercises } from '../../config/exercises'
+import { useCustomExercises } from '../../db/library'
 import { Sheet } from '../../ui/Sheet'
 
 export function ExercisePicker(props: {
   open: boolean
   taken: string[]
+  title?: string
   onPick: (id: string) => void
   onClose: () => void
 }) {
   const [q, setQ] = useState('')
+  const custom = useCustomExercises()
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return EXERCISES.filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.group.toLowerCase().includes(needle))
-  }, [q])
+    return allExercises().filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.group.toLowerCase().includes(needle))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, custom])
 
   return (
-    <Sheet open={props.open} title="Übung hinzufügen" onClose={props.onClose}>
+    <Sheet open={props.open} title={props.title ?? 'Übung hinzufügen'} onClose={props.onClose}>
       <input
         className="text-input"
         placeholder="Suchen, z. B. Brust oder Kniebeuge"

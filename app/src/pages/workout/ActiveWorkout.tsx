@@ -8,7 +8,7 @@ import { useQuestSnapshot } from '../../db/history'
 import { useProfile } from '../../db/settings'
 import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
 import {
-  addExerciseToWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
+  addExerciseToWorkout, swapExerciseInWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
   useExerciseHistory, useStreak, useToday, useWorkoutSets,
 } from '../../db/workouts'
 import { levelFromXp } from '../../game/level'
@@ -39,6 +39,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const streak = useStreak()
   const boss = useQuestSnapshot(useToday())?.boss
   const [hit, setHit] = useState<{ id: number; text: string } | null>(null)
+  const [swap, setSwap] = useState(false)
 
   const [idx, setIdx] = useState(0)
   const count = workout.exerciseIds.length
@@ -198,6 +199,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             <h1>{ex ? ex.name : 'Noch keine Übung'}</h1>
           </div>
           <div className="header-right">
+            {ex && (
+              <button className="icon-btn small" aria-label="Übung ersetzen" onClick={() => setSwap(true)}>⇄</button>
+            )}
             <span className="num" style={{ color: 'var(--cyan)', fontSize: 24 }} aria-label="Trainingsdauer">
               {formatClock(elapsed)}
             </span>
@@ -380,6 +384,18 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             setRest(null)
           })
           setPicker(false)
+        }}
+      />
+
+      <ExercisePicker
+        open={swap}
+        title={`${ex?.name ?? 'Übung'} ersetzen durch`}
+        taken={workout.exerciseIds}
+        onClose={() => setSwap(false)}
+        onPick={(id) => {
+          if (exId) void swapExerciseInWorkout(wid, exId, id)
+          setSwap(false)
+          setRest(null)
         }}
       />
 

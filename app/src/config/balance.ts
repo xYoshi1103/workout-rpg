@@ -196,6 +196,28 @@ export const STATS = {
 export const STAT_CURVE_EXP = 0.7
 export type StatId = keyof typeof STATS
 
+/**
+ * Deload-Hinweis (nur ein Vorschlag, nie Pflicht, nie mit Nachteilen für Streak oder XP).
+ * Wer eine leichte Woche einlegt, verliert keine Streak: Die geplanten Einheiten bleiben bestehen,
+ * es wird nur das Gewicht verringert.
+ */
+export const DELOAD = {
+  /** So viele volle Wochen am Stück ohne leichte Woche lösen den Hinweis aus */
+  weeksBeforeHint: 6,
+  /** Eine Woche gilt als leicht, wenn ihr Volumen unter diesem Anteil des Schnitts liegt */
+  lightWeekShare: 0.7,
+  /** Leistungsdelle: letzte Einheiten gegen die davor, bei mindestens so vielen Einheiten */
+  recentSessions: 2,
+  baselineSessions: 3,
+  minSessions: 5,
+  dropShare: 0.05,
+  minDroppedLifts: 2,
+  /** Empfohlenes Gewicht in der Deload-Woche (Anteil der gewohnten Last) */
+  suggestedLoad: 0.6,
+  /** Hinweis nach "Später" so viele Tage ausblenden */
+  snoozeDays: 14,
+} as const
+
 /** Disziplin-Punkte je Ereignis */
 export const DISCIPLINE = { perWorkout: 40, perQuest: 30, perBestStreakDay: 4 }
 /** Sätze mit so vielen Wiederholungen füttern zusätzlich Ausdauer (Anteil der Satz-XP) */

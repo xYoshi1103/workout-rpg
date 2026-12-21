@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { ALMOST_THERE, BACKUP_REMINDER_DAYS, STATS, type StatId } from '../config/balance'
 import { backupDue } from '../db/backup'
+import { db } from '../db/db'
 import { useMetrics, useQuestSnapshot, useStatPoints } from '../db/history'
 import { useActiveWorkout, useStreak, useToday, useWorkoutCount } from '../db/workouts'
 import { downloadBackup } from '../ui/DataSection'
@@ -11,7 +12,9 @@ import { levelFromXp, nextRank, rankForLevel } from '../game/level'
 import { currentTitle, rewardState } from '../game/rewards'
 import { plannedSessionFor } from '../game/plan'
 import { STAT_IDS, statValue } from '../game/stats'
-import { fmtInt, formatVolume } from '../lib/format'
+import { fmt, fmtInt, formatVolume } from '../lib/format'
+import { DELOAD } from '../config/balance'
+import { snoozeDeload, useDeload } from '../db/insights'
 import { fmtQuestValue } from '../lib/questText'
 import { QuestRow } from '../ui/QuestRow'
 import { FlameIcon, Ring } from '../ui/Ring'
@@ -43,6 +46,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const dayNo = useToday()
   const snap = useQuestSnapshot(dayNo)
   const stats = useStatPoints()
+  const deload = useDeload(dayNo)
   const ach = useMetrics()
   const streakDays = streak?.days ?? 0
   const streakText = `${streakDays} ${streakDays === 1 ? 'Tag' : 'Tage'}`
@@ -107,6 +111,17 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         </motion.section>
       )}
 
+      {deload?.suggest && (
+        <motion.section className="card deload" {...rise(2)} role="status">
+          <strong>Zeit für eine leichte Woche?</strong>
+          <div className="muted" style={{ fontSize: 14, margin: '4px 0 10px' }}>
+            {deload.reasons.join(' · ')}. Probier diese Woche etwa {Math.round(DELOAD.suggestedLoad * 100)} % deiner üblichen Gewichte.
+            Deine Streak und Quests laufen ganz normal weiter, du trainierst nur leichter.
+          </div>
+          <button className="btn-ghost small" onClick={() => void snoozeDeload(db, dayNo)}>Später erinnern</button>
+        </motion.section>
+      )}
+
       <motion.section className="card" {...rise(2)}>
         <div className="card-row">
           <span className="eyebrow">Tages-Quest</span>
@@ -162,31 +177,34 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
           return (
             <div className="stat" key={id} aria-label={`${STATS[id].label}: ${v}`}>
               <span className="eyebrow" aria-hidden="true">{STATS[id].short}</span>
-              <span className="num" style={{ color: STAT_COLOR[id] }}>{v}</span>
+              <span className="num" style={{ color: STAT_COLOR[id] }}>{fmt(v)}</span>
             </div>
           )
         })}
       </motion.section>
 
-      <motion.button className="card link-card" {...rise(5)} onClick={() => nav('/erfolge')}>
-        <div>
+      <motion.div className="tiles" {...rise(5)}>
+        <button className="card tile" onClick={() => nav('/fortschritt')}>
+          <strong>Fortschritt</strong>
+          <span className="muted" style={{ fontSize: 13 }}>Diagramme je Woche und Übung</span>
+        </button>
+        <button className="card tile" onClick={() => nav('/uebungen')}>
+          <strong>Übungen und Pläne</strong>
+          <span className="muted" style={{ fontSize: 13 }}>Bibliothek, Übungen tauschen</span>
+        </button>
+        <button className="card tile" onClick={() => nav('/erfolge')}>
           <strong>Abzeichen und Ränge</strong>
-          <div className={close ? 'almost' : 'muted'} style={{ fontSize: 14, textAlign: 'left' }}>
+          <span className={close ? 'almost' : 'muted'} style={{ fontSize: 13 }}>
             {close
-              ? `Fast geschafft: ${close.def.name} (${fmtInt(Math.floor(close.share * close.def.threshold))} von ${fmtInt(close.def.threshold)})`
-              : `${unlockedCount} Abzeichen freigeschaltet`}
-          </div>
-        </div>
-        <span aria-hidden="true" className="muted">›</span>
-      </motion.button>
-
-      <motion.button className="card link-card" {...rise(5)} onClick={() => nav('/belohnungen')}>
-        <div>
+              ? `Fast: ${close.def.name} (${fmtInt(Math.floor(close.share * close.def.threshold))}/${fmtInt(close.def.threshold)})`
+              : `${unlockedCount} freigeschaltet`}
+          </span>
+        </button>
+        <button className="card tile" onClick={() => nav('/belohnungen')}>
           <strong>Belohnungen</strong>
-          <div className="muted" style={{ fontSize: 14, textAlign: 'left' }}>Farbthemen, Titel und Freezes</div>
-        </div>
-        <span aria-hidden="true" className="muted">›</span>
-      </motion.button>
+          <span className="muted" style={{ fontSize: 13 }}>Farben, Titel, Freezes</span>
+        </button>
+      </motion.div>
 
       {backupDue(s.lastBackupAt, workoutCount > 0, BACKUP_REMINDER_DAYS) && (
         <motion.section className="card backup-note" {...rise(5)} role="status">

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
+import { syncCustomExercises } from './library'
 import { backfillXp, ensurePlanHistory, unlockAchievements } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { Profile, Settings } from './types'
@@ -16,6 +17,7 @@ export async function ensureDefaults(): Promise<void> {
       await db.profile.put({ id: 'main', xp: 0, createdAt: Date.now() })
     }
   })
+  await syncCustomExercises(db)
   await ensurePlanHistory(db)
   await backfillXp(db)
   // Abzeichen für schon vorhandene Daten still nachtragen (ohne Feier)

@@ -33,6 +33,8 @@ export interface Profile {
   /** Gewähltes Farbthema und Titel (siehe config/rewards.ts), fehlt = Standard */
   theme?: string
   title?: string
+  /** Deload-Hinweis ist bis zu diesem Tag (Tageszahl) ausgeblendet */
+  deloadSnoozeDay?: number
 }
 
 /** Ab `day` galten diese Trainingstage. So wirken Planänderungen nie rückwirkend. */
@@ -92,6 +94,12 @@ export interface AchievementEntry {
   id: string
   unlockedAt: number
   workoutId?: number
+}
+
+/** Eigene Übungsliste einer Einheit (ersetzt die Vorlage aus config/exercises.ts). */
+export interface TemplateRecord {
+  session: string
+  exerciseIds: string[]
 }
 
 /** XP-Protokoll: Jede Gutschrift ist nachvollziehbar und kann zurückgenommen werden. */

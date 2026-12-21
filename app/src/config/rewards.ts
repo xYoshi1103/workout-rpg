@@ -41,10 +41,12 @@ export const TITLE_MIN_RARITY = 'rare' as const
  */
 export const FREEZE_REWARDS: ReadonlyArray<{ rank: number }> = [{ rank: 2 }, { rank: 5 }, { rank: 8 }]
 
-/** Funktionen, die mit der Zeit freigespielt werden (Level). Die Seiten dazu folgen in Phase 5 und 6. */
-export const FEATURE_UNLOCKS: ReadonlyArray<{ id: string; name: string; text: string; level: number }> = [
-  { id: 'custom-exercises', name: 'Eigene Übungen', text: 'Übungen selbst anlegen und austauschen.', level: 5 },
-  { id: 'plan-editor', name: 'Plan-Editor', text: 'Eigene Trainingspläne bauen und anpassen.', level: 8 },
+/**
+ * Funktionen, die mit der Zeit freigespielt werden (Level). `live` = schon eingebaut.
+ * Übungen austauschen und Pläne anpassen ist von Anfang an frei, nur das Anlegen eigener Übungen wartet bis Level 5.
+ */
+export const FEATURE_UNLOCKS: ReadonlyArray<{ id: string; name: string; text: string; level: number; live?: boolean }> = [
+  { id: 'custom-exercises', name: 'Eigene Übungen', text: 'Eigene Übungen anlegen und bearbeiten.', level: 5, live: true },
   { id: 'weekly-review', name: 'Wochenrückblick', text: 'Rückblick auf deine Woche mit Highlights.', level: 10 },
   { id: 'monthly-review', name: 'Monatsrückblick', text: 'Auswertung des Monats samt Boss-Bilanz.', level: 15 },
   { id: 'seasons', name: 'Saisons', text: 'Saisonziele mit eigenen Abzeichen.', level: 25 },

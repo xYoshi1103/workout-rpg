@@ -2,7 +2,10 @@ import { MotionConfig } from 'framer-motion'
 import { useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useProfile, useSettings, useUnlockedIds } from './db/settings'
+import { useCustomExercises } from './db/library'
 import { levelFromXp } from './game/level'
+import { ExercisesPage } from './pages/Exercises'
+import { ProgressPage } from './pages/Progress'
 import { activeTheme, rewardState } from './game/rewards'
 import { RewardsPage } from './pages/Rewards'
 import { AchievementsPage } from './pages/Achievements'
@@ -20,6 +23,7 @@ export default function App() {
     document.documentElement.classList.toggle('reduce-motion', !!settings?.reduceMotion)
   }, [settings?.reduceMotion])
 
+  useCustomExercises() // hält die Liste eigener Übungen aktuell (auch nach Backup-Import)
   const unlocked = useUnlockedIds()
   const level = levelFromXp(profile?.xp ?? 0).level
   const accent = activeTheme(profile?.theme, rewardState(level, unlocked ?? new Set())).color
@@ -39,6 +43,8 @@ export default function App() {
             <Route path="/" element={<Dashboard settings={settings} profile={profile} />} />
             <Route path="/einstellungen" element={<SettingsPage settings={settings} />} />
             <Route path="/erfolge" element={<AchievementsPage profile={profile} />} />
+            <Route path="/fortschritt" element={<ProgressPage settings={settings} />} />
+            <Route path="/uebungen" element={<ExercisesPage settings={settings} profile={profile} />} />
             <Route path="/belohnungen" element={<RewardsPage profile={profile} />} />
             <Route path="/workout" element={<WorkoutRoute settings={settings} />} />
             <Route path="/workout/fertig/:id" element={<Summary settings={settings} />} />

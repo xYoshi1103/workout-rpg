@@ -309,6 +309,25 @@ h2 { font-size: 22px; }
 .badge-card.on { border-color: var(--rarity); background: color-mix(in srgb, var(--rarity) 10%, var(--card)); }
 .badge-card:not(.on) { opacity: 0.85; }
 
+/* Diagramme, Pläne, Formulare */
+.chart { width: 100%; height: auto; display: block; }
+.chart-label { fill: var(--muted); font-size: 10px; }
+.chart-value { fill: var(--text); font-size: 11px; font-weight: 700; }
+.stat-line { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; margin: 12px 0 6px; }
+.stat-line > div { display: flex; flex-direction: column; gap: 2px; }
+.stat-line .muted { font-size: 12px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.error-text { color: var(--pink); font-weight: 600; }
+.plan-card { display: flex; flex-direction: column; gap: 10px; }
+.plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.plan-row > div:first-child { flex: 1 1 100%; }
+.plan-row .btn-ghost.small { flex: 1; }
+.icon-btn.small { width: 44px; height: 44px; flex: none; }
+.icon-btn:disabled { opacity: 0.35; }
+.deload { border-color: var(--orange); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; min-height: 78px; color: var(--text); }
+
 /* Belohnungen */
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 .theme-card {

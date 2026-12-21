@@ -13,6 +13,8 @@ export interface Exercise {
   bodyKg?: number
   /** Haltezeit in Sekunden statt Wiederholungen */
   timed?: boolean
+  /** Von dir angelegt (nicht Teil der eingebauten Bibliothek) */
+  custom?: boolean
 }
 
 const e = (id: string, name: string, type: ExerciseType, group: Exercise['group'], startKg: number, stepKg = 2.5, extra: Partial<Exercise> = {}): Exercise => ({
@@ -59,10 +61,25 @@ export const EXERCISES: Exercise[] = [
 
 export const EXERCISE_BY_ID: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((x) => [x.id, x]))
 
+/** Eigene Übungen aus der Datenbank. Wird beim Start und bei jeder Änderung neu gesetzt (siehe App.tsx). */
+let custom: Exercise[] = []
+const customById = new Map<string, Exercise>()
+
+export function setCustomExercises(list: readonly Exercise[]): void {
+  custom = list.map((x) => ({ ...x, custom: true }))
+  customById.clear()
+  for (const x of custom) customById.set(x.id, x)
+}
+
+/** Eingebaute und eigene Übungen. */
+export const allExercises = (): Exercise[] => [...EXERCISES, ...custom]
+
 /** Unbekannte IDs (z. B. aus spaeteren App-Versionen) fuehren nie zum Absturz. */
 export function getExercise(id: string): Exercise {
-  return EXERCISE_BY_ID[id] ?? { id, name: id, type: 'compound', group: 'Brust', stepKg: 2.5, startKg: 20 }
+  return EXERCISE_BY_ID[id] ?? customById.get(id) ?? { id, name: id, type: 'compound', group: 'Brust', stepKg: 2.5, startKg: 20 }
 }
+
+export const EXERCISE_GROUPS: Exercise['group'][] = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Ausdauer', 'Mobility']
 
 /** Vorlagen je Einheit. Eigene Split-Namen starten leer und werden per "Uebung hinzufuegen" gefuellt. */
 export const SESSION_TEMPLATES: Record<string, string[]> = {

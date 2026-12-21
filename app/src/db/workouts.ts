@@ -1,16 +1,28 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { SESSION_TEMPLATES } from '../config/exercises'
 import { computeStreak, type StreakInfo } from '../game/streak'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
 import { freezeBonus } from './history'
+import { getTemplate } from './library'
 import { addSet, completeWorkout, createWorkout, removeSet, removeWorkout } from './progress'
 import type { SetRecord, WorkoutRecord } from './types'
 
 export const FREE_SESSION = 'Freies Training'
 
-export const startWorkout = (session: string) => createWorkout(db, session, [...(SESSION_TEMPLATES[session] ?? [])])
+export const startWorkout = async (session: string) => createWorkout(db, session, await getTemplate(db, session))
+
+/** Ersetzt eine Übung im laufenden Workout. Schon geloggte Sätze bleiben bei der alten Übung. */
+export async function swapExerciseInWorkout(workoutId: number, oldId: string, newId: string): Promise<void> {
+  await db.transaction('rw', db.workouts, async () => {
+    const w = await db.workouts.get(workoutId)
+    if (!w || oldId === newId) return
+    const ids = w.exerciseIds.includes(newId)
+      ? w.exerciseIds.filter((x) => x !== oldId)
+      : w.exerciseIds.map((x) => (x === oldId ? newId : x))
+    await db.workouts.update(workoutId, { exerciseIds: ids })
+  })
+}
 export const logSet = (s: Omit<SetRecord, 'id' | 'loggedAt' | 'prs'>) => addSet(db, s)
 export const deleteSet = (id: number) => removeSet(db, id)
 export const finishWorkout = (id: number) => completeWorkout(db, id)

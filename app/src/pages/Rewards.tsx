@@ -109,12 +109,12 @@ export function RewardsPage({ profile }: { profile: Profile }) {
                 <div className="muted" style={{ fontSize: 13 }}>{f.text}</div>
               </div>
               <span className="muted num" style={{ fontSize: 13, whiteSpace: 'nowrap' }}>
-                {level >= f.level ? 'Bereit' : `Level ${f.level}`}
+                {level < f.level ? `Level ${f.level}` : f.live ? 'Freigeschaltet' : 'Kommt bald'}
               </span>
             </div>
           ))}
         </div>
-        <p className="muted" style={{ fontSize: 13 }}>Diese Funktionen kommen in den nächsten Phasen und sind dann ab dem genannten Level nutzbar.</p>
+        <p className="muted" style={{ fontSize: 13 }}>Funktionen, die noch „Kommt bald“ zeigen, folgen in den nächsten Phasen und sind dann ab dem genannten Level nutzbar.</p>
       </section>
     </div>
   )
