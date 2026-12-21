@@ -1,24 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
-import { DEFAULT_REST, DEFAULT_SPREAD } from '../config/defaults'
 import { db } from './db'
+import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { Profile, Settings } from './types'
 
-export const DEFAULT_SETTINGS: Settings = {
-  id: 'main',
-  onboarded: false,
-  focus: 'gym',
-  goal: 'muscle',
-  trainingDays: DEFAULT_SPREAD[4],
-  split: 'ppl',
-  customSessions: [],
-  weightUnit: 'kg',
-  distanceUnit: 'km',
-  restSeconds: { ...DEFAULT_REST },
-  reduceMotion: false,
-  haptics: true,
-  sound: false,
-}
+export { DEFAULT_SETTINGS }
 
 /** Beim App-Start: fehlende Datensaetze anlegen, nichts ueberschreiben. */
 export async function ensureDefaults(): Promise<void> {

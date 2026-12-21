@@ -1,8 +1,15 @@
 import { motion } from 'framer-motion'
 
 /** Fortschrittsring mit animiertem Fuellstand (0..1). */
-export function Ring(props: { progress: number; size?: number; stroke?: number; color?: string; children?: React.ReactNode }) {
-  const { progress, size = 132, stroke = 14, color = 'var(--lime)' } = props
+export function Ring(props: {
+  progress: number
+  size?: number
+  stroke?: number
+  color?: string
+  fontSize?: number
+  children?: React.ReactNode
+}) {
+  const { progress, size = 132, stroke = 14, color = 'var(--lime)', fontSize } = props
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   return (
@@ -23,7 +30,7 @@ export function Ring(props: { progress: number; size?: number; stroke?: number; 
           transition={{ duration: 0.9, ease: 'easeOut' }}
         />
       </svg>
-      <div className="ring-center">{props.children}</div>
+      <div className="ring-center" style={fontSize ? { fontSize } : undefined}>{props.children}</div>
     </div>
   )
 }

@@ -23,6 +23,36 @@ export function formatDuration(sec: number): string {
   return m > 0 ? (s ? `${m} min ${s} s` : `${m} min`) : `${s} s`
 }
 
+/** kg (intern) -> Anzeigewert in der gewaehlten Einheit (lb auf 0,5 gerundet). */
+export function toDisplayWeight(kg: number, unit: WeightUnit): number {
+  return unit === 'kg' ? Math.round(kg * 100) / 100 : Math.round((kg / KG_PER_LB) * 2) / 2
+}
+export function fromDisplayWeight(v: number, unit: WeightUnit): number {
+  return unit === 'kg' ? v : v * KG_PER_LB
+}
+export const weightStepDisplay = (stepKg: number, unit: WeightUnit) => (unit === 'kg' ? stepKg : stepKg <= 1 ? 2.5 : 5)
+
+export function formatWeight(kg: number, unit: WeightUnit): string {
+  return `${fmt(toDisplayWeight(kg, unit))} ${unit}`
+}
+
+export function formatClock(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+
+/** Pace aus Sekunden pro km, Anzeige als m:ss /km bzw. /mi. */
+export function formatPace(secPerKm: number, unit: DistanceUnit): string {
+  if (!secPerKm) return '–'
+  const sec = Math.round(unit === 'km' ? secPerKm : secPerKm * KM_PER_MI)
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} /${unit}`
+}
+export const kmToDisplay = (km: number, unit: DistanceUnit) => (unit === 'km' ? km : km / KM_PER_MI)
+export const displayToKm = (v: number, unit: DistanceUnit) => (unit === 'km' ? v : v * KM_PER_MI)
+
 export function daysLeftInMonth(d = new Date()): number {
   const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
   return last - d.getDate()

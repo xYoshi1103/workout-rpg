@@ -1,6 +1,9 @@
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { BOSS_START, QUEST_START, weeklyScale } from '../config/balance'
+import { BACKUP_REMINDER_DAYS, BOSS_START, QUEST_START, weeklyScale } from '../config/balance'
+import { backupDue } from '../db/backup'
+import { useActiveWorkout, useWorkoutCount } from '../db/workouts'
+import { downloadBackup } from '../ui/DataSection'
 import type { Profile, Settings } from '../db/types'
 import { levelFromXp, nextRank, titleForLevel } from '../game/level'
 import { plannedSessionFor } from '../game/plan'
@@ -24,6 +27,8 @@ const rise = (i: number) => ({
 
 export function Dashboard({ settings: s, profile }: { settings: Settings; profile: Profile }) {
   const nav = useNavigate()
+  const active = useActiveWorkout()
+  const workoutCount = useWorkoutCount()
   const lv = levelFromXp(profile.xp)
   const next = nextRank(lv.level)
   const today = plannedSessionFor(new Date(), s)
@@ -118,9 +123,19 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         ))}
       </motion.section>
 
+      {backupDue(s.lastBackupAt, workoutCount > 0, BACKUP_REMINDER_DAYS) && (
+        <motion.section className="card backup-note" {...rise(5)} role="status">
+          <div>
+            <strong>Zeit für ein Backup</strong>
+            <div className="muted" style={{ fontSize: 14 }}>Deine Daten liegen nur auf diesem Gerät.</div>
+          </div>
+          <button className="btn-ghost small" onClick={() => void downloadBackup()}>Sichern</button>
+        </motion.section>
+      )}
+
       <div className="footer-actions">
         <button className="btn-primary" onClick={() => nav('/workout')}>
-          Workout starten
+          {active ? 'Workout fortsetzen' : 'Workout starten'}
         </button>
       </div>
     </div>

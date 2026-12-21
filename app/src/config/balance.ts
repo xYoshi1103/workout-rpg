@@ -37,6 +37,9 @@ export const RANKS: ReadonlyArray<{ fromLevel: number; title: string }> = [
   { fromLevel: 90, title: 'Titan' },
 ]
 
+/** Nach so vielen Tagen ohne Backup erinnert die App (sobald es Daten gibt). */
+export const BACKUP_REMINDER_DAYS = 14
+
 /** Startwerte fuer Quests/Boss (die ersten 2 Wochen, bevor adaptiv gerechnet wird). */
 export const QUEST_START = {
   /** Tages-Quest Gym: Gesamtvolumen pro Einheit in kg */

@@ -1,0 +1,83 @@
+import { useRef, useState } from 'react'
+import { backupFileName, buildBackup, parseBackup, restoreBackup, type BackupFile } from '../db/backup'
+import { db } from '../db/db'
+import { updateSettings } from '../db/settings'
+import type { Settings } from '../db/types'
+import { Section } from './controls'
+import { Sheet } from './Sheet'
+
+/** Laedt ein JSON-Backup herunter und merkt sich den Zeitpunkt. */
+export async function downloadBackup(): Promise<void> {
+  const file = await buildBackup(db)
+  const blob = new Blob([JSON.stringify(file)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = backupFileName()
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  await updateSettings({ lastBackupAt: Date.now() })
+}
+
+export function DataSection({ s }: { s: Settings }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [pending, setPending] = useState<BackupFile | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const last = s.lastBackupAt
+    ? new Date(s.lastBackupAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })
+    : 'noch nie'
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return
+    try {
+      setPending(parseBackup(await f.text()))
+      setMsg(null)
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Import fehlgeschlagen.' })
+    }
+    if (input.current) input.current.value = ''
+  }
+
+  return (
+    <Section title="Daten & Backup" hint="Deine Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig.">
+      <div className="card">
+        <div className="muted" style={{ marginBottom: 12 }}>Letztes Backup: <strong style={{ color: 'var(--text)' }}>{last}</strong></div>
+        <div className="choices">
+          <button className="btn-ghost" onClick={() => void downloadBackup().then(() => setMsg({ ok: true, text: 'Backup wurde heruntergeladen.' }))}>
+            Backup exportieren (JSON)
+          </button>
+          <button className="btn-ghost" onClick={() => input.current?.click()}>Backup importieren</button>
+          <input ref={input} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Backup-Datei wählen" onChange={(e) => void onFile(e.target.files?.[0])} />
+        </div>
+        {msg && <div role="status" style={{ marginTop: 12, color: msg.ok ? 'var(--lime)' : 'var(--pink)' }}>{msg.text}</div>}
+      </div>
+
+      <Sheet open={!!pending} title="Backup einspielen?" onClose={() => setPending(null)}>
+        <p className="muted" style={{ margin: 0 }}>
+          Sicherung vom {pending ? new Date(pending.exportedAt).toLocaleDateString('de-DE') : ''} mit{' '}
+          {pending?.tables.workouts?.length ?? 0} Workouts. Alle aktuellen Daten auf diesem Gerät werden ersetzt.
+          Exportiere vorher ein Backup, falls du den jetzigen Stand behalten willst.
+        </p>
+        <button
+          className="btn-primary"
+          style={{ minHeight: 56 }}
+          onClick={async () => {
+            try {
+              if (pending) await restoreBackup(db, pending)
+              setMsg({ ok: true, text: 'Backup eingespielt.' })
+            } catch {
+              setMsg({ ok: false, text: 'Import fehlgeschlagen. Deine bisherigen Daten sind unverändert.' })
+            }
+            setPending(null)
+          }}
+        >
+          Daten ersetzen
+        </button>
+        <button className="btn-ghost" onClick={() => setPending(null)}>Abbrechen</button>
+      </Sheet>
+    </Section>
+  )
+}

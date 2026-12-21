@@ -1,0 +1,67 @@
+import type { ExerciseType } from '../db/types'
+
+export interface Exercise {
+  id: string
+  name: string
+  type: ExerciseType
+  group: 'Brust' | 'Rücken' | 'Schultern' | 'Arme' | 'Beine' | 'Core' | 'Ausdauer'
+  /** Schrittweite der +/- Buttons in kg */
+  stepKg: number
+  /** Startgewicht, wenn es noch keine Historie gibt (kg) */
+  startKg: number
+}
+
+const e = (id: string, name: string, type: ExerciseType, group: Exercise['group'], startKg: number, stepKg = 2.5): Exercise => ({
+  id, name, type, group, startKg, stepKg,
+})
+
+/** Eingebaute Uebungen. Die vollstaendige Bibliothek mit eigenen Uebungen folgt in Phase 5. */
+export const EXERCISES: Exercise[] = [
+  e('bankdruecken', 'Bankdrücken', 'compound', 'Brust', 40),
+  e('schraegbank', 'Schrägbankdrücken', 'compound', 'Brust', 30),
+  e('kurzhantel-bank', 'Kurzhantel-Bankdrücken', 'compound', 'Brust', 20),
+  e('fliegende', 'Fliegende', 'isolation', 'Brust', 10, 1),
+  e('dips', 'Dips', 'compound', 'Brust', 0, 2.5),
+  e('rudern', 'Langhantelrudern', 'compound', 'Rücken', 40),
+  e('latziehen', 'Latziehen', 'compound', 'Rücken', 40, 5),
+  e('klimmzuege', 'Klimmzüge', 'compound', 'Rücken', 0, 2.5),
+  e('kabelrudern', 'Kabelrudern', 'compound', 'Rücken', 35, 5),
+  e('face-pulls', 'Face Pulls', 'isolation', 'Rücken', 15, 2.5),
+  e('schulterdruecken', 'Schulterdrücken', 'compound', 'Schultern', 30),
+  e('seitheben', 'Seitheben', 'isolation', 'Schultern', 8, 1),
+  e('reverse-fly', 'Reverse Fly', 'isolation', 'Schultern', 8, 1),
+  e('bizepscurls', 'Bizepscurls', 'isolation', 'Arme', 12, 1),
+  e('hammercurls', 'Hammercurls', 'isolation', 'Arme', 12, 1),
+  e('trizepsdruecken', 'Trizepsdrücken', 'isolation', 'Arme', 20, 2.5),
+  e('french-press', 'French Press', 'isolation', 'Arme', 20, 2.5),
+  e('kniebeuge', 'Kniebeuge', 'compound', 'Beine', 50),
+  e('rdl', 'Rumänisches Kreuzheben', 'compound', 'Beine', 50),
+  e('kreuzheben', 'Kreuzheben', 'compound', 'Beine', 60),
+  e('beinpresse', 'Beinpresse', 'compound', 'Beine', 80, 5),
+  e('ausfallschritte', 'Ausfallschritte', 'compound', 'Beine', 20),
+  e('beinbeuger', 'Beinbeuger', 'isolation', 'Beine', 30, 2.5),
+  e('beinstrecker', 'Beinstrecker', 'isolation', 'Beine', 30, 2.5),
+  e('wadenheben', 'Wadenheben', 'isolation', 'Beine', 40, 5),
+  e('plank', 'Unterarmstütz', 'core', 'Core', 0, 0),
+  e('hanging-leg-raise', 'Beinheben hängend', 'core', 'Core', 0, 0),
+  e('cable-crunch', 'Cable Crunch', 'core', 'Core', 20, 2.5),
+  e('lauf', 'Lauf', 'run', 'Ausdauer', 0, 0),
+]
+
+export const EXERCISE_BY_ID: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((x) => [x.id, x]))
+
+/** Unbekannte IDs (z. B. aus spaeteren App-Versionen) fuehren nie zum Absturz. */
+export function getExercise(id: string): Exercise {
+  return EXERCISE_BY_ID[id] ?? { id, name: id, type: 'compound', group: 'Brust', stepKg: 2.5, startKg: 20 }
+}
+
+/** Vorlagen je Einheit. Eigene Split-Namen starten leer und werden per "Uebung hinzufuegen" gefuellt. */
+export const SESSION_TEMPLATES: Record<string, string[]> = {
+  Push: ['bankdruecken', 'schraegbank', 'schulterdruecken', 'seitheben', 'trizepsdruecken'],
+  Pull: ['klimmzuege', 'rudern', 'latziehen', 'face-pulls', 'bizepscurls'],
+  Beine: ['kniebeuge', 'rdl', 'beinpresse', 'beinbeuger', 'wadenheben'],
+  Ganzkörper: ['kniebeuge', 'bankdruecken', 'rudern', 'schulterdruecken', 'plank'],
+  Oberkörper: ['bankdruecken', 'rudern', 'schulterdruecken', 'latziehen', 'bizepscurls', 'trizepsdruecken'],
+  Unterkörper: ['kniebeuge', 'rdl', 'beinpresse', 'beinbeuger', 'wadenheben'],
+  Lauf: ['lauf'],
+}

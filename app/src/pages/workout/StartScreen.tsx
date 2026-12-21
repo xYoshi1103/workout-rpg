@@ -1,0 +1,50 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { plannedSessionFor, sessionRotation } from '../../game/plan'
+import { FREE_SESSION, startWorkout } from '../../db/workouts'
+import type { Settings } from '../../db/types'
+import { Choice } from '../../ui/controls'
+
+export function StartScreen({ settings: s }: { settings: Settings }) {
+  const nav = useNavigate()
+  const today = plannedSessionFor(new Date(), s)
+  const rotation = sessionRotation(s)
+  const options = [...new Set([...rotation, ...(s.focus === 'gym' ? [] : ['Lauf']), FREE_SESSION])]
+  const [session, setSession] = useState(today.session ?? FREE_SESSION)
+
+  return (
+    <div className="app">
+      <header className="header">
+        <div>
+          <div className="eyebrow">{today.isTrainingDay ? `Heute geplant: ${today.session}` : 'Heute ist Ruhetag'}</div>
+          <h1>Workout starten</h1>
+        </div>
+        <button className="icon-btn" aria-label="Zurück" onClick={() => nav('/')}>✕</button>
+      </header>
+      {!today.isTrainingDay && (
+        <div className="preview">Kein geplanter Trainingstag. Du kannst trotzdem trainieren. Deine Streak bleibt davon unberührt.</div>
+      )}
+      <section className="section">
+        <h2>Einheit</h2>
+        <Choice
+          label="Einheit"
+          cols={2}
+          value={session}
+          onChange={setSession}
+          options={options.map((o) => ({ value: o, label: o }))}
+        />
+      </section>
+      <div className="footer-actions">
+        <button
+          className="btn-primary"
+          onClick={async () => {
+            await startWorkout(session)
+            nav('/workout', { replace: true })
+          }}
+        >
+          Los geht{'\u2019'}s
+        </button>
+      </div>
+    </div>
+  )
+}

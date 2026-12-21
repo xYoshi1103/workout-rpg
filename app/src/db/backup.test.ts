@@ -1,0 +1,97 @@
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
+import { describe, expect, it } from 'vitest'
+import { backupDue, backupFileName, buildBackup, parseBackup, restoreBackup } from './backup'
+import { SCHEMA_VERSION, createDb } from './db'
+import { DEFAULT_SETTINGS } from './settings-defaults'
+
+let n = 0
+const fresh = () => createDb(`test-${Date.now()}-${n++}`)
+
+describe('Datenbank-Migration', () => {
+  it('SCHEMA_VERSION entspricht der hoechsten version()', async () => {
+    const d = fresh()
+    await d.open()
+    expect(Math.round(d.verno)).toBe(SCHEMA_VERSION)
+    d.close()
+  })
+
+  it('v1-Daten bleiben beim Update auf v2 erhalten', async () => {
+    const name = `migr-${Date.now()}`
+    const old = new Dexie(name)
+    old.version(1).stores({ settings: 'id', profile: 'id' })
+    await old.table('settings').put({ ...DEFAULT_SETTINGS, onboarded: true, split: 'fullbody' })
+    await old.table('profile').put({ id: 'main', xp: 4321, createdAt: 1 })
+    old.close()
+
+    const d = createDb(name)
+    await d.open()
+    expect((await d.settings.get('main'))?.split).toBe('fullbody')
+    expect((await d.profile.get('main'))?.xp).toBe(4321)
+    expect(await d.sets.count()).toBe(0)
+    d.close()
+  })
+})
+
+describe('Backup', () => {
+  it('Export -> Import stellt alles wieder her', async () => {
+    const a = fresh()
+    await a.settings.put({ ...DEFAULT_SETTINGS, onboarded: true })
+    await a.profile.put({ id: 'main', xp: 999, createdAt: 5 })
+    const wid = await a.workouts.add({ startedAt: 1, endedAt: 2, session: 'Push', exerciseIds: ['bankdruecken'] })
+    await a.sets.add({ workoutId: wid, exerciseId: 'bankdruecken', loggedAt: 3, warmup: false, weightKg: 100, reps: 5 })
+
+    const text = JSON.stringify(await buildBackup(a))
+    const b = fresh()
+    await restoreBackup(b, parseBackup(text))
+
+    expect((await b.profile.get('main'))?.xp).toBe(999)
+    expect(await b.workouts.count()).toBe(1)
+    const s = await b.sets.toArray()
+    expect(s).toHaveLength(1)
+    expect(s[0].weightKg).toBe(100)
+    expect(s[0].workoutId).toBe(wid)
+  })
+
+  it('ersetzt vorhandene Daten komplett', async () => {
+    const a = fresh()
+    await a.profile.put({ id: 'main', xp: 10, createdAt: 1 })
+    const backup = await buildBackup(a)
+    const b = fresh()
+    await b.workouts.add({ startedAt: 1, session: 'X', exerciseIds: [] })
+    await restoreBackup(b, backup)
+    expect(await b.workouts.count()).toBe(0)
+    expect((await b.profile.get('main'))?.xp).toBe(10)
+  })
+
+  it('lehnt falsche, kaputte und zu neue Dateien ab', () => {
+    expect(() => parseBackup('kein json')).toThrow(/JSON/)
+    expect(() => parseBackup('{"foo":1}')).toThrow(/keine Workout-RPG/)
+    expect(() => parseBackup(JSON.stringify({ app: 'workout-rpg', schemaVersion: SCHEMA_VERSION + 1, tables: {} }))).toThrow(/neueren/)
+    expect(() => parseBackup(JSON.stringify({ app: 'workout-rpg', schemaVersion: 1, tables: { sets: 'x' } }))).toThrow(/beschädigt/)
+  })
+
+  it('akzeptiert Sicherungen aelterer Version (fehlende Tabellen = leer)', async () => {
+    const f = parseBackup(JSON.stringify({ app: 'workout-rpg', schemaVersion: 1, exportedAt: 1, tables: { profile: [{ id: 'main', xp: 7, createdAt: 1 }] } }))
+    const d = fresh()
+    await restoreBackup(d, f)
+    expect((await d.profile.get('main'))?.xp).toBe(7)
+    expect(await d.settings.get('main')).toBeTruthy()
+  })
+})
+
+describe('Backup-Erinnerung', () => {
+  const day = 86400000
+  it('nur wenn es Daten gibt', () => {
+    expect(backupDue(null, false, 14)).toBe(false)
+    expect(backupDue(null, true, 14)).toBe(true)
+  })
+  it('nach Ablauf der Frist', () => {
+    const now = 100 * day
+    expect(backupDue(now - 10 * day, true, 14, now)).toBe(false)
+    expect(backupDue(now - 15 * day, true, 14, now)).toBe(true)
+  })
+  it('Dateiname', () => {
+    expect(backupFileName(new Date(2026, 11, 5))).toBe('workout-rpg-backup-2026-12-05.json')
+  })
+})
