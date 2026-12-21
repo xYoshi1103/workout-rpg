@@ -155,13 +155,13 @@ h2 { font-size: 22px; }
 .choice small { color: var(--muted); font-weight: 400; font-size: 13px; }
 .choice[aria-checked='true'] { border-color: var(--lime); background: color-mix(in srgb, var(--lime) 10%, transparent); }
 .choice[aria-checked='true'] small { color: var(--text); }
-.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .day {
   min-height: 52px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card);
   font-family: var(--font-head); font-weight: 700; padding: 0;
 }
 .day[aria-pressed='true'] { background: var(--lime); border-color: var(--lime); color: #0b0d1a; }
-.count-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.count-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .count {
   min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent;
   font-family: var(--font-head); font-weight: 700; color: var(--muted); padding: 0;
@@ -173,6 +173,8 @@ h2 { font-size: 22px; }
   width: 58px; height: 34px; border-radius: 999px; border: 0; padding: 3px; flex: none;
   background: var(--line); position: relative; transition: background 0.15s;
 }
+/* Unsichtbar vergrößerte Tippfläche (mindestens 44 px) */
+.toggle::before { content: ''; position: absolute; inset: -6px -2px; }
 .toggle::after {
   content: ''; position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%;
   background: var(--text); transition: transform 0.15s;
@@ -181,7 +183,7 @@ h2 { font-size: 22px; }
 .toggle[aria-checked='true']::after { transform: translateX(24px); background: #0b0d1a; }
 .stepper { display: inline-flex; align-items: center; gap: 8px; }
 .stepper button {
-  width: 44px; height: 44px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+  flex: none; min-width: 44px; width: 44px; height: 44px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
   font-size: 22px; font-weight: 700; line-height: 1;
 }
 .stepper .num { min-width: 64px; text-align: center; font-weight: 600; }
