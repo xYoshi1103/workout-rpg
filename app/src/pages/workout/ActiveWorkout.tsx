@@ -139,19 +139,20 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     busy.current = true
     setTimeout(() => (busy.current = false), DOUBLE_TAP_MS)
     buzz(s.haptics, 25)
-    const r = await logSet(entry)
+    // Sofortige Rückmeldung, ohne auf die Datenbank zu warten: Blitz, Pausentimer, Aufwärm-Schalter.
     setFlash((f) => f + 1)
-    const damage = isRun ? distanceKm * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
-    if (damage > 0) {
-      setHit({ id: r.setId, text: formatWeight(damage, s.weightUnit) })
-      setTimeout(() => setHit((h) => (h?.id === r.setId ? null : h)), 1200)
-    }
     if (ex.type !== 'run') {
       const base = s.restSeconds[ex.type]
       const sec = warmup ? Math.min(base, 60) : base
       setRest({ endsAt: Date.now() + sec * 1000, total: sec })
     }
+    const damage = isRun ? distanceKm * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
     setWarmup(false)
+    const r = await logSet(entry)
+    if (damage > 0) {
+      setHit({ id: r.setId, text: formatWeight(damage, s.weightUnit) })
+      setTimeout(() => setHit((h) => (h?.id === r.setId ? null : h)), 1200)
+    }
     const leveled = levelFromXp(r.xpAfter).level > levelFromXp(r.xpBefore).level
     if (r.bigMoment || leveled) {
       setParty({
