@@ -38,11 +38,15 @@ describe('Saisons', () => {
     })
   }
 
-  it('Extra-Training bringt keine Saison-Punkte über die Planwoche hinaus', () => {
+  it('Extra-Tage: genau ein Bonus pro Monat, sonst keine Punkte über die Planwoche hinaus', () => {
     const base = seasonState(ctx({ workouts: training(4, 3) }))
     const more = seasonState(ctx({ workouts: training(4, 3, 7) }))
     const quests = (s: typeof base) => s.quests.filter((q) => q.done).length * SEASON.questPoints
-    expect(more.points - quests(more)).toBe(base.points - quests(base))
+    // 3 Wochen im gleichen Monat: nur ein Bonus, egal wie viele Extra-Tage
+    expect(more.points - quests(more)).toBe(base.points - quests(base) + SEASON.extraDayPoints)
+    // Ohne volle Planwoche davor kein Bonus
+    const partial = [fact(mo, { share: 0.25 }), fact(mo + 1, { share: 0.25 })]
+    expect(seasonState(ctx({ workouts: partial })).points).toBe(seasonState(ctx({ workouts: [partial[0]] })).points + Math.round(SEASON.pointsPerWeek * 0.25))
   })
 
   it('Quests passen zum Fokus und bleiben nach dem Verbuchen erledigt', () => {

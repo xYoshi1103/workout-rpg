@@ -3,7 +3,7 @@ import { SEASONS, SEASON_PATH, type SeasonDef, type SeasonQuestType } from '../c
 import type { Focus } from '../db/types'
 import { weekStart } from '../lib/date'
 import type { WorkoutFact } from './facts'
-import { loadKg, type Quest, type QuestUnit } from './quests'
+import { loadKg, monthStartDay, type Quest, type QuestUnit } from './quests'
 
 const LENGTH = SEASON.weeks * 7
 const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X']
@@ -92,6 +92,22 @@ function weekShares(ctx: SeasonContext, info: SeasonInfo): number[] {
   return weeks.map((x) => Math.min(1, x))
 }
 
+/**
+ * Extra-Tage: Ein gezähltes Workout, vor dem die Planwoche schon voll war.
+ * Pro Kalendermonat gibt nur der erste Extra-Tag Punkte, damit Mehrtraining nie ein Dauerziel wird.
+ */
+export function extraDayCount(workouts: readonly WorkoutFact[], info: SeasonInfo): number {
+  const months = new Set<number>()
+  const used = new Map<number, number>()
+  for (const w of [...workouts].filter((x) => x.counted && inSeason(x.day, info)).sort((a, b) => a.day - b.day || a.id - b.id)) {
+    const ws = weekStart(w.day)
+    const before = used.get(ws) ?? 0
+    used.set(ws, before + w.share)
+    if (before >= 0.99) months.add(monthStartDay(w.day))
+  }
+  return months.size
+}
+
 function seasonQuest(type: SeasonQuestType, ctx: SeasonContext, info: SeasonInfo, shares: number[]): Quest {
   const mine = ctx.workouts.filter((w) => inSeason(w.day, info))
   const d = ctx.daysPerWeek
@@ -127,6 +143,7 @@ export function seasonState(ctx: SeasonContext): SeasonState {
   for (const id of ctx.loggedQuests) if (id.startsWith(`season:${info.index}:`)) doneIds.add(id)
   const goal = SEASON.stages * SEASON.pointsPerStage
   const points = Math.round(shares.reduce((a, b) => a + b, 0) * SEASON.pointsPerWeek) + Math.min(3, doneIds.size) * SEASON.questPoints
+    + extraDayCount(ctx.workouts, info) * SEASON.extraDayPoints
   return {
     info, quests, points, goal,
     stage: Math.min(SEASON.stages, Math.floor(points / SEASON.pointsPerStage)),

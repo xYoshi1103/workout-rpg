@@ -240,6 +240,8 @@ export const SEASON = {
   questPoints: 40,
   /** Saison-Quests verlangen nur diesen Anteil dessen, was bei voller Planerfüllung zusammenkommt */
   questShare: 0.7,
+  /** Bonus für einen Extra-Tag (nach komplett erfüllter Planwoche), höchstens einmal pro Kalendermonat */
+  extraDayPoints: 25,
   /** So viele volle Planwochen verlangt die Quest "Volle Wochen" */
   fullWeeks: 6,
 }

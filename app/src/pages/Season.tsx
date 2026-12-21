@@ -79,7 +79,8 @@ export function SeasonPage({ settings: s }: { settings: Settings }) {
         <strong>So funktioniert es</strong>
         <p className="muted" style={{ margin: '6px 0 0', fontSize: 14 }}>
           Jede erfüllte Planwoche gibt {SEASON.pointsPerWeek} Punkte, egal wie viele Tage du trainierst. Für den Boss reichen gut sieben
-          von {SEASON.weeks} Wochen, Urlaub und Krankheit sind eingeplant. Mehr zu trainieren als geplant bringt keine Extra-Punkte.
+          von {SEASON.weeks} Wochen, Urlaub und Krankheit sind eingeplant. Ein Extra-Tag nach einer vollen Planwoche gibt einmal pro Monat {SEASON.extraDayPoints} Bonuspunkte, weitere bringen nichts, damit
+          Mehrtraining nie zum Zwang wird.
           Was du nicht schaffst, kommt in einer späteren Runde wieder.
         </p>
       </section>
