@@ -1,7 +1,9 @@
 import { animate, motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import type { Settings } from '../db/types'
+import { useProfile, useRewardState } from '../db/settings'
 import { levelFromXp, rankForLevel } from '../game/level'
+import { activeEffect, rankRewards } from '../game/rewards'
 import { prRarity, type PersonalRecord } from '../game/pr'
 import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
@@ -17,8 +19,6 @@ export interface CelebrationData {
   streakDays: number
 }
 
-const COLORS = ['#c6ff3d', '#22d3ee', '#a78bfa', '#ff8a3d', '#ff4d7d']
-
 /** Stern mit n Zacken (Rangstufen bekommen mehr Zacken). */
 function starPath(cx: number, cy: number, outer: number, inner: number, n: number): string {
   const pts = Array.from({ length: n * 2 }, (_, i) => {
@@ -32,17 +32,16 @@ const COUNT_DELAY = 0.45
 const COUNT_TIME = 0.9
 const IMPACT = COUNT_DELAY + COUNT_TIME
 
-function Confetti() {
+function Confetti({ colors }: { colors: string[] }) {
   const bits = useMemo(
     () =>
-      Array.from({ length: 44 }, (_, i) => {
+      Array.from({ length: 44 }, () => {
         const angle = Math.random() * Math.PI * 2
         const dist = 120 + Math.random() * 200
         return {
           x: Math.cos(angle) * dist,
           y: Math.sin(angle) * dist * 0.8,
           rot: Math.random() * 720 - 360,
-          color: COLORS[i % COLORS.length],
           size: 6 + Math.random() * 7,
           delay: IMPACT + Math.random() * 0.12,
         }
@@ -54,7 +53,7 @@ function Confetti() {
       {bits.map((b, i) => (
         <motion.i
           key={i}
-          style={{ background: b.color, width: b.size, height: b.size * 0.55 }}
+          style={{ background: colors[i % colors.length], width: b.size, height: b.size * 0.55 }}
           initial={{ x: 0, y: 0, opacity: 0, rotate: 0 }}
           animate={{ x: b.x, y: [0, b.y, b.y + 320], opacity: [0, 1, 1, 0], rotate: b.rot }}
           transition={{ duration: 2, delay: b.delay, ease: 'easeOut' }}
@@ -72,7 +71,10 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
   const levelUp = after.level > before.level
   const rank = rankForLevel(after.level)
   const rankUp = rank.index > rankForLevel(before.level).index
-  const newTitle = rankUp ? rank.title : null
+  const profile = useProfile()
+  const confetti = activeEffect(profile?.effect, useRewardState(profile)).colors
+  // Nach einem Prestige ist alles schon freigeschaltet
+  const news = rankUp && !profile?.prestige ? [`Titel ${rank.title}`, ...rankRewards(rank.index)] : []
   const color = rankUp && !data.record ? rank.color : 'var(--lime)'
 
   const main = data.record?.prs[0]
@@ -128,7 +130,7 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
                 transition={{ delay: IMPACT + i * 0.16, duration: 1.1, ease: 'easeOut' }}
               />
             ))}
-          {!reduce && <Confetti />}
+          {!reduce && <Confetti colors={confetti} />}
           <motion.svg
             width="104"
             height="118"
@@ -172,8 +174,8 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
             />
           </div>
           <div className="muted">
-            {newTitle
-              ? `Neuer Titel freigeschaltet: ${newTitle}`
+            {news.length
+              ? `Neu freigeschaltet: ${news.join(', ')}`
               : after.isMax
                 ? 'Maximales Level erreicht'
                 : `Noch ${fmtInt(after.xpRemaining)} XP bis Level ${after.level + 1}`}

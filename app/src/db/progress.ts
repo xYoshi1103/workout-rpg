@@ -1,13 +1,15 @@
-import { COMEBACK, XP } from '../config/balance'
+import { COMEBACK, MAX_LEVEL, XP, prestigeMultiplier } from '../config/balance'
 import { getExercise } from '../config/exercises'
 import { newlyUnlocked } from '../game/achievements'
+import { levelFromXp, totalXpForLevel } from '../game/level'
 import { detectPRs, type PersonalRecord } from '../game/pr'
 import { completedQuests, type Quest } from '../game/quests'
-import { computeStreak, planOn } from '../game/streak'
+import { planOn } from '../game/streak'
 import { computeSetXp, isComeback, sessionBudget, streakMultiplier, withBonuses, workoutCounts, type SetXp } from '../game/xp'
 import { dayNumber, weekStart } from '../lib/date'
 import type { AppDB } from './db'
-import { freezeBonus, loadMetrics, questContext } from './history'
+import { loadMetrics, loadStreak, questContext } from './history'
+import { settleCollectibles } from './seasons'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { SetRecord, WorkoutRecord, XpEntry, XpSource } from './types'
 
@@ -45,13 +47,14 @@ async function workoutFactors(db: AppDB, startedAt: number) {
   return {
     share,
     xpFactor: factor,
-    streakMult: streakMultiplier(computeStreak(plan, pastDays, today, await freezeBonus(db)).days),
+    streakMult: streakMultiplier((await loadStreak(db, pastDays, today)).days),
     comebackMult: isComeback(pastDays, today, days) ? COMEBACK.xpMultiplier : 1,
+    prestigeMult: prestigeMultiplier((await db.profile.get('main'))?.prestige ?? 0),
   }
 }
 
 export async function createWorkout(db: AppDB, session: string, exerciseIds: string[], startedAt = Date.now()): Promise<number> {
-  return db.transaction('rw', db.workouts, db.planHistory, db.profile, async () =>
+  return db.transaction('rw', db.workouts, db.planHistory, db.profile, db.unlocks, async () =>
     db.workouts.add({ startedAt, session, exerciseIds, ...(await workoutFactors(db, startedAt)) }),
   )
 }
@@ -79,6 +82,7 @@ export function evaluateSet(w: WorkoutRecord, set: SetRecord, history: SetRecord
     factor: w.xpFactor ?? 1,
     streakMult: w.streakMult ?? 1,
     comebackMult: w.comebackMult ?? 1,
+    prestigeMult: w.prestigeMult ?? 1,
     hasPr: prs.length > 0,
   })
   return { prs, xp }
@@ -94,7 +98,7 @@ async function awardSet(db: AppDB, w: WorkoutRecord, set: SetRecord): Promise<Se
   const totals = await credit(
     db,
     { at: set.loggedAt, workoutId: w.id, setId: set.id },
-    { set: xp.set, pr: xp.pr, streak: xp.streak, comeback: xp.comeback },
+    { set: xp.set, pr: xp.pr, streak: xp.streak, comeback: xp.comeback, prestigeBonus: xp.prestigeBonus },
   )
   return { setId: set.id!, xp, prs, bigMoment, ...totals }
 }
@@ -122,6 +126,7 @@ export async function removeWorkout(db: AppDB, id: number): Promise<void> {
     await revoke(db, await db.xpLog.where('workoutId').equals(id).toArray())
     await db.questLog.where('workoutId').equals(id).delete()
     await db.achievements.where('workoutId').equals(id).delete()
+    await db.unlocks.where('workoutId').equals(id).delete()
     await db.sets.where('workoutId').equals(id).delete()
     await db.workouts.delete(id)
   })
@@ -162,7 +167,9 @@ export async function unlockAchievements(db: AppDB, at: number, workoutId?: numb
   return fresh.map((d) => d.id)
 }
 
-async function complete(db: AppDB, w: WorkoutRecord, endedAt: number, withQuests: boolean): Promise<CompletionResult> {
+async function complete(
+  db: AppDB, w: WorkoutRecord, endedAt: number, withQuests: boolean, rnd: () => number = Math.random,
+): Promise<CompletionResult> {
   const sets = await db.sets.where('workoutId').equals(w.id!).toArray()
   const counted = workoutCounts(sets)
   // Vergessen zu beenden? Dann zählt der letzte Satz als Ende.
@@ -170,18 +177,35 @@ async function complete(db: AppDB, w: WorkoutRecord, endedAt: number, withQuests
   const end = endedAt - last > FORGOTTEN_MS ? last : endedAt
   await db.workouts.update(w.id!, { endedAt: end, counted })
   const base = counted ? Math.round(XP.workoutComplete * (w.xpFactor ?? 1)) : 0
-  const main = await credit(db, { at: end, workoutId: w.id }, { workout: base, ...withBonuses(base, w.streakMult ?? 1, w.comebackMult ?? 1) })
+  const main = await credit(db, { at: end, workoutId: w.id }, { workout: base, ...withBonuses(base, w.streakMult ?? 1, w.comebackMult ?? 1, w.prestigeMult ?? 1) })
   if (!withQuests || !counted) return { ...main, quests: [], achievements: [] }
   const q = await settle(db, w, end)
+  await settleCollectibles(db, { ...w, endedAt: end, counted }, end, rnd)
   const achievements = await unlockAchievements(db, end, w.id)
   return { xpBefore: main.xpBefore, xpAfter: q.quests.length ? q.xpAfter : main.xpAfter, quests: q.quests, achievements }
 }
 
-export async function completeWorkout(db: AppDB, id: number, at = Date.now()) {
+/** `rnd` ist nur für Tests austauschbar (Überraschungs-Funde). */
+export async function completeWorkout(db: AppDB, id: number, at = Date.now(), rnd: () => number = Math.random) {
   return db.transaction('rw', db.tables, async () => {
     const w = await db.workouts.get(id)
     if (!w || w.endedAt != null) return null
-    return complete(db, w, at, true)
+    return complete(db, w, at, true, rnd)
+  })
+}
+
+/**
+ * Prestige: Level und XP beginnen neu, der Überschuss über Level 100 bleibt erhalten.
+ * Workouts, Rekorde, Stats, Streak, Abzeichen und alle Belohnungen bleiben unangetastet.
+ */
+export async function startPrestige(db: AppDB, at = Date.now()): Promise<boolean> {
+  return db.transaction('rw', db.tables, async () => {
+    const p = await db.profile.get('main')
+    if (!p || !levelFromXp(p.xp).isMax) return false
+    await credit(db, { at }, { prestige: -totalXpForLevel(MAX_LEVEL) })
+    await db.profile.update('main', { prestige: (p.prestige ?? 0) + 1 })
+    await unlockAchievements(db, at)
+    return true
   })
 }
 
@@ -200,7 +224,7 @@ export async function ensurePlanHistory(db: AppDB): Promise<void> {
 
 /** Workouts aus der Zeit vor dem XP-System nachträglich bewerten. Mehrfach aufrufbar. */
 export async function backfillXp(db: AppDB): Promise<void> {
-  await db.transaction('rw', db.workouts, db.sets, db.xpLog, db.profile, db.planHistory, async () => {
+  await db.transaction('rw', [db.workouts, db.sets, db.xpLog, db.profile, db.planHistory, db.unlocks], async () => {
     const open = (await db.workouts.orderBy('startedAt').toArray()).filter((w) => w.xpFactor === undefined)
     for (const old of open) {
       const w = { ...old, ...(await workoutFactors(db, old.startedAt)) }

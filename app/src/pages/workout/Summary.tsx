@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ACHIEVEMENTS, RARITY_COLOR, RARITY_LABEL } from '../../config/achievements'
-import { ALMOST_THERE, STATS, type StatId } from '../../config/balance'
+import { ALMOST_THERE, SEASON, STATS, type StatId } from '../../config/balance'
+import { describeItem } from '../../game/rewards'
 import { loadStatPoints } from '../../db/history'
 import { STAT_IDS, statValueExact } from '../../game/stats'
 import { KIND_LABEL, questTitle } from '../../lib/questText'
@@ -23,9 +24,16 @@ const SOURCE_LABEL: Record<XpSource, string> = {
   workout: 'Workout abgeschlossen',
   streak: 'Streak-Bonus',
   comeback: 'Wiederkehrer-Bonus',
+  prestigeBonus: 'Prestige-Bonus',
+  prestige: 'Prestige-Neustart',
 }
 const PR_LABEL: Record<PrType, string> = {
   weight: 'Gewicht', oneRm: '1RM', reps: 'Wiederholungen', distance: 'Distanz', pace: 'Pace',
+}
+
+/** Anlass eines Sammelstücks (erster Teil seiner ID) */
+const FIND_LABEL: Record<string, string> = {
+  drop: 'Überraschungs-Fund', comeback: 'Willkommen zurück! Schön, dass du wieder da bist', stage: 'Saison-Belohnung',
 }
 
 const STAT_COLOR: Record<StatId, string> = {
@@ -71,6 +79,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
       log: await db.xpLog.where('workoutId').equals(id).toArray(),
       quests: await db.questLog.where('workoutId').equals(id).toArray(),
       badges: await db.achievements.where('workoutId').equals(id).toArray(),
+      finds: await db.unlocks.where('workoutId').equals(id).toArray(),
       gains: await statGains(db, id),
       profile: await db.profile.get('main'),
       prev: prev ? totals(prev, await setsOf(prev.id!)) : null,
@@ -78,7 +87,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }, [id])
   if (!data) return null
 
-  const { w, sets, log, prev, profile, quests, badges, gains } = data
+  const { w, sets, log, prev, profile, quests, badges, finds, gains } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -157,10 +166,40 @@ export function Summary({ settings: s }: { settings: Settings }) {
                 animate={{ scale: 1, opacity: 1, rotate: -8 }}
                 transition={{ delay: 0.5 + i * 0.35, type: 'spring', stiffness: 420, damping: 16 }}
               >
-                +{q.xp} XP
+                {q.kind === 'season' ? `+${SEASON.questPoints} Punkte` : `+${q.xp} XP`}
               </motion.span>
             </div>
           ))}
+        </section>
+      )}
+
+      {finds.length > 0 && (
+        <section className="card" aria-label="Gefunden">
+          <div className="eyebrow" style={{ color: 'var(--orange)' }}>Für deine Sammlung</div>
+          {finds.map((f, i) => {
+            const item = describeItem(f.item)
+            return (
+              <motion.div
+                key={f.id}
+                className="new-badge"
+                style={{ '--rarity': 'var(--orange)' } as React.CSSProperties}
+                initial={{ opacity: 0, rotateX: 90 }}
+                animate={{ opacity: 1, rotateX: 0 }}
+                transition={{ delay: 0.6 + i * 0.3, type: 'spring', stiffness: 220, damping: 18 }}
+              >
+                <span aria-hidden="true">◆</span>
+                <div>
+                  <strong>{f.item === 'freeze' ? item.name : `${item.kind} ${item.name}`}</strong>
+                  <div className="muted" style={{ fontSize: 13 }}>
+                    {FIND_LABEL[f.id.split(':')[0]]}{f.item === 'freeze' ? `. ${item.kind}.` : ''}
+                  </div>
+                </div>
+              </motion.div>
+            )
+          })}
+          {finds.some((f) => f.item !== 'freeze' && !f.item.startsWith('badge:')) && (
+            <button className="btn-ghost small" style={{ marginTop: 12 }} onClick={() => nav('/belohnungen')}>Ausprobieren</button>
+          )}
         </section>
       )}
 

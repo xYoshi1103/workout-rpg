@@ -3,7 +3,6 @@ import {
   weeklyScale,
 } from '../config/balance'
 import type { QuestKind } from '../db/types'
-// QuestKind wird in Quest verwendet
 import { weekStart } from '../lib/date'
 
 /** Ein gezähltes Workout in verdichteter Form. `day` = Kalendertag (siehe lib/date). */
@@ -16,7 +15,7 @@ export interface HistoryWorkout {
   counted: boolean
 }
 
-export type QuestUnit = 'volume' | 'km' | 'workouts'
+export type QuestUnit = 'volume' | 'km' | 'workouts' | 'count'
 
 export interface Quest {
   id: string

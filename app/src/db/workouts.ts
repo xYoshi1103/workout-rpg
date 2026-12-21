@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { computeStreak, type StreakInfo } from '../game/streak'
+import type { StreakInfo } from '../game/streak'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
-import { freezeBonus } from './history'
+import { loadStreak } from './history'
 import { getTemplate } from './library'
 import { addSet, completeWorkout, createWorkout, removeSet, removeWorkout } from './progress'
 import type { SetRecord, WorkoutRecord } from './types'
@@ -89,8 +89,7 @@ export function useToday(): number {
 export function useStreak(): StreakInfo | undefined {
   const today = useToday()
   return useLiveQuery(async () => {
-    const plan = await db.planHistory.orderBy('day').toArray()
     const done = (await db.workouts.orderBy('startedAt').toArray()).filter((w) => w.counted)
-    return computeStreak(plan, done.map((w) => dayNumber(w.startedAt)), today, await freezeBonus(db))
+    return loadStreak(db, done.map((w) => dayNumber(w.startedAt)), today)
   }, [today])
 }

@@ -54,6 +54,7 @@ export interface SetXpInput {
   factor: number
   streakMult: number
   comebackMult: number
+  prestigeMult?: number
   hasPr: boolean
   exerciseId: string
 }
@@ -63,16 +64,20 @@ export interface SetXp {
   pr: number
   streak: number
   comeback: number
+  prestigeBonus: number
   total: number
 }
 
-/** Teilt einen Grundbetrag in Basis, Streak- und Comeback-Bonus auf (alles ganze Zahlen). */
-export function withBonuses(base: number, streakMult: number, comebackMult: number) {
-  return { streak: Math.round(base * (streakMult - 1)), comeback: Math.round(base * (comebackMult - 1)) }
+/** Teilt einen Grundbetrag in Basis, Streak-, Comeback- und Prestige-Bonus auf (alles ganze Zahlen). */
+export function withBonuses(base: number, streakMult: number, comebackMult: number, prestigeMult = 1) {
+  return {
+    streak: Math.round(base * (streakMult - 1)), comeback: Math.round(base * (comebackMult - 1)),
+    prestigeBonus: Math.round(base * (prestigeMult - 1)),
+  }
 }
 
 export function computeSetXp(i: SetXpInput): SetXp {
-  if (i.set.warmup) return { set: 0, pr: 0, streak: 0, comeback: 0, total: 0 }
+  if (i.set.warmup) return { set: 0, pr: 0, streak: 0, comeback: 0, prestigeBonus: 0, total: 0 }
 
   const recent = i.history.filter(
     (x) => !x.warmup && x.workoutId !== i.set.workoutId && x.loggedAt > i.set.loggedAt - BASELINE_MS,
@@ -94,8 +99,8 @@ export function computeSetXp(i: SetXpInput): SetXp {
     new Set(prSets.map((x) => x.exerciseId)).size < XP.maxPrPerWorkout
   const pr = prAllowed ? Math.round(XP.personalRecord * i.factor) : 0
 
-  const { streak, comeback } = withBonuses(set + pr, i.streakMult, i.comebackMult)
-  return { set, pr, streak, comeback, total: set + pr + streak + comeback }
+  const { streak, comeback, prestigeBonus } = withBonuses(set + pr, i.streakMult, i.comebackMult, i.prestigeMult)
+  return { set, pr, streak, comeback, prestigeBonus, total: set + pr + streak + comeback + prestigeBonus }
 }
 
 /** Zählt das Workout als echtes Training (Streak, Abschluss-XP)? */

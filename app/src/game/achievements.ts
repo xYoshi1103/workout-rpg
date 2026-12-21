@@ -4,7 +4,7 @@ import { ACHIEVEMENTS, type AchievementDef, type Metric } from '../config/achiev
 export type Metrics = Record<Metric, number>
 export const emptyMetrics = (): Metrics => ({
   workouts: 0, sets: 0, volumeKg: 0, km: 0, prs: 0, streakBest: 0, level: 1, quests: 0, bosses: 0, weeks: 0,
-  exercises: 0, comebacks: 0, early: 0, night: 0,
+  exercises: 0, comebacks: 0, early: 0, night: 0, seasons: 0, finds: 0, prestige: 0,
 })
 
 /** Alle Abzeichen, deren Schwelle erreicht ist und die noch nicht freigeschaltet sind. */

@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { setVolume } from '../game/strength'
 import { type Metrics, emptyMetrics } from '../game/achievements'
-import { levelFromXp, rankForLevel } from '../game/level'
-import { bonusFreezes } from '../game/rewards'
+import { levelFromXp } from '../game/level'
+import { bonusFreezes, rewardRank } from '../game/rewards'
 import { bossState, type Boss, type HistoryWorkout, type Quest, type QuestContext, buildQuests } from '../game/quests'
 import { disciplinePoints, emptyPoints, setStatPoints, type StatPoints } from '../game/stats'
-import { computeStreak } from '../game/streak'
+import { computeStreak, type StreakInfo } from '../game/streak'
 import { workoutCounts } from '../game/xp'
 import { dateOfDay, dayNumber, weekStart } from '../lib/date'
 import { plannedSessionFor } from '../game/plan'
@@ -14,10 +14,13 @@ import { db as appDb } from './db'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { SetRecord } from './types'
 
-/** Extra-Freezes durch den aktuellen Rang (siehe config/rewards.ts). */
-export async function freezeBonus(db: AppDB): Promise<number> {
-  const xp = (await db.profile.get('main'))?.xp ?? 0
-  return bonusFreezes(rankForLevel(levelFromXp(xp).level).index)
+/** Streak für diese Trainingstage, inklusive Rang-Freezes und gefundener Freezes. */
+export async function loadStreak(db: AppDB, workoutDays: readonly number[], today: number): Promise<StreakInfo> {
+  const plan = await db.planHistory.orderBy('day').toArray()
+  const p = await db.profile.get('main')
+  const bonus = bonusFreezes(rewardRank(levelFromXp(p?.xp ?? 0).level, p?.prestige))
+  const grants = (await db.unlocks.where('item').equals('freeze').toArray()).map((x) => dayNumber(x.at)).filter((d) => d <= today)
+  return computeStreak(plan, [...workoutDays].sort((a, b) => a - b), today, bonus, grants)
 }
 
 /** Verdichtet alle Workouts. Laufende Workouts zählen live mit (für Fortschrittsbalken). */
@@ -75,8 +78,7 @@ export async function loadStatPoints(db: AppDB, onlyWorkoutId?: number): Promise
   }
   if (onlyWorkoutId == null) {
     const workouts = (await db.workouts.toArray()).filter((w) => w.counted)
-    const plan = await db.planHistory.orderBy('day').toArray()
-    const streak = computeStreak(plan, workouts.map((w) => dayNumber(w.startedAt)).sort((a, b) => a - b), dayNumber(Date.now()), await freezeBonus(db))
+    const streak = await loadStreak(db, workouts.map((w) => dayNumber(w.startedAt)), dayNumber(Date.now()))
     pts.disziplin = disciplinePoints(workouts.length, await db.questLog.count(), streak.best)
   } else {
     const w = await db.workouts.get(onlyWorkoutId)
@@ -107,12 +109,16 @@ export async function loadMetrics(db: AppDB): Promise<Metrics> {
   const log = await db.questLog.toArray()
   m.quests = log.filter((q) => q.kind !== 'boss').length
   m.bosses = log.filter((q) => q.kind === 'boss').length
-  const plan = await db.planHistory.orderBy('day').toArray()
-  m.streakBest = computeStreak(plan, workouts.map((w) => dayNumber(w.startedAt)).sort((a, b) => a - b), dayNumber(Date.now()), await freezeBonus(db)).best
+  m.streakBest = (await loadStreak(db, workouts.map((w) => dayNumber(w.startedAt)), dayNumber(Date.now()))).best
+  const unlocks = await db.unlocks.toArray()
+  m.seasons = unlocks.filter((x) => x.item.startsWith('badge:')).length
+  m.finds = unlocks.filter((x) => x.id.startsWith('drop:')).length
   const hour = (w: { startedAt: number }) => new Date(w.startedAt).getHours()
   m.early = workouts.filter((w) => hour(w) < 7).length
   m.night = workouts.filter((w) => hour(w) >= 22).length
-  m.level = levelFromXp((await db.profile.get('main'))?.xp ?? 0).level
+  const profile = await db.profile.get('main')
+  m.level = levelFromXp(profile?.xp ?? 0).level
+  m.prestige = profile?.prestige ?? 0
   return m
 }
 

@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
+import { levelFromXp } from '../game/level'
+import { rewardState, type RewardState } from '../game/rewards'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
 import { syncCustomExercises } from './library'
@@ -34,14 +36,32 @@ export function useProfile(): Profile | undefined {
   return useLiveQuery(() => db.profile.get('main'), [])
 }
 
-/** Wahl von Farbthema und Titel (reine Anzeige, ändert keinen Fortschritt). */
-export async function updateLook(patch: Pick<Profile, 'theme' | 'title'>): Promise<void> {
+/** Wahl von Farbthema, Titel, Emblem und Konfetti (reine Anzeige, ändert keinen Fortschritt). */
+export async function updateLook(patch: Pick<Profile, 'theme' | 'title' | 'emblem' | 'effect'>): Promise<void> {
   await db.profile.update('main', patch)
 }
 
-/** Freigeschaltete Abzeichen als Menge. */
-export function useUnlockedIds(): ReadonlySet<string> | undefined {
-  return useLiveQuery(async () => new Set((await db.achievements.toArray()).map((a) => a.id)), [])
+/** Merkt sich den zuletzt angesehenen Rückblick (blendet den Hinweis auf dem Dashboard aus). */
+export async function markReviewSeen(kind: 'week' | 'month', start: number): Promise<void> {
+  const p = await db.profile.get('main')
+  const key = kind === 'week' ? 'seenWeek' : 'seenMonth'
+  if (p && (p[key] ?? 0) < start) await db.profile.update('main', { [key]: start })
+}
+
+const EMPTY: ReadonlySet<string> = new Set()
+
+/** Alles, was für Belohnungen zählt: Rang, Prestige, Abzeichen und Sammelstücke. */
+export function useRewardState(profile: Profile | undefined): RewardState {
+  const row = useLiveQuery(async () => ({
+    achievements: new Set((await db.achievements.toArray()).map((a) => a.id)),
+    items: new Set((await db.unlocks.toArray()).map((x) => x.item)),
+  }), [])
+  const xp = profile?.xp ?? 0
+  const prestige = profile?.prestige
+  return useMemo(
+    () => rewardState(levelFromXp(xp).level, row?.achievements ?? EMPTY, row?.items ?? EMPTY, prestige),
+    [row, xp, prestige],
+  )
 }
 
 /** Ändert nur Einstellungen. Level, XP, Streak etc. bleiben unberührt. */

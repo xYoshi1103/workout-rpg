@@ -1,7 +1,7 @@
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
 export type Metric =
   | 'workouts' | 'sets' | 'volumeKg' | 'km' | 'prs' | 'streakBest' | 'level' | 'quests' | 'bosses'
-  | 'weeks' | 'exercises' | 'comebacks' | 'early' | 'night'
+  | 'weeks' | 'exercises' | 'comebacks' | 'early' | 'night' | 'seasons' | 'finds' | 'prestige'
 
 export interface AchievementDef {
   /** Geheim: bleibt bis zum Freischalten als "???" verborgen (und zählt nicht bei "Fast geschafft") */
@@ -86,6 +86,16 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   a('e25', 'Allrounder', '25 verschiedene Übungen trainiert.', 'exercises', 25, 'rare'),
 
   a('c1', 'Willkommen zurück', 'Nach einer Pause wieder eingestiegen.', 'comebacks', 1, 'rare'),
+
+  a('sea1', 'Saisonsieger', 'Einen Saison-Boss besiegt.', 'seasons', 1, 'rare'),
+  a('sea3', 'Seriensieger', '3 Saison-Bosse besiegt.', 'seasons', 3, 'epic'),
+  a('sea6', 'Weltumsegler', '6 Saison-Bosse besiegt.', 'seasons', 6, 'legendary'),
+
+  a('f1', 'Finderglück', 'Der erste Überraschungs-Fund.', 'finds', 1, 'common'),
+  a('f10', 'Schatzsucher', '10 Überraschungs-Funde.', 'finds', 10, 'rare'),
+
+  a('pre1', 'Neugeboren', 'Das erste Prestige gestartet.', 'prestige', 1, 'legendary'),
+  a('pre3', 'Dreifach geschmiedet', '3 Prestige-Stufen erreicht.', 'prestige', 3, 'legendary'),
 
   // Geheime Abzeichen: schalten je ein geheimes Farbthema frei
   { ...a('x-early', 'Frühaufsteher', '5 Workouts, die vor 7 Uhr begonnen haben.', 'early', 5, 'rare'), hidden: true },

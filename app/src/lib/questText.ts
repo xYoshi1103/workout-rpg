@@ -8,6 +8,7 @@ type Units = Pick<Settings, 'weightUnit' | 'distanceUnit'>
 export function fmtQuestValue(unit: QuestUnit, v: number, u: Units): string {
   if (unit === 'volume') return formatVolume(v, u.weightUnit)
   if (unit === 'km') return formatDistance(v, u.distanceUnit)
+  if (unit === 'count') return fmtInt(v)
   return `${fmtInt(v)} ${Math.round(v) === 1 ? 'Einheit' : 'Einheiten'}`
 }
 
@@ -22,4 +23,4 @@ export function questTitle(q: { title: string; unit: QuestUnit; target: number }
   return q.title.replace('{target}', fmtQuestValue(q.unit, q.target, u))
 }
 
-export const KIND_LABEL = { daily: 'Tages-Quest', weekly: 'Wochen-Quest', monthly: 'Monats-Quest', boss: 'Monats-Boss' } as const
+export const KIND_LABEL = { daily: 'Tages-Quest', weekly: 'Wochen-Quest', monthly: 'Monats-Quest', boss: 'Monats-Boss', season: 'Saison-Quest' } as const

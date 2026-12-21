@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { EXERCISE_GROUPS, allExercises, getExercise, type Exercise } from '../config/exercises'
-import { FEATURE_UNLOCKS } from '../config/rewards'
+import { featureLevel, featureOpen } from '../game/rewards'
 import { db } from '../db/db'
 import { deleteCustomExercise, resetTemplate, saveTemplate, useCustomExercises, useTemplates } from '../db/library'
 import type { Profile, Settings } from '../db/types'
@@ -18,12 +18,12 @@ import { Sheet } from '../ui/Sheet'
 import { ExercisePicker } from './workout/ExercisePicker'
 
 type Tab = 'plan' | 'lib'
-const CUSTOM_LEVEL = FEATURE_UNLOCKS.find((f) => f.id === 'custom-exercises')?.level ?? 5
+const CUSTOM_LEVEL = featureLevel('custom-exercises')
 
 export function ExercisesPage({ settings: s, profile }: { settings: Settings; profile: Profile }) {
   const nav = useNavigate()
   const [tab, setTab] = useState<Tab>('plan')
-  const level = levelFromXp(profile.xp).level
+  const customOpen = featureOpen('custom-exercises', levelFromXp(profile.xp).level, profile.prestige)
 
   return (
     <div className="app">
@@ -41,7 +41,7 @@ export function ExercisesPage({ settings: s, profile }: { settings: Settings; pr
         onChange={setTab}
         options={[{ value: 'plan', label: 'Meine Pläne' }, { value: 'lib', label: 'Bibliothek' }]}
       />
-      {tab === 'plan' ? <Plans settings={s} /> : <Library settings={s} level={level} />}
+      {tab === 'plan' ? <Plans settings={s} /> : <Library settings={s} locked={!customOpen} />}
     </div>
   )
 }
@@ -106,13 +106,12 @@ function Plans({ settings: s }: { settings: Settings }) {
 
 /* ---------- Bibliothek ---------- */
 
-function Library({ settings: s, level }: { settings: Settings; level: number }) {
+function Library({ settings: s, locked }: { settings: Settings; locked: boolean }) {
   const custom = useCustomExercises()
   const [q, setQ] = useState('')
   const [group, setGroup] = useState<'alle' | Exercise['group']>('alle')
   const [open, setOpen] = useState<Exercise | null>(null)
   const [form, setForm] = useState<{ existing?: Exercise } | null>(null)
-  const locked = level < CUSTOM_LEVEL
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()

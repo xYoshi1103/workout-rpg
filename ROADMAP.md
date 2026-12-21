@@ -1,0 +1,70 @@
+# ROADMAP: die ersten 12 Monate
+
+Was in deinem ersten Jahr wann auf dich wartet. Die Zeiten gelten bei etwa 85 bis 100 % Planerfüllung,
+egal ob du 1 oder 7 Tage pro Woche trainierst (geprüft mit der Simulation, `npm run xp-tabelle`).
+
+**Status:** Alles in Teil 1 und 2 ist eingebaut und läuft von allein, ohne Update und ohne Internet.
+Teil 3 sind Ideen für später.
+
+## Grundregeln
+
+- Alle paar Tage passiert etwas: ein Level, ein Abzeichen, ein Fund oder eine Saison-Stufe.
+- Belohnungen geben keine XP. Sie verändern Aussehen, Titel und Freezes, nie die Level-Kurve.
+- Nichts verlangt mehr Training als geplant. Extra-Einheiten bringen weder Saison-Punkte noch Fundchancen.
+- Verpasstes ist nicht weg: Jede Saison kommt nach etwa 14 Monaten wieder.
+
+## Teil 1: Kalender
+
+Saison 1 beginnt in der Woche, in der du die App einrichtest. Jede Saison dauert 10 Wochen.
+
+| Monat | Level am Monatsende | Saison | Neu für dich |
+|---|---|---|---|
+| 1 | 12 bis 14 | 1 Frostschmiede | Erste Abzeichen, sicherer erster Fund nach einer Planwoche, Saison (Lv 3), eigene Übungen (Lv 5), Wochenrückblick (Lv 7), Rang Stahlkrieger (Lv 10): Stahlblau und Emblem Blitz, Monatsrückblick (Lv 12), erster Monats-Boss, Saison-Titel und Emblem |
+| 2 | 18 bis 19 | 1 Frostschmiede | 30-Tage-Streak, Farbthema Frost, Saison-Boss Frostriese |
+| 3 | 23 bis 25 | 1, dann 2 Glutkern | Rang Eisenherz (Lv 20): Amethyst, Goldregen, +1 Freeze-Platz. 12 Trainingswochen, 3 Monats-Bosse |
+| 4 | 26 bis 29 | 2 Glutkern | Abzeichen Viertelhundert (Lv 25), 100-Tage-Streak, Farbthema Asche |
+| 5 | 29 bis 32 | 2, dann 3 Sturmfront | Saison-Boss Aschefürst. Ab Level 30: Rang Hantelschmied mit Farbe Glut und Emblem Schild, Jahresrückblick |
+| 6 | 32 bis 36 | 3 Sturmfront | 26 Trainingswochen, Titel, Emblem und Farbthema Sturm |
+| 7 | 35 bis 39 | 3 Sturmfront, dann 4 Tiefsee | Saison-Boss Gewitterkönigin, Abzeichen Seriensieger (3 Saison-Bosse) |
+| 8 | 37 bis 41 | 4 Tiefsee | Rang Eisenbrecher (Lv 40): Farbe Rubin. Die meisten Funde sind gesammelt, danach gibt es Freezes |
+| 9 | 40 bis 45 | 4 Tiefsee | Farbthema Tiefsee, Saison-Boss Leviathan |
+| 10 | 42 bis 48 | 5 Wüstensonne | Titel und Emblem der Wüstensonne |
+| 11 | 45 bis 50 | 5 Wüstensonne | Saison-Boss Sandkoloss. Level 50: Rang Bollwerk, +1 Freeze-Platz, Abzeichen Halbzeit |
+| 12 | 47 bis 54 | 5, dann 6 Sternennacht | 12 Monats-Bosse, Abzeichen Ein ganzes Jahr, letzte Saison der ersten Runde |
+
+Danach: Level 100 nach 2 bis 3 Jahren, dann Prestige mit +5 % Trainings-XP je Stufe (höchstens +25 %)
+und eigenen Titeln.
+
+## Teil 2: Saisons
+
+| Nr. | Saison | Boss | Titel | Schwerpunkt der Quests |
+|---|---|---|---|---|
+| 1 | Frostschmiede | Der Frostriese | Frostgeborener | Volle Planwochen, Abwechslung, Volumen |
+| 2 | Glutkern | Der Aschefürst | Gluthüter | Tages-Quests, Mobility, Rekorde |
+| 3 | Sturmfront | Die Gewitterkönigin | Sturmreiter | Laufen, volle Planwochen, Mobility |
+| 4 | Tiefsee | Der Leviathan | Tiefentaucher | Mobility, Volumen, Tages-Quests |
+| 5 | Wüstensonne | Der Sandkoloss | Dünenläufer | Volle Planwochen, Rekorde, Abwechslung |
+| 6 | Sternennacht | Der Sternenschlucker | Sternenfänger | Volumen, Tages-Quests, Laufen |
+
+Quests, die nicht zu deinem Fokus passen (nur Gym oder nur Laufen), werden automatisch ersetzt.
+
+Pfad in jeder Saison: Stufe 2 Titel, Stufe 4 Emblem, Stufe 6 Farbthema, Stufe 8 Überraschung, Stufe 10 Abzeichen.
+Ab der zweiten Runde stehen Überraschungen an der Stelle von Stücken, die du schon hast.
+
+## Teil 3: Ideen für später (noch nicht gebaut)
+
+- Neue Saisons 7 bis 12, damit sich im zweiten Jahr weniger wiederholt
+- Mehr Fundstücke für die Zeit nach dem ersten Jahr
+- Eigene Technik-Ziele je Übung
+- Meilenstein-Karten zum Teilen für einzelne Rekorde
+
+## Inhalte ergänzen
+
+| Was | Datei |
+|---|---|
+| Neue Saison | `app/src/config/seasons.ts` (am Ende anhängen) und passende Stücke in `rewards.ts` |
+| Farben, Titel, Embleme, Konfetti, Level für Funktionen | `app/src/config/rewards.ts` |
+| Abzeichen | `app/src/config/achievements.ts` |
+| Saison-Länge, Fundchance, Prestige-Bonus, XP | `app/src/config/balance.ts` |
+
+Nach Änderungen `npm test` laufen lassen. Die Tests prüfen, dass die Level-Ziele weiter stimmen.

@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Exercise } from '../config/exercises'
 import type {
-  AchievementEntry, PlanEntry, Profile, QuestLogEntry, SetRecord, Settings, TemplateRecord, WorkoutRecord, XpEntry,
+  AchievementEntry, PlanEntry, Profile, QuestLogEntry, SetRecord, Settings, TemplateRecord, UnlockEntry, WorkoutRecord, XpEntry,
 } from './types'
 
 /**
@@ -11,7 +11,7 @@ import type {
  * So zerstoeren Updates nie vorhandene Daten.
  * SCHEMA_VERSION muss immer die hoechste version() sein (ein Test prueft das).
  */
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 export type AppDB = Dexie & {
   settings: Table<Settings, string>
@@ -24,6 +24,7 @@ export type AppDB = Dexie & {
   achievements: Table<AchievementEntry, string>
   customExercises: Table<Exercise, string>
   templates: Table<TemplateRecord, string>
+  unlocks: Table<UnlockEntry, string>
 }
 
 export function createDb(name: string): AppDB {
@@ -57,6 +58,11 @@ export function createDb(name: string): AppDB {
   d.version(5).stores({
     customExercises: 'id',
     templates: 'session',
+  })
+
+  // Phase 6: Sammelstücke aus Saisons und Funden. Saisonstand selbst wird immer berechnet.
+  d.version(6).stores({
+    unlocks: 'id, item, workoutId',
   })
 
   return d

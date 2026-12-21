@@ -165,7 +165,7 @@ export const SESSION_FACTORS: Record<string, number> = {
 /** Ein gelaufener Kilometer zählt für Wochenziel und Boss so viel wie diese Last in kg. */
 export const RUN_KG_PER_KM = 1600
 
-/** Monats-Bosse. Später kommen Saison-Bosse dazu (Phase 6). */
+/** Monats-Bosse. Saison-Bosse stehen in config/seasons.ts. */
 export const BOSSES = [
   'Der Eisenkoloss', 'Der Schattenheber', 'Die Hantelhydra', 'Der Kettenbrecher',
   'Der Hallenwächter', 'Die Stahlspinne', 'Der Magnesiummagier', 'Der Plattenpanzer',
@@ -222,6 +222,57 @@ export const DELOAD = {
 export const DISCIPLINE = { perWorkout: 40, perQuest: 30, perBestStreakDay: 4 }
 /** Sätze mit so vielen Wiederholungen füttern zusätzlich Ausdauer (Anteil der Satz-XP) */
 export const HIGH_REP = { fromReps: 15, share: 0.25 }
+
+/**
+ * SAISONS: alle `weeks` Wochen neue Quests, neuer Saison-Boss, neue Sammelstücke.
+ * Der Saison-Boss verliert Leben durch Planerfüllung, nicht durch Extra-Training:
+ * Eine erfüllte Planwoche gibt genau pointsPerWeek, egal ob sie aus 2 oder 6 Einheiten besteht.
+ * 10 Wochen * 100 = 1000 Punkte, nötig sind 10 Stufen * 75 = 750. Rund drei Wochen
+ * Krankheit oder Urlaub sind also eingeplant. Saisons geben bewusst KEINE XP.
+ * Achtung: `weeks` nachträglich zu ändern verschiebt laufende Saisons.
+ */
+export const SEASON = {
+  weeks: 10,
+  stages: 10,
+  pointsPerWeek: 100,
+  pointsPerStage: 75,
+  /** Zusatzpunkte je Saison-Quest (drei pro Saison) */
+  questPoints: 40,
+  /** Saison-Quests verlangen nur diesen Anteil dessen, was bei voller Planerfüllung zusammenkommt */
+  questShare: 0.7,
+  /** So viele volle Planwochen verlangt die Quest "Volle Wochen" */
+  fullWeeks: 6,
+}
+
+/** PRESTIGE: freiwilliger Neustart ab Level 100. Nur Level und XP beginnen neu, alles andere bleibt. */
+export const PRESTIGE = {
+  /** Dauerhafter Bonus auf Trainings-XP (Sätze, Rekorde, Abschluss) je Prestige-Stufe */
+  xpBonusPerStage: 0.05,
+  /** Ab so vielen Stufen wächst der Bonus nicht weiter */
+  maxBonusStages: 5,
+}
+
+/**
+ * ÜBERRASCHUNGS-FUNDE nach einem Workout. Rein kosmetisch oder ein Freeze, nie XP.
+ * Gerechnet wird in Planwochen, damit jeder Rhythmus gleich viele Funde bekommt.
+ * Extra-Einheiten über dem Plan haben keine Fundchance.
+ */
+export const DROPS = {
+  /** Erwartete Funde pro erfüllter Planwoche */
+  perWeek: 0.5,
+  /** Garantierter erster Fund bzw. spätester nächster Fund nach so vielen Planwochen */
+  firstWithinWeeks: 1,
+  guaranteedWeeks: 3,
+  /** Anteil der Funde, die ein Gratis-Freeze statt eines Sammelstücks sind */
+  freezeShare: 0.25,
+  /** Kein weiterer Freeze-Fund ab so vielen Freezes im Vorrat */
+  maxFreezeStock: 5,
+  /** Willkommensgeschenk nach einer Pause höchstens alle so viele Tage */
+  comebackGiftDays: 30,
+}
+
+export const prestigeMultiplier = (prestige: number) =>
+  1 + Math.min(PRESTIGE.maxBonusStages, Math.max(0, prestige)) * PRESTIGE.xpBonusPerStage
 
 /** Annahmen der Simulation (beeinflussen das Spiel nicht, nur die Rechnung). */
 export const SIMULATION = {

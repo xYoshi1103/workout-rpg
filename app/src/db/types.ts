@@ -33,6 +33,14 @@ export interface Profile {
   /** Gewähltes Farbthema und Titel (siehe config/rewards.ts), fehlt = Standard */
   theme?: string
   title?: string
+  emblem?: string
+  /** Konfetti-Stil der Rekord-Animation */
+  effect?: string
+  /** Wie oft neu gestartet (fehlt = 0) */
+  prestige?: number
+  /** Zuletzt angesehene Rückblicke (Starttag des Zeitraums) */
+  seenWeek?: number
+  seenMonth?: number
   /** Deload-Hinweis ist bis zu diesem Tag (Tageszahl) ausgeblendet */
   deloadSnoozeDay?: number
 }
@@ -56,6 +64,7 @@ export interface WorkoutRecord {
   xpFactor?: number
   streakMult?: number
   comebackMult?: number
+  prestigeMult?: number
   /** Zählt für Streak und Wochenplan (genug Sätze bzw. Laufzeit) */
   counted?: boolean
 }
@@ -75,15 +84,19 @@ export interface SetRecord {
 }
 
 export type XpSource = 'set' | 'pr' | 'streak' | 'comeback' | 'workout' | 'quest'
+  /** Dauerhafter Bonus durch Prestige */
+  | 'prestigeBonus'
+  /** Neustart: zieht die XP von Level 100 ab (einziger negativer Eintrag) */
+  | 'prestige'
 
-export type QuestKind = 'daily' | 'weekly' | 'monthly' | 'boss'
+export type QuestKind = 'daily' | 'weekly' | 'monthly' | 'boss' | 'season'
 
 /** Abgeschlossene Quests. Die ID enthält den Zeitraum, so kann jede nur einmal verbucht werden. */
 export interface QuestLogEntry {
   id: string
   kind: QuestKind
   title: string
-  unit: 'volume' | 'km' | 'workouts'
+  unit: 'volume' | 'km' | 'workouts' | 'count'
   target: number
   completedAt: number
   xp: number
@@ -93,6 +106,17 @@ export interface QuestLogEntry {
 export interface AchievementEntry {
   id: string
   unlockedAt: number
+  workoutId?: number
+}
+
+/**
+ * Sammelstücke: Saison-Belohnungen, Funde, Geschenke. `id` ist der Anlass (jeder nur einmal),
+ * `item` das Stück (z. B. 'theme:frost', 'freeze').
+ */
+export interface UnlockEntry {
+  id: string
+  item: string
+  at: number
   workoutId?: number
 }
 

@@ -9,11 +9,18 @@ import { downloadBackup } from '../ui/DataSection'
 import type { Profile, Settings } from '../db/types'
 import { almostThere } from '../game/achievements'
 import { levelFromXp, nextRank, rankForLevel } from '../game/level'
-import { currentTitle, rewardState } from '../game/rewards'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useSeason } from '../db/seasons'
+import { useRewardState } from '../db/settings'
+import { periodOf, previousPeriod } from '../game/review'
+import { activeEmblem, currentTitle, featureLevel, featureOpen } from '../game/rewards'
+import { dayNumber } from '../lib/date'
+import { REVIEW_NAME, periodLabel } from '../lib/reviewText'
+import { Emblem } from '../ui/Emblem'
 import { plannedSessionFor } from '../game/plan'
 import { STAT_IDS, statValue } from '../game/stats'
 import { fmt, fmtInt, formatVolume } from '../lib/format'
-import { DELOAD } from '../config/balance'
+import { DELOAD, SEASON } from '../config/balance'
 import { snoozeDeload, useDeload } from '../db/insights'
 import { fmtQuestValue } from '../lib/questText'
 import { QuestRow } from '../ui/QuestRow'
@@ -38,6 +45,23 @@ const STAT_COLOR: Record<StatId, string> = {
   kraft: 'var(--lime)', ausdauer: 'var(--cyan)', beweglichkeit: 'var(--violet)', disziplin: 'var(--orange)',
 }
 
+/** Neuester abgeschlossener Rückblick, der noch nicht angesehen wurde. Der Monat geht vor. */
+function useFreshReview(today: number, profile: Profile, level: number) {
+  return useLiveQuery(async () => {
+    const days = (await db.workouts.toArray()).filter((w) => w.counted).map((w) => dayNumber(w.startedAt))
+    const options = [
+      { kind: 'month' as const, feature: 'monthly-review' as const, seen: profile.seenMonth },
+      { kind: 'week' as const, feature: 'weekly-review' as const, seen: profile.seenWeek },
+    ]
+    for (const o of options) {
+      const p = previousPeriod(periodOf(o.kind, today))
+      if (!featureOpen(o.feature, level, profile.prestige) || (o.seen ?? 0) >= p.start) continue
+      if (days.some((d) => d >= p.start && d < p.end)) return p
+    }
+    return null
+  }, [today, level, profile.prestige, profile.seenMonth, profile.seenWeek])
+}
+
 export function Dashboard({ settings: s, profile }: { settings: Settings; profile: Profile }) {
   const nav = useNavigate()
   const active = useActiveWorkout()
@@ -60,13 +84,18 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const boss = snap?.boss
   const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
   const unlockedCount = ach?.unlocked.size ?? 0
-  const titleText = currentTitle(profile.title, lv.level, rewardState(lv.level, ach?.unlocked ?? new Set()))
+  const rewards = useRewardState(profile)
+  const titleText = currentTitle(profile.title, lv.level, rewards)
+  const emblem = activeEmblem(profile.emblem, rewards)
+  const season = useSeason(dayNo)
+  const seasonOpen = featureOpen('seasons', lv.level, profile.prestige)
+  const review = useFreshReview(dayNo, profile, lv.level)
 
   return (
     <div className="app">
       <motion.header className="header" {...rise(0)}>
         <div>
-          <div className="eyebrow" style={{ color: rank.color }}>Level {lv.level}</div>
+          <div className="eyebrow" style={{ color: rank.color }}>{profile.prestige ? `Prestige ${profile.prestige} · ` : ''}Level {lv.level}</div>
           <h1>{titleText}</h1>
         </div>
         <div className="header-right">
@@ -87,7 +116,12 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
       </motion.header>
 
       <motion.section className="card xp-card" {...rise(1)} aria-label="Level-Fortschritt">
-        <Ring progress={lv.progress} color={rank.color}>{lv.level}</Ring>
+        <Ring progress={lv.progress} color={rank.color} fontSize={44}>
+          <span className="ring-level">
+            <Emblem path={emblem.path} size={22} color={rank.color} />
+            {lv.level}
+          </span>
+        </Ring>
         <div className="xp-info">
           <span className="eyebrow">XP</span>
           <span className="xp-value">
@@ -99,6 +133,26 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
           {next && <span className="next-title">Nächster Titel: {next.title}</span>}
         </div>
       </motion.section>
+
+      {lv.isMax && (
+        <motion.button className="card link-card" {...rise(2)} onClick={() => nav('/belohnungen')}>
+          <span>
+            <strong>Prestige ist bereit</strong>
+            <div className="muted" style={{ fontSize: 13 }}>Freiwilliger Neustart mit dauerhaftem Bonus</div>
+          </span>
+          <span aria-hidden="true">›</span>
+        </motion.button>
+      )}
+
+      {review && (
+        <motion.button className="card link-card review-note" {...rise(2)} onClick={() => nav(`/rueckblick/${review.kind}/${review.start}`)}>
+          <span>
+            <strong>Dein {REVIEW_NAME[review.kind]} ist da</strong>
+            <div className="muted" style={{ fontSize: 13 }}>{periodLabel(review)}</div>
+          </span>
+          <span className="reward">Ansehen</span>
+        </motion.button>
+      )}
 
       {!!streak?.toCatchUp && (
         <motion.section className="card" {...rise(2)}>
@@ -171,6 +225,27 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         </motion.section>
       )}
 
+      {season && seasonOpen && (
+        <motion.button
+          className="card season-card season-link"
+          style={{ '--season': season.info.def.color } as React.CSSProperties}
+          {...rise(3)}
+          onClick={() => nav('/saison')}
+        >
+          <span className="card-row">
+            <span className="eyebrow" style={{ color: 'var(--season)' }}>{season.info.name}</span>
+            <span className="muted" style={{ whiteSpace: 'nowrap' }}>Woche {season.info.week} von {SEASON.weeks}</span>
+          </span>
+          <span className="quest-title">Saison-Boss: {season.info.def.boss}</span>
+          <span className="bar season" role="progressbar" aria-valuenow={season.hpPercent} aria-valuemin={0} aria-valuemax={100} aria-label="HP des Saison-Bosses">
+            <motion.div initial={{ width: '100%' }} animate={{ width: `${season.hpPercent}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} />
+          </span>
+          <span className="muted" style={{ marginTop: 10 }}>
+            {season.defeated ? 'Besiegt! Saison ansehen' : `Boss-HP: ${season.hpPercent} % · Quests und Belohnungen ansehen`}
+          </span>
+        </motion.button>
+      )}
+
       <motion.section className="stats" {...rise(4)} aria-label="Stats">
         {STAT_IDS.map((id) => {
           const v = stats ? statValue(id, stats[id]) : 0
@@ -202,8 +277,18 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         </button>
         <button className="card tile" onClick={() => nav('/belohnungen')}>
           <strong>Belohnungen</strong>
-          <span className="muted" style={{ fontSize: 13 }}>Farben, Titel, Freezes</span>
+          <span className="muted" style={{ fontSize: 13 }}>Farben, Embleme, Titel</span>
         </button>
+        <button className="card tile" onClick={() => nav('/rueckblick')}>
+          <strong>Rückblicke</strong>
+          <span className="muted" style={{ fontSize: 13 }}>Woche, Monat, Jahr</span>
+        </button>
+        {!seasonOpen && (
+          <div className="card tile" style={{ opacity: 0.75 }}>
+            <strong>Saison</strong>
+            <span className="muted" style={{ fontSize: 13 }}>Startet ab Level {featureLevel('seasons')}</span>
+          </div>
+        )}
       </motion.div>
 
       {backupDue(s.lastBackupAt, workoutCount > 0, BACKUP_REMINDER_DAYS) && (
