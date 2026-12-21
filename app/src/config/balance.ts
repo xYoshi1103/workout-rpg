@@ -98,17 +98,17 @@ export const REP_RANGES = {
 export const ALMOST_THERE = 0.85
 
 /** Rangstufen: ab diesem Level gilt der Titel (alle 10 Level ein neuer). */
-export const RANKS: ReadonlyArray<{ fromLevel: number; title: string }> = [
-  { fromLevel: 1, title: 'Eisenlehrling' },
-  { fromLevel: 10, title: 'Stahlkrieger' },
-  { fromLevel: 20, title: 'Eisenherz' },
-  { fromLevel: 30, title: 'Hantelschmied' },
-  { fromLevel: 40, title: 'Eisenbrecher' },
-  { fromLevel: 50, title: 'Bollwerk' },
-  { fromLevel: 60, title: 'Champion' },
-  { fromLevel: 70, title: 'Gigant' },
-  { fromLevel: 80, title: 'Legende' },
-  { fromLevel: 90, title: 'Titan' },
+export const RANKS: ReadonlyArray<{ fromLevel: number; title: string; color: string; blurb: string }> = [
+  { fromLevel: 1, title: 'Eisenlehrling', color: '#9aa3c7', blurb: 'Jeder Gigant hat mit dem ersten Satz angefangen.' },
+  { fromLevel: 10, title: 'Stahlkrieger', color: '#22d3ee', blurb: 'Die Gewohnheit sitzt. Jetzt wird es ernst.' },
+  { fromLevel: 20, title: 'Eisenherz', color: '#a78bfa', blurb: 'Du trainierst nicht mehr, weil du musst.' },
+  { fromLevel: 30, title: 'Hantelschmied', color: '#ff8a3d', blurb: 'Du formst dich selbst.' },
+  { fromLevel: 40, title: 'Eisenbrecher', color: '#ff4d7d', blurb: 'Plateaus sind für dich nur Wände.' },
+  { fromLevel: 50, title: 'Bollwerk', color: '#c6ff3d', blurb: 'Ein Jahr Disziplin, unerschütterlich.' },
+  { fromLevel: 60, title: 'Champion', color: '#ffd84d', blurb: 'Andere sehen das Ergebnis, du kennst den Weg.' },
+  { fromLevel: 70, title: 'Gigant', color: '#4dffc3', blurb: 'Kraft, die man spürt, bevor man sie sieht.' },
+  { fromLevel: 80, title: 'Legende', color: '#ff7bff', blurb: 'Dein Name fällt, wenn von Ausdauer die Rede ist.' },
+  { fromLevel: 90, title: 'Titan', color: '#ffffff', blurb: 'Das Maximum. Danach wartet Prestige.' },
 ]
 
 /** Nach so vielen Tagen ohne Backup erinnert die App (sobald es Daten gibt). */
@@ -120,17 +120,80 @@ export const QUEST_START = {
   dailyVolumeKg: 8000,
   /** Tages-Quest Laufen: Distanz in km */
   dailyRunKm: 5,
-  /** Quest-Belohnungen in XP (bei 4 Tagen/Woche). Vergabe folgt in Phase 4. */
+  /**
+   * Quest-Belohnungen in XP bei 4 Tagen/Woche. Die Tages-Quest wird pro Einheit
+   * gegenläufig skaliert, damit jede Planwoche gleich viel wert ist. Pro Woche
+   * (Tages-Quests + Wochen-Quests) und Monat (Monats-Quest + Boss) bleibt die
+   * Summe gleich, so passt die Simulation (simulate.ts) weiterhin.
+   */
   dailyRewardXp: 120,
-  weeklyRewardXp: 300,
-  bossRewardXp: 1200,
+  /** Pro Wochen-Quest (es gibt zwei) */
+  weeklyRewardXp: 150,
+  monthlyRewardXp: 400,
+  bossRewardXp: 800,
 }
 
+/**
+ * Ziele passen sich an: Durchschnitt der letzten 28 Tage mal Faktor.
+ * Der Boss bekommt bewusst 1,0: Wer seinen Plan einhält, besiegt ihn.
+ */
+export const QUEST_ADAPTIVE = {
+  lookbackDays: 28,
+  /** Unter so vielen Workouts im Rückblick gelten die festen Startwerte */
+  minWorkouts: 4,
+  /** Pro Einheit der gleichen Art mindestens so viele, sonst Startwert */
+  minSameSession: 2,
+  dailyGrowth: 1.1,
+  weeklyGrowth: 1.05,
+  bossGrowth: 1.0,
+  /** Ziel fällt nie unter diesen Anteil des Startwerts (Schutz vor Deload-Spirale) */
+  floorShare: 0.5,
+  /** Monats-Quest: Anteil der geplanten Einheiten, die genügen (Krankheit, Urlaub) */
+  monthlyShare: 0.8,
+}
+
+/** Tages-Quest: Start-Faktor je Einheit (Beintag hat mehr Volumen als Brusttag). */
+export const SESSION_FACTORS: Record<string, number> = {
+  Push: 0.85,
+  Pull: 0.8,
+  Beine: 1.4,
+  Ganzkörper: 1.1,
+  Oberkörper: 1.0,
+  Unterkörper: 1.3,
+}
+
+/** Ein gelaufener Kilometer zählt für Wochenziel und Boss so viel wie diese Last in kg. */
+export const RUN_KG_PER_KM = 1600
+
+/** Monats-Bosse. Später kommen Saison-Bosse dazu (Phase 6). */
+export const BOSSES = [
+  'Der Eisenkoloss', 'Der Schattenheber', 'Die Hantelhydra', 'Der Kettenbrecher',
+  'Der Hallenwächter', 'Die Stahlspinne', 'Der Magnesiummagier', 'Der Plattenpanzer',
+  'Der Langhantellord', 'Die Rostbestie', 'Der Pausenräuber', 'Der Jahresendgegner',
+]
+
 export const BOSS_START = {
-  name: 'Der Eisenkoloss',
-  /** Monats-Volumen in kg bei BASE_DAYS_PER_WEEK Trainingstagen */
+  /** Monats-Last in kg bei BASE_DAYS_PER_WEEK Trainingstagen */
   monthlyVolumeKg: 145000,
 }
+
+/**
+ * Stats: Punkte laufen unbegrenzt auf, die Anzeige ist 0 bis 99 mit abnehmendem Ertrag:
+ * wert = 99 * (1 - e^(-punkte / scale)). Richtwert: etwa 40 bis 50 nach einem Jahr
+ * passender Training (scale = Punkte für Wert 63).
+ */
+export const STATS = {
+  kraft: { label: 'Kraft', short: 'Kraft', scale: 120000 },
+  ausdauer: { label: 'Ausdauer', short: 'Ausd.', scale: 45000 },
+  beweglichkeit: { label: 'Beweglichkeit', short: 'Beweg.', scale: 30000 },
+  disziplin: { label: 'Disziplin', short: 'Disz.', scale: 33000 },
+}
+export type StatId = keyof typeof STATS
+
+/** Disziplin-Punkte je Ereignis */
+export const DISCIPLINE = { perWorkout: 40, perQuest: 30, perBestStreakDay: 4 }
+/** Sätze mit so vielen Wiederholungen füttern zusätzlich Ausdauer (Anteil der Satz-XP) */
+export const HIGH_REP = { fromReps: 15, share: 0.25 }
 
 /** Annahmen der Simulation (beeinflussen das Spiel nicht, nur die Rechnung). */
 export const SIMULATION = {

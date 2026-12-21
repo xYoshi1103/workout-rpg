@@ -73,6 +73,41 @@ describe('XP-Verbuchung', () => {
   })
 })
 
+describe('Quests und Abzeichen', () => {
+  const heavy = (workoutId: number, i: number) => ({ ...bench(workoutId, 200, 10), loggedAt: 0, i })
+  it('Tages-Quest gibt einmal XP, Abzeichen werden freigeschaltet', async () => {
+    const d = await fresh()
+    const a = await createWorkout(d, 'Push', ['bankdruecken'], T0)
+    for (let i = 0; i < 4; i++) await addSet(d, heavy(a, i), T0 + i)
+    const before = await xp(d)
+    const r = await completeWorkout(d, a, T0 + 99)
+    expect(r?.quests.map((q) => q.kind)).toEqual(['daily'])
+    expect((await d.questLog.toArray())[0].id).toBe(`daily:${Math.floor(Date.UTC(2026, 5, 8) / 86400000)}`)
+    expect((await xp(d)) - before).toBeGreaterThan(150 + 100) // Abschluss plus Quest
+    expect(r?.achievements).toContain('w1')
+    expect(await logSum(d)).toBe(await xp(d))
+    expect((await d.xpLog.toArray()).filter((e) => e.source === 'quest')).toHaveLength(1)
+  })
+  it('Workout verwerfen nimmt Quest-XP und Abzeichen wieder zurück', async () => {
+    const d = await fresh()
+    const a = await createWorkout(d, 'Push', ['bankdruecken'], T0)
+    for (let i = 0; i < 4; i++) await addSet(d, heavy(a, i), T0 + i)
+    await completeWorkout(d, a, T0 + 99)
+    await removeWorkout(d, a)
+    expect(await xp(d)).toBe(0)
+    expect(await d.questLog.count()).toBe(0)
+    expect(await d.achievements.count()).toBe(0)
+  })
+  it('zu kurzes Workout löst keine Quest aus', async () => {
+    const d = await fresh()
+    const a = await createWorkout(d, 'Push', [], T0)
+    await addSet(d, bench(a, 300, 20), T0 + 1)
+    const r = await completeWorkout(d, a, T0 + 5)
+    expect(r?.quests).toEqual([])
+    expect(await d.achievements.count()).toBe(0)
+  })
+})
+
 describe('Update von Phase 2 (DB v2)', () => {
   it('alte Workouts bekommen einmalig XP, nichts geht verloren', async () => {
     const name = `v2-${n++}`

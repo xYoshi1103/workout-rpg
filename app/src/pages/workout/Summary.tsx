@@ -2,7 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ALMOST_THERE } from '../../config/balance'
+import { ACHIEVEMENTS, RARITY_COLOR, RARITY_LABEL } from '../../config/achievements'
+import { ALMOST_THERE, STATS, type StatId } from '../../config/balance'
+import { loadStatPoints } from '../../db/history'
+import { STAT_IDS, statValueExact } from '../../game/stats'
+import { KIND_LABEL, questTitle } from '../../lib/questText'
 import { getExercise } from '../../config/exercises'
 import { db } from '../../db/db'
 import type { PrType, Settings, SetRecord, WorkoutRecord, XpSource } from '../../db/types'
@@ -13,6 +17,7 @@ import { fmt, fmtInt, formatClock, formatDistance, formatVolume } from '../../li
 import { Celebration } from '../../ui/Celebration'
 
 const SOURCE_LABEL: Record<XpSource, string> = {
+  quest: 'Quests',
   set: 'Sätze',
   pr: 'Rekorde',
   workout: 'Workout abgeschlossen',
@@ -21,6 +26,20 @@ const SOURCE_LABEL: Record<XpSource, string> = {
 }
 const PR_LABEL: Record<PrType, string> = {
   weight: 'Gewicht', oneRm: '1RM', reps: 'Wiederholungen', distance: 'Distanz', pace: 'Pace',
+}
+
+const STAT_COLOR: Record<StatId, string> = {
+  kraft: 'var(--lime)', ausdauer: 'var(--cyan)', beweglichkeit: 'var(--violet)', disziplin: 'var(--orange)',
+}
+
+/** Wie viel jeder Stat durch dieses Workout gewachsen ist (Anzeigewert, ein Nachkomma). */
+async function statGains(d: typeof db, workoutId: number) {
+  const total = await loadStatPoints(d)
+  const mine = await loadStatPoints(d, workoutId)
+  return STAT_IDS.map((id) => ({
+    id,
+    gain: statValueExact(id, total[id]) - statValueExact(id, Math.max(0, total[id] - mine[id])),
+  })).filter((g) => g.gain >= 0.05)
 }
 
 function totals(w: WorkoutRecord, sets: SetRecord[]) {
@@ -50,13 +69,16 @@ export function Summary({ settings: s }: { settings: Settings }) {
       w,
       sets: await setsOf(id),
       log: await db.xpLog.where('workoutId').equals(id).toArray(),
+      quests: await db.questLog.where('workoutId').equals(id).toArray(),
+      badges: await db.achievements.where('workoutId').equals(id).toArray(),
+      gains: await statGains(db, id),
       profile: await db.profile.get('main'),
       prev: prev ? totals(prev, await setsOf(prev.id!)) : null,
     }
   }, [id])
   if (!data) return null
 
-  const { w, sets, log, prev, profile } = data
+  const { w, sets, log, prev, profile, quests, badges, gains } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -119,6 +141,68 @@ export function Summary({ settings: s }: { settings: Settings }) {
         </div>
         {!w.counted && <div className="muted">Kurze Einheit: Ab 3 Arbeitssätzen oder 10 Minuten Laufen zählt sie für Streak und Abschluss-Bonus.</div>}
       </motion.section>
+
+      {quests.length > 0 && (
+        <section className="card" aria-label="Erledigte Quests">
+          <div className="eyebrow">Quests erledigt</div>
+          {quests.map((q, i) => (
+            <div className="card-row quest-done" key={q.id}>
+              <div style={{ minWidth: 0 }}>
+                <div className="muted" style={{ fontSize: 12 }}>{KIND_LABEL[q.kind]}</div>
+                <strong>{questTitle(q, s)}</strong>
+              </div>
+              <motion.span
+                className={`stamp ${q.kind === 'boss' ? 'boss' : ''}`}
+                initial={{ scale: 3, opacity: 0, rotate: -24 }}
+                animate={{ scale: 1, opacity: 1, rotate: -8 }}
+                transition={{ delay: 0.5 + i * 0.35, type: 'spring', stiffness: 420, damping: 16 }}
+              >
+                +{q.xp} XP
+              </motion.span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {badges.length > 0 && (
+        <section className="card" aria-label="Neue Abzeichen">
+          <div className="eyebrow" style={{ color: 'var(--violet)' }}>Neue Abzeichen</div>
+          {badges.map((b, i) => {
+            const def = ACHIEVEMENTS.find((a) => a.id === b.id)
+            if (!def) return null
+            return (
+              <motion.div
+                key={b.id}
+                className="new-badge"
+                style={{ '--rarity': RARITY_COLOR[def.rarity] } as React.CSSProperties}
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.8 + i * 0.25, type: 'spring', stiffness: 300, damping: 18 }}
+              >
+                <span aria-hidden="true">★</span>
+                <div>
+                  <strong>{def.name}</strong> <span className="muted">· {RARITY_LABEL[def.rarity]}</span>
+                  <div className="muted" style={{ fontSize: 13 }}>{def.text}</div>
+                </div>
+              </motion.div>
+            )
+          })}
+        </section>
+      )}
+
+      {gains.length > 0 && (
+        <section className="card" aria-label="Stat-Zuwachs">
+          <div className="eyebrow">Stats</div>
+          <div className="gains">
+            {gains.map((g) => (
+              <div key={g.id}>
+                <span className="muted" style={{ fontSize: 13 }}>{STATS[g.id].label}</span>
+                <div className="num" style={{ color: STAT_COLOR[g.id], fontSize: 24 }}>+{fmt(Math.round(g.gain * 10) / 10)}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {recordRows.length > 0 && (
         <section className="card">

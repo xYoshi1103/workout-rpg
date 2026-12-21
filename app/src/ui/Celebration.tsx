@@ -1,7 +1,7 @@
 import { animate, motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import type { Settings } from '../db/types'
-import { levelFromXp, titleForLevel } from '../game/level'
+import { levelFromXp, rankForLevel } from '../game/level'
 import { prRarity, type PersonalRecord } from '../game/pr'
 import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
@@ -18,6 +18,16 @@ export interface CelebrationData {
 }
 
 const COLORS = ['#c6ff3d', '#22d3ee', '#a78bfa', '#ff8a3d', '#ff4d7d']
+
+/** Stern mit n Zacken (Rangstufen bekommen mehr Zacken). */
+function starPath(cx: number, cy: number, outer: number, inner: number, n: number): string {
+  const pts = Array.from({ length: n * 2 }, (_, i) => {
+    const r = i % 2 === 0 ? outer : inner
+    const a = (Math.PI * i) / n - Math.PI / 2
+    return `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`
+  })
+  return `M${pts.join('L')}Z`
+}
 const COUNT_DELAY = 0.45
 const COUNT_TIME = 0.9
 const IMPACT = COUNT_DELAY + COUNT_TIME
@@ -60,7 +70,10 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
   const before = levelFromXp(data.xpBefore)
   const after = levelFromXp(data.xpAfter)
   const levelUp = after.level > before.level
-  const newTitle = titleForLevel(after.level) !== titleForLevel(before.level) ? titleForLevel(after.level) : null
+  const rank = rankForLevel(after.level)
+  const rankUp = rank.index > rankForLevel(before.level).index
+  const newTitle = rankUp ? rank.title : null
+  const color = rankUp && !data.record ? rank.color : 'var(--lime)'
 
   const main = data.record?.prs[0]
   const text = main ? recordText(main, s, data.record!.timed) : null
@@ -109,6 +122,7 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
               <motion.span
                 key={i}
                 className="shock"
+                style={{ borderColor: color }}
                 initial={{ scale: 0.4, opacity: 0 }}
                 animate={{ scale: 3.4, opacity: [0, 0.8, 0] }}
                 transition={{ delay: IMPACT + i * 0.16, duration: 1.1, ease: 'easeOut' }}
@@ -124,20 +138,24 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
             animate={{ y: 0, rotate: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 170, damping: 15 }}
           >
-            <path d="M52 4 100 31v56L52 114 4 87V31z" fill="#1a1140" stroke="var(--lime)" strokeWidth="5" />
-            <path d="m52 36 7.6 15.6 17.2 2.4-12.5 12 3 17.1L52 75l-15.3 8.1 3-17.1-12.5-12 17.2-2.4z" fill="var(--lime)" />
+            <path d="M52 4 100 31v56L52 114 4 87V31z" fill="#1a1140" stroke={color} strokeWidth="5" />
+            <path d={starPath(52, 59, 25, 12, rankUp && !data.record ? Math.min(14, 5 + rank.index) : 5)} fill={color} />
           </motion.svg>
         </div>
 
-        <div className="eyebrow" style={{ color: 'var(--lime)' }}>
-          {main ? `Neuer Rekord · ${prRarity(main)}` : 'Level-Up'}
+        <div className="eyebrow" style={{ color }}>
+          {main ? `Neuer Rekord · ${prRarity(main)}` : rankUp ? `Neuer Rang · Stufe ${rank.index + 1}` : 'Level-Up'}
         </div>
-        <div className="celebrate-name">{main ? data.record!.exercise : titleForLevel(after.level)}</div>
+        <div className="celebrate-name" style={!main && rankUp ? { color: rank.color, fontSize: 30 } : undefined}>
+          {main ? data.record!.exercise : rank.title}
+        </div>
         <div className="celebrate-value" aria-label={`${text ? text.format(to) : to} ${text?.unit ?? ''}`}>
           <span className="num" aria-hidden="true">{text ? text.format(shown) : Math.round(shown)}</span>
           {text && <span className="unit" aria-hidden="true">{text.unit}</span>}
         </div>
-        <div className="celebrate-sub">{text ? `${text.label} · ${text.diff}` : `Du hast Level ${after.level} erreicht`}</div>
+        <div className="celebrate-sub">
+          {text ? `${text.label} · ${text.diff}` : rankUp ? rank.blurb : `Du hast Level ${after.level} erreicht`}
+        </div>
 
         <div className="card celebrate-xp">
           <div className="card-row">

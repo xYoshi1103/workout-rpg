@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
-import { backfillXp, ensurePlanHistory } from './progress'
+import { backfillXp, ensurePlanHistory, unlockAchievements } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { Profile, Settings } from './types'
 
@@ -18,6 +18,8 @@ export async function ensureDefaults(): Promise<void> {
   })
   await ensurePlanHistory(db)
   await backfillXp(db)
+  // Abzeichen für schon vorhandene Daten still nachtragen (ohne Feier)
+  if ((await db.workouts.count()) > 0) await unlockAchievements(db, Date.now())
 }
 
 /** Settings immer mit Defaults mischen, damit neue Felder später nie fehlen. */

@@ -69,7 +69,27 @@ export interface SetRecord {
   prs?: PrType[]
 }
 
-export type XpSource = 'set' | 'pr' | 'streak' | 'comeback' | 'workout'
+export type XpSource = 'set' | 'pr' | 'streak' | 'comeback' | 'workout' | 'quest'
+
+export type QuestKind = 'daily' | 'weekly' | 'monthly' | 'boss'
+
+/** Abgeschlossene Quests. Die ID enthält den Zeitraum, so kann jede nur einmal verbucht werden. */
+export interface QuestLogEntry {
+  id: string
+  kind: QuestKind
+  title: string
+  unit: 'volume' | 'km' | 'workouts'
+  target: number
+  completedAt: number
+  xp: number
+  workoutId?: number
+}
+
+export interface AchievementEntry {
+  id: string
+  unlockedAt: number
+  workoutId?: number
+}
 
 /** XP-Protokoll: Jede Gutschrift ist nachvollziehbar und kann zurückgenommen werden. */
 export interface XpEntry {

@@ -1,10 +1,13 @@
 import { COMEBACK, XP } from '../config/balance'
 import { getExercise } from '../config/exercises'
+import { newlyUnlocked } from '../game/achievements'
 import { detectPRs, type PersonalRecord } from '../game/pr'
+import { completedQuests, type Quest } from '../game/quests'
 import { computeStreak, planOn } from '../game/streak'
 import { computeSetXp, isComeback, sessionBudget, streakMultiplier, withBonuses, workoutCounts, type SetXp } from '../game/xp'
 import { dayNumber, weekStart } from '../lib/date'
 import type { AppDB } from './db'
+import { loadMetrics, questContext } from './history'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { SetRecord, WorkoutRecord, XpEntry, XpSource } from './types'
 
@@ -115,8 +118,10 @@ export async function removeSet(db: AppDB, id: number): Promise<void> {
 }
 
 export async function removeWorkout(db: AppDB, id: number): Promise<void> {
-  await db.transaction('rw', db.workouts, db.sets, db.xpLog, db.profile, async () => {
+  await db.transaction('rw', db.tables, async () => {
     await revoke(db, await db.xpLog.where('workoutId').equals(id).toArray())
+    await db.questLog.where('workoutId').equals(id).delete()
+    await db.achievements.where('workoutId').equals(id).delete()
     await db.sets.where('workoutId').equals(id).delete()
     await db.workouts.delete(id)
   })
@@ -124,7 +129,40 @@ export async function removeWorkout(db: AppDB, id: number): Promise<void> {
 
 const FORGOTTEN_MS = 2 * 3600000
 
-async function complete(db: AppDB, w: WorkoutRecord, endedAt: number) {
+export interface CompletionResult {
+  xpBefore: number
+  xpAfter: number
+  quests: Quest[]
+  achievements: string[]
+}
+
+/** Verbucht fällige Quests (einmal pro Zeitraum) und schaltet erreichte Abzeichen frei. */
+async function settle(db: AppDB, w: WorkoutRecord, at: number) {
+  const ctx = await questContext(db, dayNumber(w.startedAt))
+  const known = new Set((await db.questLog.toArray()).map((q) => q.id))
+  const quests: Quest[] = []
+  let xpBefore: number | null = null
+  let xpAfter = 0
+  for (const q of completedQuests(ctx).filter((x) => !known.has(x.id))) {
+    await db.questLog.add({
+      id: q.id, kind: q.kind, title: q.title, unit: q.unit, target: q.target, completedAt: at, xp: q.reward, workoutId: w.id,
+    })
+    const r = await credit(db, { at, workoutId: w.id }, { quest: q.reward })
+    xpBefore ??= r.xpBefore
+    xpAfter = r.xpAfter
+    quests.push(q)
+  }
+  return { quests, xpBefore, xpAfter }
+}
+
+export async function unlockAchievements(db: AppDB, at: number, workoutId?: number): Promise<string[]> {
+  const have = new Set((await db.achievements.toArray()).map((a) => a.id))
+  const fresh = newlyUnlocked(await loadMetrics(db), have)
+  for (const d of fresh) await db.achievements.add({ id: d.id, unlockedAt: at, workoutId })
+  return fresh.map((d) => d.id)
+}
+
+async function complete(db: AppDB, w: WorkoutRecord, endedAt: number, withQuests: boolean): Promise<CompletionResult> {
   const sets = await db.sets.where('workoutId').equals(w.id!).toArray()
   const counted = workoutCounts(sets)
   // Vergessen zu beenden? Dann zählt der letzte Satz als Ende.
@@ -132,14 +170,18 @@ async function complete(db: AppDB, w: WorkoutRecord, endedAt: number) {
   const end = endedAt - last > FORGOTTEN_MS ? last : endedAt
   await db.workouts.update(w.id!, { endedAt: end, counted })
   const base = counted ? Math.round(XP.workoutComplete * (w.xpFactor ?? 1)) : 0
-  return credit(db, { at: end, workoutId: w.id }, { workout: base, ...withBonuses(base, w.streakMult ?? 1, w.comebackMult ?? 1) })
+  const main = await credit(db, { at: end, workoutId: w.id }, { workout: base, ...withBonuses(base, w.streakMult ?? 1, w.comebackMult ?? 1) })
+  if (!withQuests || !counted) return { ...main, quests: [], achievements: [] }
+  const q = await settle(db, w, end)
+  const achievements = await unlockAchievements(db, end, w.id)
+  return { xpBefore: main.xpBefore, xpAfter: q.quests.length ? q.xpAfter : main.xpAfter, quests: q.quests, achievements }
 }
 
 export async function completeWorkout(db: AppDB, id: number, at = Date.now()) {
-  return db.transaction('rw', db.workouts, db.sets, db.xpLog, db.profile, async () => {
+  return db.transaction('rw', db.tables, async () => {
     const w = await db.workouts.get(id)
     if (!w || w.endedAt != null) return null
-    return complete(db, w, at)
+    return complete(db, w, at, true)
   })
 }
 
@@ -164,7 +206,7 @@ export async function backfillXp(db: AppDB): Promise<void> {
       const w = { ...old, ...(await workoutFactors(db, old.startedAt)) }
       await db.workouts.put(w)
       for (const s of await db.sets.where('workoutId').equals(w.id!).sortBy('loggedAt')) await awardSet(db, w, s)
-      if (w.endedAt != null) await complete(db, w, w.endedAt)
+      if (w.endedAt != null) await complete(db, w, w.endedAt, false)
     }
   })
 }

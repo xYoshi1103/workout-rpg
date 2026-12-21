@@ -1,5 +1,7 @@
 import Dexie, { type Table } from 'dexie'
-import type { PlanEntry, Profile, SetRecord, Settings, WorkoutRecord, XpEntry } from './types'
+import type {
+  AchievementEntry, PlanEntry, Profile, QuestLogEntry, SetRecord, Settings, WorkoutRecord, XpEntry,
+} from './types'
 
 /**
  * DATENBANK-VERSIONIERUNG
@@ -8,7 +10,7 @@ import type { PlanEntry, Profile, SetRecord, Settings, WorkoutRecord, XpEntry } 
  * So zerstoeren Updates nie vorhandene Daten.
  * SCHEMA_VERSION muss immer die hoechste version() sein (ein Test prueft das).
  */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export type AppDB = Dexie & {
   settings: Table<Settings, string>
@@ -17,6 +19,8 @@ export type AppDB = Dexie & {
   sets: Table<SetRecord, number>
   planHistory: Table<PlanEntry, number>
   xpLog: Table<XpEntry, number>
+  questLog: Table<QuestLogEntry, string>
+  achievements: Table<AchievementEntry, string>
 }
 
 export function createDb(name: string): AppDB {
@@ -38,6 +42,12 @@ export function createDb(name: string): AppDB {
   d.version(3).stores({
     planHistory: 'day',
     xpLog: '++id, at, workoutId, setId',
+  })
+
+  // Phase 4: abgeschlossene Quests und freigeschaltete Abzeichen.
+  d.version(4).stores({
+    questLog: 'id, workoutId, completedAt',
+    achievements: 'id, workoutId',
   })
 
   return d

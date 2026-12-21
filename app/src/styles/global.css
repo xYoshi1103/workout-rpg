@@ -265,6 +265,50 @@ h2 { font-size: 22px; }
 .compare { display: grid; grid-template-columns: 1fr auto minmax(76px, auto); gap: 10px 14px; margin: 12px 0 4px; }
 .compare > :nth-child(3n) { text-align: right; }
 
+/* Quests, Boss, Abzeichen, Ränge */
+.bar.slim { height: 8px; }
+.reward { white-space: nowrap; }
+.bar.quest.slim > div { background: linear-gradient(90deg, var(--cyan), var(--violet)); }
+.quests { display: flex; flex-direction: column; gap: 14px; }
+.quest-row { display: flex; flex-direction: column; gap: 6px; }
+.link-card { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; color: var(--text); min-height: 64px; }
+.bossbar { position: relative; display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 13px; font-weight: 700; }
+.bossbar .bar { flex: 1; }
+.boss-hit {
+  position: absolute; right: 44px; top: -16px; color: var(--pink); font-family: var(--font-head);
+  font-weight: 700; font-size: 18px; text-shadow: 0 0 14px rgba(255, 77, 125, 0.7);
+}
+.stamp {
+  display: inline-block; padding: 4px 12px; border: 3px solid var(--lime); border-radius: 10px; color: var(--lime);
+  font-family: var(--font-head); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap;
+  transform: rotate(-8deg);
+}
+.stamp.small { font-size: 12px; padding: 2px 8px; border-width: 2px; }
+.stamp.boss { border-color: var(--pink); color: var(--pink); }
+.quest-done { margin-top: 12px; gap: 12px; }
+.new-badge {
+  display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 16px;
+  border: 1.5px solid var(--rarity); background: color-mix(in srgb, var(--rarity) 12%, transparent);
+}
+.new-badge > span:first-child { color: var(--rarity); font-size: 26px; }
+.gains { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 12px; margin-top: 8px; }
+.ranks { display: flex; flex-direction: column; gap: 8px; }
+.rank {
+  display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px;
+  border: 1.5px solid var(--line); border-radius: 18px; background: var(--card);
+}
+.rank-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--rank); }
+.rank.locked { opacity: 0.55; }
+.rank.locked .rank-dot { background: transparent; border: 2px solid var(--rank); }
+.rank.now { border-color: var(--rank); box-shadow: 0 0 24px color-mix(in srgb, var(--rank) 30%, transparent); }
+.badges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.badge-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 18px;
+  background: var(--card); border: 1.5px solid var(--line);
+}
+.badge-card.on { border-color: var(--rarity); background: color-mix(in srgb, var(--rarity) 10%, var(--card)); }
+.badge-card:not(.on) { opacity: 0.85; }
+
 /* Rekord- und Level-Up-Moment */
 .celebrate {
   position: fixed; inset: 0; z-index: 60; overflow: hidden auto;

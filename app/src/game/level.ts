@@ -47,11 +47,17 @@ export function levelFromXp(totalXp: number): LevelInfo {
   }
 }
 
-export function titleForLevel(level: number): string {
-  let title = RANKS[0].title
-  for (const r of RANKS) if (level >= r.fromLevel) title = r.title
-  return title
+export function rankIndex(level: number): number {
+  let idx = 0
+  RANKS.forEach((r, i) => {
+    if (level >= r.fromLevel) idx = i
+  })
+  return idx
 }
+
+export const rankForLevel = (level: number) => ({ ...RANKS[rankIndex(level)], index: rankIndex(level) })
+
+export const titleForLevel = (level: number): string => RANKS[rankIndex(level)].title
 
 export function nextRank(level: number): { title: string; atLevel: number } | null {
   const next = RANKS.find((r) => r.fromLevel > level)

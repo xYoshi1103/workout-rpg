@@ -9,7 +9,10 @@ export const fmtInt = (n: number) => new Intl.NumberFormat('de-DE', { maximumFra
 
 /** Volumen in kg -> Anzeige (Tonnen bei kg, volle lb bei lb). */
 export function formatVolume(kg: number, unit: WeightUnit): string {
-  if (unit === 'kg') return `${fmt(kg / 1000)} t`
+  if (unit === 'kg') {
+    const t = Math.round((kg / 1000) * 10) / 10
+    return `${fmt(t)} ${t === 1 ? 'Tonne' : 'Tonnen'}`
+  }
   return `${fmtInt(kg / KG_PER_LB)} lb`
 }
 

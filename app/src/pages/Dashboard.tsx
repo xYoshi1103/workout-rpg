@@ -1,13 +1,18 @@
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { ALMOST_THERE, BACKUP_REMINDER_DAYS, BOSS_START, QUEST_START, perSessionScale, weeklyScale } from '../config/balance'
+import { ALMOST_THERE, BACKUP_REMINDER_DAYS, STATS, type StatId } from '../config/balance'
 import { backupDue } from '../db/backup'
-import { useActiveWorkout, useStreak, useWorkoutCount } from '../db/workouts'
+import { useMetrics, useQuestSnapshot, useStatPoints } from '../db/history'
+import { useActiveWorkout, useStreak, useToday, useWorkoutCount } from '../db/workouts'
 import { downloadBackup } from '../ui/DataSection'
 import type { Profile, Settings } from '../db/types'
-import { levelFromXp, nextRank, titleForLevel } from '../game/level'
+import { almostThere } from '../game/achievements'
+import { levelFromXp, nextRank, rankForLevel } from '../game/level'
 import { plannedSessionFor } from '../game/plan'
-import { daysLeftInMonth, fmt, fmtInt, formatDistance, formatVolume } from '../lib/format'
+import { STAT_IDS, statValue } from '../game/stats'
+import { fmtInt, formatVolume } from '../lib/format'
+import { fmtQuestValue } from '../lib/questText'
+import { QuestRow } from '../ui/QuestRow'
 import { FlameIcon, Ring } from '../ui/Ring'
 
 function GearIcon() {
@@ -25,27 +30,38 @@ const rise = (i: number) => ({
   transition: { delay: i * 0.06, duration: 0.35 },
 })
 
+const STAT_COLOR: Record<StatId, string> = {
+  kraft: 'var(--lime)', ausdauer: 'var(--cyan)', beweglichkeit: 'var(--violet)', disziplin: 'var(--orange)',
+}
+
 export function Dashboard({ settings: s, profile }: { settings: Settings; profile: Profile }) {
   const nav = useNavigate()
   const active = useActiveWorkout()
   const workoutCount = useWorkoutCount()
   const streak = useStreak()
+  const dayNo = useToday()
+  const snap = useQuestSnapshot(dayNo)
+  const stats = useStatPoints()
+  const ach = useMetrics()
   const streakDays = streak?.days ?? 0
   const streakText = `${streakDays} ${streakDays === 1 ? 'Tag' : 'Tage'}`
   const lv = levelFromXp(profile.xp)
+  const rank = rankForLevel(lv.level)
   const next = nextRank(lv.level)
   const today = plannedSessionFor(new Date(), s)
-  const scale = weeklyScale(s.trainingDays.length)
 
-  const isRun = today.session === 'Lauf'
-  const bossGoalKg = BOSS_START.monthlyVolumeKg * scale
+  const daily = snap?.quests.find((q) => q.kind === 'daily')
+  const longTerm = snap?.quests.filter((q) => q.kind !== 'daily') ?? []
+  const boss = snap?.boss
+  const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
+  const unlockedCount = ach?.unlocked.size ?? 0
 
   return (
     <div className="app">
       <motion.header className="header" {...rise(0)}>
         <div>
-          <div className="eyebrow">Level {lv.level}</div>
-          <h1>{titleForLevel(lv.level)}</h1>
+          <div className="eyebrow" style={{ color: rank.color }}>Level {lv.level}</div>
+          <h1>{rank.title}</h1>
         </div>
         <div className="header-right">
           <div className="streak" aria-label={`Streak: ${streakText}`}>
@@ -65,7 +81,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
       </motion.header>
 
       <motion.section className="card xp-card" {...rise(1)} aria-label="Level-Fortschritt">
-        <Ring progress={lv.progress}>{lv.level}</Ring>
+        <Ring progress={lv.progress} color={rank.color}>{lv.level}</Ring>
         <div className="xp-info">
           <span className="eyebrow">XP</span>
           <span className="xp-value">
@@ -92,20 +108,17 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
       <motion.section className="card" {...rise(2)}>
         <div className="card-row">
           <span className="eyebrow">Tages-Quest</span>
-          {today.isTrainingDay && <span className="reward">+{Math.round(QUEST_START.dailyRewardXp * perSessionScale(s.trainingDays.length))} XP</span>}
+          {daily && <span className="reward">{daily.done ? 'Erledigt' : `+${daily.reward} XP`}</span>}
         </div>
-        {today.isTrainingDay ? (
+        {daily ? (
           <>
-            <div className="quest-title">
-              {isRun
-                ? `Lauf ${formatDistance(QUEST_START.dailyRunKm, s.distanceUnit)}`
-                : `Heb heute ${formatVolume(QUEST_START.dailyVolumeKg, s.weightUnit)}`}
-            </div>
-            <div className="bar quest" role="progressbar" aria-valuenow={0} aria-valuemin={0} aria-valuemax={100} aria-label="Quest-Fortschritt">
-              <div style={{ width: '0%' }} />
+            <div className="quest-title">{daily.title.replace('{target}', fmtQuestValue(daily.unit, daily.target, s))}</div>
+            <div className="bar quest" role="progressbar" aria-valuenow={Math.round(Math.min(1, daily.progress / daily.target) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Quest-Fortschritt">
+              <motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(1, daily.progress / daily.target) * 100}%` }} transition={{ duration: 0.8, ease: 'easeOut' }} />
             </div>
             <div className="muted" style={{ marginTop: 10 }}>
-              Heute dran: {today.session}
+              {today.isTrainingDay ? `Heute dran: ${today.session}` : 'Heute freies Training'}
+              {daily.unit === 'volume' && ` · ${formatVolume(daily.progress, s.weightUnit)} geschafft`}
             </div>
           </>
         ) : (
@@ -116,33 +129,54 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         )}
       </motion.section>
 
-      <motion.section className="card boss" {...rise(3)}>
-        <div className="card-row">
-          <span className="eyebrow" style={{ color: 'var(--pink)' }}>Monats-Boss</span>
-          <span className="muted">{daysLeftInMonth()} Tage übrig</span>
-        </div>
-        <div className="quest-title">{BOSS_START.name}</div>
-        <div className="bar boss" role="progressbar" aria-valuenow={100} aria-valuemin={0} aria-valuemax={100} aria-label="Boss-HP">
-          <div style={{ width: '100%' }} />
-        </div>
-        <div className="muted" style={{ marginTop: 10 }}>
-          Boss-HP: 100 % · Ziel {s.weightUnit === 'kg' ? `${fmt(bossGoalKg / 1000)} t` : formatVolume(bossGoalKg, s.weightUnit)} im Monat
-        </div>
-      </motion.section>
+      {longTerm.length > 0 && (
+        <motion.section className="card quests" {...rise(3)}>
+          <span className="eyebrow">Wochen- und Monatsziele</span>
+          {longTerm.map((q) => <QuestRow key={q.id} q={q} s={s} />)}
+        </motion.section>
+      )}
+
+      {boss && (
+        <motion.section className="card boss" {...rise(3)}>
+          <div className="card-row">
+            <span className="eyebrow" style={{ color: 'var(--pink)' }}>Monats-Boss</span>
+            <span className="muted">{boss.daysLeft === 0 ? 'Letzter Tag' : `${boss.daysLeft} Tage übrig`}</span>
+          </div>
+          <div className="quest-title">{boss.name}</div>
+          <div className="bar boss" role="progressbar" aria-valuenow={boss.hpPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Boss-HP">
+            <motion.div initial={{ width: '100%' }} animate={{ width: `${boss.hpPercent}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} />
+          </div>
+          <div className="muted" style={{ marginTop: 10 }}>
+            {boss.defeated
+              ? `Besiegt! +${boss.reward} XP`
+              : `Boss-HP: ${boss.hpPercent} % · ${formatVolume(boss.dealt, s.weightUnit)} von ${formatVolume(boss.hp, s.weightUnit)} geschafft`}
+          </div>
+        </motion.section>
+      )}
 
       <motion.section className="stats" {...rise(4)} aria-label="Stats">
-        {[
-          ['Kraft', 'Kraft', 'var(--lime)'],
-          ['Ausd.', 'Ausdauer', 'var(--cyan)'],
-          ['Beweg.', 'Beweglichkeit', 'var(--violet)'],
-          ['Disz.', 'Disziplin', 'var(--orange)'],
-        ].map(([short, long, color]) => (
-          <div className="stat" key={long} aria-label={`${long}: 0`}>
-            <span className="eyebrow" aria-hidden="true">{short}</span>
-            <span className="num" style={{ color }}>0</span>
-          </div>
-        ))}
+        {STAT_IDS.map((id) => {
+          const v = stats ? statValue(id, stats[id]) : 0
+          return (
+            <div className="stat" key={id} aria-label={`${STATS[id].label}: ${v}`}>
+              <span className="eyebrow" aria-hidden="true">{STATS[id].short}</span>
+              <span className="num" style={{ color: STAT_COLOR[id] }}>{v}</span>
+            </div>
+          )
+        })}
       </motion.section>
+
+      <motion.button className="card link-card" {...rise(5)} onClick={() => nav('/erfolge')}>
+        <div>
+          <strong>Abzeichen und Ränge</strong>
+          <div className={close ? 'almost' : 'muted'} style={{ fontSize: 14, textAlign: 'left' }}>
+            {close
+              ? `Fast geschafft: ${close.def.name} (${fmtInt(Math.floor(close.share * close.def.threshold))} von ${fmtInt(close.def.threshold)})`
+              : `${unlockedCount} Abzeichen freigeschaltet`}
+          </div>
+        </div>
+        <span aria-hidden="true" className="muted">›</span>
+      </motion.button>
 
       {backupDue(s.lastBackupAt, workoutCount > 0, BACKUP_REMINDER_DAYS) && (
         <motion.section className="card backup-note" {...rise(5)} role="status">

@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
 import { evaluateSet } from '../../db/progress'
+import { RUN_KG_PER_KM } from '../../config/balance'
+import { useQuestSnapshot } from '../../db/history'
 import { useProfile } from '../../db/settings'
 import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
 import {
   addExerciseToWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
-  useExerciseHistory, useStreak, useWorkoutSets,
+  useExerciseHistory, useStreak, useToday, useWorkoutSets,
 } from '../../db/workouts'
 import { levelFromXp } from '../../game/level'
 import { epley1RM, paceSecPerKm, setVolume } from '../../game/strength'
@@ -20,6 +22,7 @@ import { buzz } from '../../lib/haptics'
 import { playSound } from '../../lib/sound'
 import { Celebration, type CelebrationData } from '../../ui/Celebration'
 import { Sheet } from '../../ui/Sheet'
+import { BossBar } from '../../ui/BossBar'
 import { XpBar } from '../../ui/XpBar'
 import { BigStepper } from './BigStepper'
 import { ExercisePicker } from './ExercisePicker'
@@ -34,6 +37,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const sets = useWorkoutSets(wid)
   const profile = useProfile()
   const streak = useStreak()
+  const boss = useQuestSnapshot(useToday())?.boss
+  const [hit, setHit] = useState<{ id: number; text: string } | null>(null)
 
   const [idx, setIdx] = useState(0)
   const count = workout.exerciseIds.length
@@ -135,6 +140,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     buzz(s.haptics, 25)
     const r = await logSet(entry)
     setFlash((f) => f + 1)
+    const damage = isRun ? distanceKm * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
+    if (damage > 0) {
+      setHit({ id: r.setId, text: formatWeight(damage, s.weightUnit) })
+      setTimeout(() => setHit((h) => (h?.id === r.setId ? null : h)), 1200)
+    }
     if (ex.type !== 'run') {
       const base = s.restSeconds[ex.type]
       const sec = warmup ? Math.min(base, 60) : base
@@ -194,6 +204,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           </div>
         </header>
         {profile && <XpBar xp={profile.xp} />}
+        {boss && <BossBar boss={boss} hit={hit} />}
       </div>
 
       {count > 0 && (

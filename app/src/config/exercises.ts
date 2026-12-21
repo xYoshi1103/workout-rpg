@@ -4,7 +4,7 @@ export interface Exercise {
   id: string
   name: string
   type: ExerciseType
-  group: 'Brust' | 'Rücken' | 'Schultern' | 'Arme' | 'Beine' | 'Core' | 'Ausdauer'
+  group: 'Brust' | 'Rücken' | 'Schultern' | 'Arme' | 'Beine' | 'Core' | 'Ausdauer' | 'Mobility'
   /** Schrittweite der +/- Buttons in kg */
   stepKg: number
   /** Startgewicht, wenn es noch keine Historie gibt (kg) */
@@ -50,6 +50,11 @@ export const EXERCISES: Exercise[] = [
   e('hanging-leg-raise', 'Beinheben hängend', 'core', 'Core', 0, 0),
   e('cable-crunch', 'Cable Crunch', 'core', 'Core', 20, 2.5),
   e('lauf', 'Lauf', 'run', 'Ausdauer', 0, 0),
+  // Mobility: Haltezeit in Sekunden, füttert den Stat Beweglichkeit
+  e('mob-huefte', 'Hüftöffner', 'core', 'Mobility', 0, 0, { timed: true }),
+  e('mob-schulter', 'Schulter-Mobility', 'core', 'Mobility', 0, 0, { timed: true }),
+  e('mob-wirbelsaeule', 'Katze-Kuh', 'core', 'Mobility', 0, 0, { timed: true }),
+  e('mob-beinrueckseite', 'Beinrückseite dehnen', 'core', 'Mobility', 0, 0, { timed: true }),
 ]
 
 export const EXERCISE_BY_ID: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((x) => [x.id, x]))

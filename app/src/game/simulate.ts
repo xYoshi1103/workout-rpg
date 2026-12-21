@@ -19,8 +19,8 @@ export function expectedWeeklyXp(week: number, daysPerWeek: number, adherence = 
   const quests = withQuests
     ? SIMULATION.questSuccess *
       (QUEST_START.dailyRewardXp * perSessionScale(daysPerWeek) * daysPerWeek +
-        QUEST_START.weeklyRewardXp +
-        QUEST_START.bossRewardXp / WEEKS_PER_MONTH)
+        2 * QUEST_START.weeklyRewardXp +
+        (QUEST_START.monthlyRewardXp + QUEST_START.bossRewardXp) / WEEKS_PER_MONTH)
     : 0
   return {
     training: training * adherence,
