@@ -45,7 +45,7 @@ export async function updateLook(patch: Pick<Profile, 'theme' | 'title' | 'emble
 export async function markReviewSeen(kind: 'week' | 'month', start: number): Promise<void> {
   const p = await db.profile.get('main')
   const key = kind === 'week' ? 'seenWeek' : 'seenMonth'
-  if (p && (p[key] ?? 0) < start) await db.profile.update('main', { [key]: start })
+  if (p && (p[key] ?? 0) < start) await db.profile.update('main', { [key]: start } as Partial<Profile>)
 }
 
 const EMPTY: ReadonlySet<string> = new Set()

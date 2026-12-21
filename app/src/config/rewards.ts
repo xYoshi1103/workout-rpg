@@ -106,6 +106,37 @@ export const EFFECTS: EffectDef[] = [
   { id: 'galaxy', name: 'Galaxie', colors: ['#a78bfa', '#ffffff', '#4dffc3', '#ff7bff'], unlock: { prestige: 1 } },
 ]
 
+/** Ausrüstung: reine Optik für deinen Helden, ausschließlich Funde. */
+export const GEAR_SLOTS = [
+  { id: 'head', name: 'Kopf' },
+  { id: 'weapon', name: 'Waffe' },
+  { id: 'body', name: 'Rüstung' },
+  { id: 'charm', name: 'Amulett' },
+] as const
+export type GearSlot = (typeof GEAR_SLOTS)[number]['id']
+
+export interface GearDef extends Def {
+  slot: GearSlot
+  /** 1 = gewöhnlich, 2 = selten, 3 = legendär */
+  tier: 1 | 2 | 3
+  path: string
+}
+
+export const GEAR: GearDef[] = [
+  { id: 'cap', name: 'Schweißband', slot: 'head', tier: 1, path: 'M4 11a8 8 0 0 1 16 0v2H4zM4 15h16', unlock: found('gear:cap') },
+  { id: 'helm', name: 'Eisenhelm', slot: 'head', tier: 2, path: 'M4 14a8 8 0 0 1 16 0v4H4zM12 6v12M4 14h16', unlock: found('gear:helm') },
+  { id: 'crownx', name: 'Titanenkrone', slot: 'head', tier: 3, path: 'M3 17h18M3 14 2 6l5 4 5-6 5 6 5-4-1 8z', unlock: found('gear:crownx') },
+  { id: 'bar', name: 'Übungsstange', slot: 'weapon', tier: 1, path: 'M3 12h18M6 8v8M18 8v8', unlock: found('gear:bar') },
+  { id: 'hammer', name: 'Schmiedehammer', slot: 'weapon', tier: 2, path: 'M5 6h10v5H5zM15 8.500h4M10 11v9', unlock: found('gear:hammer') },
+  { id: 'blade', name: 'Sternenklinge', slot: 'weapon', tier: 3, path: 'M19 3 9 13l-2-2L17 1zM7 13l-4 4 2 2 4-4M9 13l2 2', unlock: found('gear:blade') },
+  { id: 'shirt', name: 'Trainingsshirt', slot: 'body', tier: 1, path: 'M8 4 3 7l2 4 3-1v10h8V10l3 1 2-4-5-3a4 4 0 0 1-8 0z', unlock: found('gear:shirt') },
+  { id: 'mail', name: 'Kettenhemd', slot: 'body', tier: 2, path: 'M6 5h12l2 4-3 2v9H7v-9L4 9zM9 12h6M9 15h6', unlock: found('gear:mail') },
+  { id: 'aegis', name: 'Aegis der Ausdauer', slot: 'body', tier: 3, path: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 8v8M8 12h8', unlock: found('gear:aegis') },
+  { id: 'coin', name: 'Glücksmünze', slot: 'charm', tier: 1, path: 'M12 12m-8 0a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 8v8M9.500 10h4a1.500 1.500 0 0 1 0 3h-3a1.500 1.500 0 0 0 0 3h4', unlock: found('gear:coin') },
+  { id: 'rune', name: 'Runenstein', slot: 'charm', tier: 2, path: 'M12 3l6 5v8l-6 5-6-5V8zM9 10l6 4M15 10l-6 4', unlock: found('gear:rune') },
+  { id: 'orb', name: 'Herz des Berges', slot: 'charm', tier: 3, path: 'M12 12m-4 0a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', unlock: found('gear:orb') },
+]
+
 /**
  * Zusätzliche Freeze-Plätze. Wirken auf Start-Vorrat und Höchstzahl.
  * Ein Freeze fängt eine verpasste Einheit ab, er verlangt nie zusätzliches Training.

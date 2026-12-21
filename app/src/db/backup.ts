@@ -55,7 +55,7 @@ export async function restoreBackup(db: AppDB, file: BackupFile): Promise<void> 
 }
 
 /** Tabellen, die zum Fortschritt gehören. Einstellungen, eigene Übungen und Vorlagen gehören nicht dazu. */
-const PROGRESS_TABLES = ['workouts', 'sets', 'xpLog', 'questLog', 'achievements', 'unlocks', 'planHistory'] as const
+const PROGRESS_TABLES = ['workouts', 'sets', 'xpLog', 'questLog', 'achievements', 'unlocks', 'planHistory', 'goals', 'spins'] as const
 
 /**
  * Setzt zurück, in EINER Transaktion.

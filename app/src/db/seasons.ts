@@ -8,6 +8,8 @@ import { seasonState, stageItem, type SeasonContext, type SeasonState } from '..
 import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
 import { db as appDb } from './db'
+import { talentEffects } from '../game/hero'
+import { settleEngagement } from './engagement'
 import { loadStreak } from './history'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { SetRecord, WorkoutRecord } from './types'
@@ -38,7 +40,7 @@ export async function seasonContext(db: AppDB, today: number): Promise<SeasonCon
 }
 
 /** Zählt dieses Workout voll in den Wochenplan? Extra-Einheiten haben keine Fundchance. */
-const planShare = (w: WorkoutRecord) => {
+export const planShare = (w: WorkoutRecord) => {
   const share = w.share ?? 0
   return (w.xpFactor ?? 0) >= share * BASE_DAYS_PER_WEEK * 0.99 ? share : 0
 }
@@ -49,6 +51,7 @@ const planShare = (w: WorkoutRecord) => {
  */
 export async function settleCollectibles(db: AppDB, w: WorkoutRecord, at: number, rnd: () => number): Promise<void> {
   const today = dayNumber(w.startedAt)
+  const fx = talentEffects(new Set((await db.profile.get('main'))?.talents ?? []))
   const rows = await db.unlocks.toArray()
   const claimed = new Set(rows.map((r) => r.id))
   const owned = new Set(rows.map((r) => r.item))
@@ -72,7 +75,7 @@ export async function settleCollectibles(db: AppDB, w: WorkoutRecord, at: number
     if (stage > season.stage || claimed.has(id)) continue
     const planned = stageItem(season.info, stage)!
     // Ab Runde 2 gibt es statt schon vorhandener Stücke eine Überraschung
-    const item = planned === 'drop' || owned.has(planned) ? pickDrop(owned, freezes, rnd) : planned
+    const item = planned === 'drop' || owned.has(planned) ? pickDrop(owned, freezes, rnd, fx.freezeStock) : planned
     if (item) await give(id, item)
   }
 
@@ -88,8 +91,12 @@ export async function settleCollectibles(db: AppDB, w: WorkoutRecord, at: number
     weeksSinceLast: done.filter((x) => x.id === w.id || x.startedAt > lastDrop).reduce((a, x) => a + planShare(x), 0),
     owned, freezes, rnd,
     hadDrop: drops.length > 0,
+    chanceMult: fx.dropMult,
+    maxStock: fx.freezeStock,
   })
   if (item) await give(`drop:${w.id}`, item)
+
+  await settleEngagement(db, w, at, planShare(w) > 0)
 }
 
 export function useSeason(today: number): SeasonState | undefined {

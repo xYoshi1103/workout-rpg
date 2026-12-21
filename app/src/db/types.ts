@@ -43,6 +43,12 @@ export interface Profile {
   seenMonth?: number
   /** Deload-Hinweis ist bis zu diesem Tag (Tageszahl) ausgeblendet */
   deloadSnoozeDay?: number
+  /** Gewählte Talente (siehe config/talents.ts) */
+  talents?: string[]
+  /** Gewählte Ausrüstung je Platz */
+  gear?: Record<string, string>
+  /** Höchstes je erreichtes Level (für Talentpunkte, bleibt nach Prestige) */
+  maxLevel?: number
 }
 
 /** Ab `day` galten diese Trainingstage. So wirken Planänderungen nie rückwirkend. */
@@ -118,6 +124,28 @@ export interface UnlockEntry {
   item: string
   at: number
   workoutId?: number
+}
+
+/** Persönliches Ziel: ein Gewicht, das du bei einer Übung einmal bewegen willst. */
+export interface GoalRecord {
+  id?: number
+  exerciseId: string
+  startKg: number
+  targetKg: number
+  createdAt: number
+  /** Zeitpunkt, an dem das Ziel erreicht wurde */
+  reachedAt?: number
+}
+
+/** Ein Dreh am Glücksrad. `id` ist der Anlass (jeder nur einmal). Gewinn gesetzt = schon gedreht. */
+export interface SpinRecord {
+  id: string
+  source: 'workout' | 'mini' | 'goal' | 'region' | 'pr'
+  earnedAt: number
+  workoutId?: number
+  spunAt?: number
+  /** Sammelstück, 'freeze' oder 'talent' */
+  prize?: string
 }
 
 /** Eigene Übungsliste einer Einheit (ersetzt die Vorlage aus config/exercises.ts). */

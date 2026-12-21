@@ -1,0 +1,85 @@
+/**
+ * MOTIVATION: Ziele, Meisterschaft, Glücksrad, Talente, Reise, Vergleiche.
+ * Nichts davon gibt XP, die Level-Kurve bleibt unberührt. Alles gibt es nur für den Plan
+ * (nie für Mehrtraining) und nie als Strafe.
+ */
+
+/** Persönliche Ziele: ein Gewicht, das du einmal bewegen willst. */
+export const GOALS = {
+  /** Etappen zwischen Start und Ziel (die letzte ist das Ziel) */
+  marks: 4,
+  /** Etappen werden auf dieses Gewicht gerundet (kg) */
+  roundKg: 2.5,
+  maxActive: 5,
+}
+
+/** Übungs-Meisterschaft: Stufe n braucht base * n² Punkte. */
+export const MASTERY = {
+  base: 5,
+  perWorkingSet: 1,
+  perRecord: 5,
+  maxLevel: 50,
+}
+
+/** Ränge der Meisterschaft: ab dieser Stufe trägt die Übung den Namen. */
+export const MASTERY_TIERS: ReadonlyArray<{ level: number; name: string }> = [
+  { level: 5, name: 'Bronze' },
+  { level: 10, name: 'Silber' },
+  { level: 15, name: 'Gold' },
+  { level: 20, name: 'Platin' },
+  { level: 30, name: 'Diamant' },
+  { level: 40, name: 'Meister' },
+  { level: 50, name: 'Legende' },
+]
+
+/** Geist-Rennen: Vergleich mit deinem Satz von früher. */
+export const GHOST = {
+  /** So alt muss ein Satz mindestens sein, um "Vormonat" zu heißen (Tage) */
+  monthDays: 21,
+}
+
+/**
+ * Glücksrad. Es zahlt immer etwas aus. Kein Dreh kostet etwas, und es gibt nur Drehs
+ * für Planerfüllung, Ziel-Etappen, Mini-Boss, Regionen und Rekorde.
+ */
+export const WHEEL = {
+  /** Chance auf ein Sammelstück (Rest: Freeze, dann Talentpunkt) */
+  cosmeticShare: 0.35,
+  freezeShare: 0.2,
+  /** Spätestens der so-vielte Dreh ohne Sammelstück gibt eines */
+  pity: 5,
+  /** Felder des Rades im Uhrzeigersinn. c = Sammelstück, f = Freeze, t = Talentpunkt */
+  segments: ['c', 't', 'f', 't', 'c', 't', 'f', 't', 'c', 't'] as const,
+}
+
+/** Wofür es einen Dreh gibt. Jeder Anlass nur einmal. */
+export const SPIN_SOURCES = {
+  workout: 'Geplantes Workout',
+  mini: 'Mini-Boss besiegt',
+  goal: 'Ziel-Etappe',
+  region: 'Neue Region',
+  pr: 'Rekord (Talent Doppel-Dreh)',
+} as const
+export type SpinSource = keyof typeof SPIN_SOURCES
+
+/** Talentpunkte: 1 je so viele Level, dazu Treffer vom Glücksrad. */
+export const TALENT_POINTS = { levelsPerPoint: 5 }
+
+/** Anschauliche Vergleiche für bewegte Last. Aufsteigend nach Gewicht. */
+export interface CompareItem {
+  kg: number
+  one: string
+  many: string
+}
+export const COMPARES: readonly CompareItem[] = [
+  { kg: 4, one: 'eine Katze', many: 'Katzen' },
+  { kg: 15, one: 'ein Fahrrad', many: 'Fahrräder' },
+  { kg: 70, one: 'eine Waschmaschine', many: 'Waschmaschinen' },
+  { kg: 250, one: 'ein Klavier', many: 'Klaviere' },
+  { kg: 1000, one: 'ein Kleinwagen', many: 'Kleinwagen' },
+  { kg: 5000, one: 'ein Elefant', many: 'Elefanten' },
+  { kg: 13000, one: 'ein Linienbus', many: 'Linienbusse' },
+  { kg: 150000, one: 'ein Blauwal', many: 'Blauwale' },
+  { kg: 10100000, one: 'der Eiffelturm', many: 'Eiffeltürme' },
+  { kg: 5900000000, one: 'die Cheops-Pyramide', many: 'Cheops-Pyramiden' },
+]

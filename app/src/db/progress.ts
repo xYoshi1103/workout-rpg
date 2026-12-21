@@ -127,6 +127,8 @@ export async function removeWorkout(db: AppDB, id: number): Promise<void> {
     await db.questLog.where('workoutId').equals(id).delete()
     await db.achievements.where('workoutId').equals(id).delete()
     await db.unlocks.where('workoutId').equals(id).delete()
+    // Schon gedrehte Drehs und ihre Gewinne bleiben, offene verfallen mit dem Workout
+    await db.spins.where('workoutId').equals(id).filter((s) => s.spunAt == null).delete()
     await db.sets.where('workoutId').equals(id).delete()
     await db.workouts.delete(id)
   })
