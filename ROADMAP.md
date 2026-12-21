@@ -68,3 +68,22 @@ Ab der zweiten Runde stehen Überraschungen an der Stelle von Stücken, die du s
 | Saison-Länge, Fundchance, Prestige-Bonus, XP | `app/src/config/balance.ts` |
 
 Nach Änderungen `npm test` laufen lassen. Die Tests prüfen, dass die Level-Ziele weiter stimmen.
+
+## Phase 8: Motivation
+
+Alles hier gibt keine XP, die Level-Kurve bleibt unberührt. Drehs gibt es nur für den Plan (nie für Mehrtraining).
+
+| Neu | Wo | Zahlen in |
+|---|---|---|
+| Ziele mit 4 Etappen je Gewicht, jede Etappe gibt 1 Dreh | `/ziele` | `config/engagement.ts` (GOALS) |
+| Übungs-Meisterschaft, Stufe n braucht 5·n² Punkte, Ränge ab Stufe 5 | `/meisterschaft` | MASTERY, MASTERY_TIERS |
+| Glücksrad: zahlt immer aus, Garantie nach 5 Drehs, Drehs für Plan, Mini-Boss, Ziel-Etappe, Region, Rekord (Talent) | `/gluecksrad` | WHEEL, SPIN_SOURCES |
+| Talente (6, kosten Punkte: 1 je 5 Level plus Radtreffer) | `/held` | `config/talents.ts` |
+| Ausrüstung (12 Stücke, nur Optik, im Fundtopf) | `/held` | `config/rewards.ts` (GEAR) |
+| Reise mit 10 Regionen, jede neue gibt 1 Dreh | `/reise` | `config/journey.ts` |
+| Saison-Geschichten, 5 Kapitel je Saison | `/saison` | `config/story.ts` |
+| Mini-Boss = Wochenlast-Quest, Sieg gibt 1 Dreh | Dashboard | |
+| Geist-Rennen im Workout (Vormonat oder letztes Mal) | Workout | GHOST |
+| Vergleiche ("so viel wie 6 Elefanten") | Zusammenfassung | COMPARES |
+
+Ideen für später: mehr Talente, Saison-Geschichten für Runde 2, Ausrüstung am Level-Ring anzeigen.

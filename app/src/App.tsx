@@ -13,6 +13,11 @@ import { AchievementsPage } from './pages/Achievements'
 import { Dashboard } from './pages/Dashboard'
 import { Onboarding } from './pages/Onboarding'
 import { SettingsPage } from './pages/Settings'
+import { GoalsPage } from './pages/Goals'
+import { HeroPage } from './pages/Hero'
+import { JourneyPage } from './pages/Journey'
+import { MasteryPage } from './pages/Mastery'
+import { WheelPage } from './pages/Wheel'
 import { Summary } from './pages/workout/Summary'
 import { WorkoutRoute } from './pages/workout/WorkoutRoute'
 
@@ -66,6 +71,11 @@ export default function App() {
             <Route path="/saison" element={<SeasonPage settings={settings} />} />
             <Route path="/rueckblick" element={<ReviewsPage profile={profile} />} />
             <Route path="/rueckblick/:kind/:start" element={<ReviewStory settings={settings} profile={profile} />} />
+            <Route path="/ziele" element={<GoalsPage settings={settings} />} />
+            <Route path="/meisterschaft" element={<MasteryPage />} />
+            <Route path="/gluecksrad" element={<WheelPage settings={settings} />} />
+            <Route path="/held" element={<HeroPage profile={profile} />} />
+            <Route path="/reise" element={<JourneyPage profile={profile} />} />
             <Route path="/workout" element={<WorkoutRoute settings={settings} />} />
             <Route path="/workout/fertig/:id" element={<Summary settings={settings} />} />
             <Route path="*" element={<Navigate to="/" replace />} />

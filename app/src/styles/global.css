@@ -443,3 +443,48 @@ h2 { font-size: 22px; }
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 
+
+/* Phase 8: Glücksrad, Ziele, Held, Reise */
+.select {
+  min-height: 48px; padding: 0 12px; border-radius: 14px; background: var(--card); color: var(--text);
+  border: 1.5px solid var(--line); font-size: 16px; width: 100%;
+}
+.tile-wheel { border-color: var(--violet); }
+.wheel-card { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.wheel-card .btn-primary { width: 100%; }
+.wheel-stage { position: relative; width: min(100%, 320px); aspect-ratio: 1; }
+.wheel { width: 100%; height: 100%; display: block; will-change: transform; }
+.wheel-pointer {
+  position: absolute; top: -6px; left: 50%; width: 0; height: 0; z-index: 2; transform: translateX(-50%);
+  border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 22px solid var(--lime);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+.win-card { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; border-color: var(--violet); box-shadow: 0 0 28px rgba(167, 139, 250, 0.3); }
+.goal-card { display: flex; flex-direction: column; gap: 10px; }
+.goal-track { position: relative; height: 14px; border-radius: 999px; background: var(--line); overflow: visible; }
+.goal-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--lime)); }
+.goal-mark { position: absolute; top: -3px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--muted); }
+.goal-mark.on { background: var(--text); }
+.mastery-card { display: flex; flex-direction: column; gap: 8px; }
+.mastery-level { color: var(--lime); font-weight: 700; font-size: 14px; }
+.gear-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gear-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.gear-empty { width: 40px; height: 40px; display: grid; place-items: center; border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); font-weight: 700; }
+.talent { display: flex; align-items: center; gap: 12px; }
+.talent.on { border-color: var(--lime); }
+.talent .btn-ghost.small { flex: none; max-width: 40%; }
+.journey { list-style: none; margin: 0; padding: 0 0 0 18px; position: relative; display: flex; flex-direction: column; gap: 12px; }
+.journey::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--line); }
+.journey-stop { position: relative; }
+.journey-dot { position: absolute; left: -18px; top: 18px; width: 15px; height: 15px; border-radius: 50%; background: var(--card); border: 3px solid var(--line); }
+.journey-stop.done .journey-dot { background: var(--region); border-color: var(--region); }
+.journey-stop.here .journey-dot { background: var(--region); border-color: var(--text); box-shadow: 0 0 14px var(--region); }
+.journey-stop.here .journey-card { border-color: var(--region); }
+.journey-stop.ahead .journey-card { opacity: 0.6; }
+.journey-card { display: flex; flex-direction: column; gap: 6px; }.ghost-chip { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--violet) 10%, var(--card)); border: 1.5px solid var(--line); font-size: 14px; }
+.ghost-chip.ahead { border-color: var(--lime); }
+.compare-note { margin-top: 10px; color: var(--cyan); font-weight: 600; }
+.spin-note { border-color: var(--violet); }
+.story-list { display: flex; flex-direction: column; gap: 10px; }
+.story-chapter { display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
+.story-chapter.locked { opacity: 0.6; }

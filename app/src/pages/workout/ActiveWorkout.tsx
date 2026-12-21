@@ -11,6 +11,7 @@ import {
   addExerciseToWorkout, swapExerciseInWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
   useExerciseHistory, useStreak, useToday, useWorkoutSets,
 } from '../../db/workouts'
+import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
 import { levelFromXp } from '../../game/level'
 import { epley1RM, paceSecPerKm, setVolume } from '../../game/strength'
 import { suggestNext } from '../../game/suggest'
@@ -31,6 +32,25 @@ import { RestCard, type RestState } from './RestCard'
 /** Schutz vor versehentlichem Doppeltipp auf "Satz abschließen" */
 const DOUBLE_TAP_MS = 500
 
+/** Geist-Rennen: dein Satz von früher gegen das, was gerade eingestellt ist. Nie ein Vorwurf. */
+function GhostChip({ ghost, weightKg, reps, s, timed }: { ghost: Ghost; weightKg: number; reps: number; s: Settings; timed: boolean }) {
+  const d = ghostDelta(weightKg, reps, ghost)
+  const g = ghost.set
+  const what = g.weightKg > 0 ? `${formatWeight(g.weightKg, s.weightUnit)} × ${g.reps}` : `${g.reps} ${timed ? 's' : 'Wdh.'}`
+  const ahead = d > 0.4
+  const level = Math.abs(d) <= 0.4
+  return (
+    <div className={`ghost-chip ${ahead ? 'ahead' : ''}`} role="status">
+      <span aria-hidden="true">👻</span>
+      <span>
+        {ghost.label}: <strong>{what}</strong>
+        {' · '}
+        {ahead ? `du liegst ${fmt(d)} % vorn` : level ? 'gleichauf' : `noch ${fmt(Math.abs(d))} % bis dahin`}
+      </span>
+    </div>
+  )
+}
+
 export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord; settings: Settings }) {
   const nav = useNavigate()
   const wid = workout.id!
@@ -48,6 +68,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const ex = exId ? getExercise(exId) : null
   const isRun = ex?.type === 'run'
   const history = useExerciseHistory(exId)
+  const ghost = history && ex && !isRun ? ghostFor(history, ex.id, wid, workout.startedAt) : null
 
   const [weightKg, setWeightKg] = useState(0)
   const [reps, setReps] = useState(8)
@@ -319,6 +340,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                 onMinus={() => setReps(Math.max(repStep, reps - repStep))}
                 onPlus={() => setReps(Math.min(ex.timed ? 600 : 99, reps + repStep))}
               />
+              {ghost && !warmup && <GhostChip ghost={ghost} weightKg={weightKg} reps={reps} s={s} timed={!!ex.timed} />}
               <RestCard
                 rest={rest}
                 haptics={s.haptics}

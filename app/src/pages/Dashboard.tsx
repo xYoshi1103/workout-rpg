@@ -11,6 +11,8 @@ import { almostThere } from '../game/achievements'
 import { levelFromXp, nextRank, rankForLevel } from '../game/level'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSeason } from '../db/seasons'
+import { useSpins } from '../db/engagement'
+import { journeyAt } from '../game/journey'
 import { useRewardState } from '../db/settings'
 import { periodOf, previousPeriod } from '../game/review'
 import { activeEmblem, currentTitle, featureLevel, featureOpen } from '../game/rewards'
@@ -90,6 +92,8 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const season = useSeason(dayNo)
   const seasonOpen = featureOpen('seasons', lv.level, profile.prestige)
   const review = useFreshReview(dayNo, profile, lv.level)
+  const spinsOpen = useSpins()?.open ?? 0
+  const journey = journeyAt(lv.level, profile.prestige)
 
   return (
     <div className="app">
@@ -203,7 +207,9 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
       {longTerm.length > 0 && (
         <motion.section className="card quests" {...rise(3)}>
           <span className="eyebrow">Wochen- und Monatsziele</span>
-          {longTerm.map((q) => <QuestRow key={q.id} q={q} s={s} />)}
+          {longTerm.map((q) => (
+            <QuestRow key={q.id} q={q} s={s} reward={q.id.startsWith('weekly-load:') ? `+${q.reward} XP + Dreh` : undefined} />
+          ))}
         </motion.section>
       )}
 
@@ -278,6 +284,28 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         <button className="card tile" onClick={() => nav('/belohnungen')}>
           <strong>Belohnungen</strong>
           <span className="muted" style={{ fontSize: 13 }}>Farben, Embleme, Titel</span>
+        </button>
+        <button className="card tile tile-wheel" onClick={() => nav('/gluecksrad')}>
+          <strong>Glücksrad</strong>
+          <span className={spinsOpen > 0 ? 'almost' : 'muted'} style={{ fontSize: 13 }}>
+            {spinsOpen > 0 ? `${spinsOpen} ${spinsOpen === 1 ? 'Dreh wartet' : 'Drehs warten'}` : 'Drehs durch Plan und Ziele'}
+          </span>
+        </button>
+        <button className="card tile" onClick={() => nav('/ziele')}>
+          <strong>Ziele</strong>
+          <span className="muted" style={{ fontSize: 13 }}>Gewichte mit Etappen</span>
+        </button>
+        <button className="card tile" onClick={() => nav('/meisterschaft')}>
+          <strong>Meisterschaft</strong>
+          <span className="muted" style={{ fontSize: 13 }}>Jede Übung hat Stufen</span>
+        </button>
+        <button className="card tile" onClick={() => nav('/held')}>
+          <strong>Held</strong>
+          <span className="muted" style={{ fontSize: 13 }}>Ausrüstung und Talente</span>
+        </button>
+        <button className="card tile" onClick={() => nav('/reise')}>
+          <strong>Reise</strong>
+          <span className="muted" style={{ fontSize: 13 }}>{journey.region.name}</span>
         </button>
         <button className="card tile" onClick={() => nav('/rueckblick')}>
           <strong>Rückblicke</strong>

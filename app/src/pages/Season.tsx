@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { SEASON } from '../config/balance'
 import { SEASONS, SEASON_PATH } from '../config/seasons'
+import { STORIES, STORY_STAGES } from '../config/story'
 import { useClaims, useSeason } from '../db/seasons'
 import type { Settings } from '../db/types'
 import { useToday } from '../db/workouts'
@@ -64,6 +65,23 @@ export function SeasonPage({ settings: s }: { settings: Settings }) {
                 <span className="muted num" style={{ fontSize: 13, whiteSpace: 'nowrap' }}>
                   {got ? 'Erhalten' : `${fmtInt(stage * SEASON.pointsPerStage)} Punkte`}
                 </span>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="section">
+        <h2>Die Geschichte</h2>
+        <div className="story-list">
+          {STORY_STAGES.map((stage, i) => {
+            const open = season.stage >= stage
+            return (
+              <div key={stage} className={`card story-chapter ${open ? '' : 'locked'}`}>
+                <span className="eyebrow" style={{ color: open ? 'var(--season)' : 'var(--muted)' }}>
+                  Kapitel {i + 1}{open ? '' : ` · ab Stufe ${stage}`}
+                </span>
+                <p style={{ margin: 0 }}>{open ? STORIES[info.def.id][i] : 'Noch verborgen. Kämpfe dich in der Saison weiter, um es zu lesen.'}</p>
               </div>
             )
           })}

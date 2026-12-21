@@ -13,8 +13,12 @@ import { db } from '../../db/db'
 import type { PrType, Settings, SetRecord, WorkoutRecord, XpSource } from '../../db/types'
 import { useStreak } from '../../db/workouts'
 import { levelFromXp } from '../../game/level'
+import { SPIN_SOURCES } from '../../config/engagement'
+import { compareLoad } from '../../game/compare'
+import { bestWeight, goalState } from '../../game/goals'
+import { masteryOf } from '../../game/mastery'
 import { setVolume } from '../../game/strength'
-import { fmt, fmtInt, formatClock, formatDistance, formatVolume } from '../../lib/format'
+import { fmt, fmtInt, formatClock, formatDistance, formatVolume, formatWeight } from '../../lib/format'
 import { Celebration } from '../../ui/Celebration'
 
 const SOURCE_LABEL: Record<XpSource, string> = {
@@ -73,9 +77,19 @@ export function Summary({ settings: s }: { settings: Settings }) {
     const setsOf = (wid: number) => db.sets.where('workoutId').equals(wid).toArray()
     const before = await db.workouts.where('startedAt').below(w.startedAt).reverse().sortBy('startedAt')
     const prev = before.find((x) => x.counted && x.session === w.session)
+    const mine = await setsOf(id)
+    const earlier = (await db.sets.toArray()).filter((x) => x.workoutId !== id && x.loggedAt < w.startedAt)
+    const upto = [...earlier, ...mine]
+    const exIds = [...new Set(mine.filter((x) => !x.warmup).map((x) => x.exerciseId))]
     return {
       w,
-      sets: await setsOf(id),
+      sets: mine,
+      spins: await db.spins.where('workoutId').equals(id).toArray(),
+      levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier), to: masteryOf(e, upto) })).filter((m) => m.to.level > m.from.level),
+      goalHits: (await db.goals.toArray())
+        .filter((g) => g.createdAt <= (w.endedAt ?? Infinity))
+        .map((g) => ({ g, a: goalState(g, bestWeight(earlier, g.exerciseId)), b: goalState(g, bestWeight(upto, g.exerciseId)) }))
+        .filter((x) => x.b.reached > x.a.reached),
       log: await db.xpLog.where('workoutId').equals(id).toArray(),
       quests: await db.questLog.where('workoutId').equals(id).toArray(),
       badges: await db.achievements.where('workoutId').equals(id).toArray(),
@@ -87,7 +101,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }, [id])
   if (!data) return null
 
-  const { w, sets, log, prev, profile, quests, badges, finds, gains } = data
+  const { w, sets, log, prev, profile, quests, badges, finds, gains, spins, levelUps, goalHits } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -101,6 +115,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
     e,
     types: [...new Set(records.filter((r) => r.exerciseId === e).flatMap((r) => r.prs!))],
   }))
+  const liftedNote = compareLoad(now.volume)?.text
   const leveledOnFinish = finish && levelFromXp(finish.xpAfter).level > levelFromXp(finish.xpBefore).level
 
   const compare = (cur: number, old: number, f: (n: number) => string) => {
@@ -203,6 +218,39 @@ export function Summary({ settings: s }: { settings: Settings }) {
         </section>
       )}
 
+      {spins.length > 0 && (
+        <motion.section className="card spin-note" aria-label="Glücksrad" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
+          <div className="eyebrow" style={{ color: 'var(--violet)' }}>Glücksrad</div>
+          <strong>{spins.length === 1 ? 'Du hast einen Dreh verdient' : `Du hast ${spins.length} Drehs verdient`}</strong>
+          <div className="muted" style={{ fontSize: 13 }}>{[...new Set(spins.map((x) => SPIN_SOURCES[x.source]))].join(' · ')}</div>
+          <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/gluecksrad')}>Zum Glücksrad</button>
+        </motion.section>
+      )}
+
+      {goalHits.length > 0 && (
+        <section className="card" aria-label="Ziel-Etappen">
+          <div className="eyebrow" style={{ color: 'var(--cyan)' }}>Ziel-Etappe erreicht</div>
+          {goalHits.map(({ g, b }) => (
+            <div className="card-row" key={g.id} style={{ marginTop: 8 }}>
+              <strong>{getExercise(g.exerciseId).name}</strong>
+              <span className="num">{b.done ? 'Ziel geschafft!' : `${formatWeight(b.marks[b.reached - 1], s.weightUnit)} · Etappe ${b.reached}/${b.marks.length}`}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {levelUps.length > 0 && (
+        <section className="card" aria-label="Meisterschaft">
+          <div className="eyebrow" style={{ color: 'var(--lime)' }}>Meisterschaft</div>
+          {levelUps.map(({ e, to }) => (
+            <div className="card-row" key={e} style={{ marginTop: 8 }}>
+              <strong>{getExercise(e).name}</strong>
+              <span className="mastery-level">Stufe {to.level}{to.tier ? ` · ${to.tier}` : ''}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
       {badges.length > 0 && (
         <section className="card" aria-label="Neue Abzeichen">
           <div className="eyebrow" style={{ color: 'var(--violet)' }}>Neue Abzeichen</div>
@@ -280,6 +328,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
           )}
         </div>
         {!prev && <div className="muted">Beim nächsten Mal siehst du hier den Vergleich.</div>}
+        {liftedNote && <div className="compare-note">{liftedNote}</div>}
       </section>
 
       {streak && (
