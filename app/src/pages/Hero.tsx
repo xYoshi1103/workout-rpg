@@ -2,7 +2,13 @@ import { useNavigate } from 'react-router-dom'
 import { GEAR, GEAR_SLOTS } from '../config/rewards'
 import { TALENTS } from '../config/talents'
 import { db } from '../db/db'
-import { buyTalent, equipGear, resetTalents, useHero } from '../db/engagement'
+import { buyTalent, equipGear, resetTalents, useHero, useSpins } from '../db/engagement'
+import { useMetrics } from '../db/history'
+import { almostThere } from '../game/achievements'
+import { journeyAt } from '../game/journey'
+import { levelFromXp } from '../game/level'
+import { fmtInt } from '../lib/format'
+import { HubLinks } from '../ui/HubLinks'
 import { useRewardState } from '../db/settings'
 import type { Profile } from '../db/types'
 import { canBuyTalent, equippedGear } from '../game/hero'
@@ -14,6 +20,11 @@ const TIER_COLOR = ['', 'var(--muted)', 'var(--cyan)', 'var(--orange)']
 export function HeroPage({ profile }: { profile: Profile }) {
   const nav = useNavigate()
   const hero = useHero()
+  const spinsOpen = useSpins()?.open ?? 0
+  const ach = useMetrics()
+  const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
+  const lv = levelFromXp(profile.xp).level
+  const journey = journeyAt(lv, profile.prestige)
   const { items } = useRewardState(profile)
   const worn = equippedGear(items, profile.gear)
   const owned = hero?.talents ?? new Set<string>()
@@ -28,6 +39,20 @@ export function HeroPage({ profile }: { profile: Profile }) {
         </div>
         <button className="icon-btn" aria-label="Zurück" onClick={() => nav(-1)}>✕</button>
       </header>
+
+      <HubLinks
+        label="Held"
+        items={[
+          { to: '/gluecksrad', title: 'Glücksrad', sub: spinsOpen > 0 ? `${spinsOpen} ${spinsOpen === 1 ? 'Dreh wartet' : 'Drehs warten'}` : 'Drehs durch Plan und Ziele', hot: spinsOpen > 0 },
+          { to: '/reise', title: 'Reise', sub: `${journey.region.name} · Level ${lv}` },
+          { to: '/belohnungen', title: 'Belohnungen', sub: 'Farben, Embleme, Titel' },
+          {
+            to: '/erfolge',
+            title: 'Abzeichen und Ränge',
+            sub: close ? `Fast: ${close.def.name} (${fmtInt(Math.floor(close.share * close.def.threshold))}/${fmtInt(close.def.threshold)})` : `${ach?.unlocked.size ?? 0} freigeschaltet`,
+          },
+        ]}
+      />
 
       <section className="section">
         <h2>Ausrüstung <span className="muted" style={{ fontSize: 14 }}>{owns} von {GEAR.length}</span></h2>

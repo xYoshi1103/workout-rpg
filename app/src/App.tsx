@@ -17,6 +17,8 @@ import { GoalsPage } from './pages/Goals'
 import { HeroPage } from './pages/Hero'
 import { JourneyPage } from './pages/Journey'
 import { MasteryPage } from './pages/Mastery'
+import { MorePage } from './pages/More'
+import { TabBar } from './ui/TabBar'
 import { WheelPage } from './pages/Wheel'
 import { Summary } from './pages/workout/Summary'
 import { WorkoutRoute } from './pages/workout/WorkoutRoute'
@@ -61,6 +63,7 @@ export default function App() {
       ) : (
         <HashRouter>
           <ScrollToTop />
+          <TabBar />
           <Routes>
             <Route path="/" element={<Dashboard settings={settings} profile={profile} />} />
             <Route path="/einstellungen" element={<SettingsPage settings={settings} />} />
@@ -71,7 +74,8 @@ export default function App() {
             <Route path="/saison" element={<SeasonPage settings={settings} />} />
             <Route path="/rueckblick" element={<ReviewsPage profile={profile} />} />
             <Route path="/rueckblick/:kind/:start" element={<ReviewStory settings={settings} profile={profile} />} />
-            <Route path="/ziele" element={<GoalsPage settings={settings} />} />
+            <Route path="/mehr" element={<MorePage settings={settings} profile={profile} />} />
+            <Route path="/ziele"element={<GoalsPage settings={settings} />} />
             <Route path="/meisterschaft" element={<MasteryPage />} />
             <Route path="/gluecksrad" element={<WheelPage settings={settings} />} />
             <Route path="/held" element={<HeroPage profile={profile} />} />

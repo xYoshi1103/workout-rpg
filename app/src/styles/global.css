@@ -454,12 +454,6 @@ h2 { font-size: 22px; }
 .wheel-card .btn-primary { width: 100%; }
 .wheel-stage { position: relative; width: min(100%, 320px); aspect-ratio: 1; }
 .wheel { width: 100%; height: 100%; display: block; will-change: transform; }
-.wheel-pointer {
-  position: absolute; top: -6px; left: 50%; width: 0; height: 0; z-index: 2; transform: translateX(-50%);
-  border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 22px solid var(--lime);
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
-}
-.win-card { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; border-color: var(--violet); box-shadow: 0 0 28px rgba(167, 139, 250, 0.3); }
 .goal-card { display: flex; flex-direction: column; gap: 10px; }
 .goal-track { position: relative; height: 14px; border-radius: 999px; background: var(--line); overflow: visible; }
 .goal-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--lime)); }
@@ -488,3 +482,126 @@ h2 { font-size: 22px; }
 .story-list { display: flex; flex-direction: column; gap: 10px; }
 .story-chapter { display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
 .story-chapter.locked { opacity: 0.6; }
+/* Phase 9: Heute-Bühne, Leiste, Hubs, hochwertiges Rad */
+.has-tabs .app { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.has-tabs .header .icon-btn[aria-label^='Zurück'] { display: none; }
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 62%, rgba(11, 13, 26, 0));
+  pointer-events: none;
+}
+.tabbar { gap: 0; }
+.tabbar > button {
+  pointer-events: auto; flex: 1; max-width: 120px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: transparent; border: 0; color: var(--muted); font-size: 12px; font-weight: 600; border-radius: 16px;
+}
+.tabbar > button.on { color: var(--lime); }
+.tabbar > button.on .tab-icon { background: color-mix(in srgb, var(--lime) 16%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--lime) 28%, transparent); }
+.tab-icon { position: relative; width: 52px; height: 30px; border-radius: 999px; display: grid; place-items: center; transition: background .2s; }
+.tab-dot { position: absolute; top: 1px; right: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--violet); box-shadow: 0 0 8px var(--violet); }
+.tabbar::before {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); height: 56px; max-width: 456px; margin: 0 auto;
+  border-radius: 22px; background: rgba(21, 25, 51, 0.92); border: 1px solid var(--line); backdrop-filter: blur(10px); pointer-events: none;
+}
+.tabbar > button { position: relative; }
+
+.today-page { gap: 14px; }
+.stage {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  margin: calc(-28px - env(safe-area-inset-top)) -20px 0; padding: calc(20px + env(safe-area-inset-top)) 20px 22px;
+  background:
+    radial-gradient(85% 60% at 50% 38%, color-mix(in srgb, var(--region) 34%, transparent), transparent 72%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--region) 12%, #0b0d1a), #0b0d1a 92%);
+  border-radius: 0 0 36px 36px;
+}
+.stage-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.spin-pill {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+  background: color-mix(in srgb, var(--violet) 22%, #151933); border: 1.5px solid var(--violet); color: #e6dcff;
+  font-family: var(--font-head); font-weight: 700; font-size: 15px; animation: pillPulse 2s ease-in-out infinite;
+}
+@keyframes pillPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.5); } 50% { box-shadow: 0 0 0 9px rgba(167, 139, 250, 0); } }
+.stage-ring .ring-wrap svg { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--rank) 55%, transparent)); }
+.stage-ring .ring-level { display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1; }
+.stage-title h1 { font-size: 30px; margin-top: 4px; }
+.gear-row { display: flex; justify-content: center; gap: 10px; margin-top: 10px; opacity: 0.9; }
+.stage-xp { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.stage-xp .num { font-size: 20px; font-weight: 600; }
+.stage-xp .muted { font-size: 14px; }
+
+.notice {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; color: var(--text);
+  padding: 14px 18px; border-radius: 20px; background: var(--card); border: 1.5px solid var(--line); min-height: 56px;
+}
+.notice small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; font-weight: 400; }
+.notice.violet { border-color: var(--violet); }
+.notice.orange { border-color: rgba(255, 138, 61, 0.55); }
+
+.today-card { display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: 28px; }
+.today-card .quest-title { margin: 6px 0 10px; }
+.today-card .bar { margin-bottom: 6px; }
+.today-card .btn-primary { margin-top: 14px; }
+
+.week-rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.mini-ring { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 12px 6px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+.mini-ring .ring-center { font-size: 15px; }
+.mini-ring strong { font-family: var(--font-head); font-size: 14px; margin-top: 2px; }
+.mini-ring .muted { font-size: 12px; }
+.mini-ring.done { border-color: color-mix(in srgb, var(--lime) 55%, var(--line)); }
+
+.bosses { display: flex; flex-direction: column; gap: 0; padding: 4px 20px; }
+.boss-row { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; background: transparent; border: 0; color: var(--text); padding: 14px 0; }
+.boss-row + .boss-row { border-top: 1px solid var(--line); }
+.boss-name { font-family: var(--font-head); font-size: 19px; font-weight: 500; }
+.bar.slim { height: 8px; }
+.bar.season.slim { display: block; }
+.today-page .stat { background: transparent; border: 0; }
+
+.hub { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: var(--card); border: 1px solid var(--line); }
+.hub-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 12px 18px; text-align: left; background: transparent; border: 0; color: var(--text); }
+.hub-row + .hub-row { border-top: 1px solid var(--line); }
+.hub-row small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.hub-row.hot strong { color: var(--violet); }
+.hub-row.hot { background: color-mix(in srgb, var(--violet) 10%, transparent); }
+.hub-chev { color: var(--muted); font-size: 24px; }
+
+/* Glücksrad hochwertig */
+.wheel-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 26px 16px 18px; overflow: hidden;
+  border-radius: 30px; border: 1.5px solid #3a3470;
+  background: radial-gradient(120% 90% at 50% 0%, #2c2162 0%, #151933 55%, #0f1226 100%);
+}
+.wheel-glow { position: absolute; top: -6%; left: 50%; width: 125%; aspect-ratio: 1; transform: translateX(-50%); background: radial-gradient(circle, rgba(167, 139, 250, 0.4), transparent 62%); pointer-events: none; transition: background 0.6s; }
+.wheel-card.ready .wheel-glow { animation: glowPulse 2.6s ease-in-out infinite; }
+@keyframes glowPulse { 0%, 100% { opacity: 0.65; transform: translateX(-50%) scale(1); } 50% { opacity: 1; transform: translateX(-50%) scale(1.07); } }
+.wheel-stage { position: relative; z-index: 1; width: min(100%, 328px); aspect-ratio: 1; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.6)); }
+.wheel { width: 100%; height: 100%; display: block; will-change: transform; }
+.wheel-gloss { position: absolute; inset: 3%; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 42%); }
+.wheel-pointer { position: absolute; z-index: 3; top: -16px; left: 50%; width: 36px; height: 46px; margin-left: -18px; transform-origin: 50% 24%; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+.bulb { fill: #fff3c4; filter: drop-shadow(0 0 3px #ffd84d); animation: bulb 1.2s steps(1) infinite; }
+.bulb.odd { animation-delay: 0.6s; }
+.wheel-card.spinning .bulb { animation-duration: 0.28s; }
+.wheel-card.spinning .bulb.odd { animation-delay: 0.14s; }
+@keyframes bulb { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+.wheel-btn { position: relative; z-index: 1; overflow: hidden; }
+.wheel-btn:not(:disabled)::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent); animation: shine 3.2s ease-in-out infinite;
+}
+@keyframes shine { 0% { left: -60%; } 45%, 100% { left: 130%; } }
+.wheel-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.wheel-burst span { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; }
+.win-card {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 24px 16px; border-radius: 26px;
+  background: radial-gradient(100% 80% at 50% 0%, color-mix(in srgb, var(--win) 30%, #151933), #151933 72%);
+  border: 1.5px solid var(--win); box-shadow: 0 0 38px color-mix(in srgb, var(--win) 38%, transparent);
+}
+.win-icon {
+  width: 88px; height: 88px; display: grid; place-items: center; border-radius: 50%;
+  background: color-mix(in srgb, var(--win) 16%, #0b0d1a); border: 2px solid var(--win); box-shadow: 0 0 26px color-mix(in srgb, var(--win) 50%, transparent);
+}
+.reduce-motion .bulb, .reduce-motion .wheel-glow, .reduce-motion .wheel-btn::after, .reduce-motion .spin-pill { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .bulb, .wheel-glow, .wheel-btn::after, .spin-pill { animation: none !important; }
+}

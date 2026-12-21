@@ -15,6 +15,8 @@ const shortDate = (d: Date) => `${d.getDate()}.${d.getMonth() + 1}.`
 
 type Kind = 'volume' | 'workouts' | 'km'
 
+import { HubLinks } from '../ui/HubLinks'
+
 export function ProgressPage({ settings: s }: { settings: Settings }) {
   const nav = useNavigate()
   const weeks = useWeeks(WEEKS)
@@ -59,6 +61,15 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
         </div>
         <button className="icon-btn" aria-label="Zurück zum Dashboard" onClick={() => nav('/')}>✕</button>
       </header>
+
+      <HubLinks
+        label="Fortschritt"
+        items={[
+          { to: '/meisterschaft', title: 'Meisterschaft', sub: 'Jede Übung hat Stufen' },
+          { to: '/ziele', title: 'Ziele', sub: 'Gewichte mit Etappen' },
+          { to: '/rueckblick', title: 'Rückblicke', sub: 'Woche, Monat, Jahr' },
+        ]}
+      />
 
       {empty ? (
         <div className="card">
