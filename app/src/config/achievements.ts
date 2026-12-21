@@ -1,9 +1,11 @@
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
 export type Metric =
   | 'workouts' | 'sets' | 'volumeKg' | 'km' | 'prs' | 'streakBest' | 'level' | 'quests' | 'bosses'
-  | 'weeks' | 'exercises' | 'comebacks'
+  | 'weeks' | 'exercises' | 'comebacks' | 'early' | 'night'
 
 export interface AchievementDef {
+  /** Geheim: bleibt bis zum Freischalten als "???" verborgen (und zählt nicht bei "Fast geschafft") */
+  hidden?: boolean
   id: string
   name: string
   text: string
@@ -84,4 +86,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   a('e25', 'Allrounder', '25 verschiedene Übungen trainiert.', 'exercises', 25, 'rare'),
 
   a('c1', 'Willkommen zurück', 'Nach einer Pause wieder eingestiegen.', 'comebacks', 1, 'rare'),
+
+  // Geheime Abzeichen: schalten je ein geheimes Farbthema frei
+  { ...a('x-early', 'Frühaufsteher', '5 Workouts, die vor 7 Uhr begonnen haben.', 'early', 5, 'rare'), hidden: true },
+  { ...a('x-night', 'Nachteule', '5 Workouts, die nach 22 Uhr begonnen haben.', 'night', 5, 'rare'), hidden: true },
+  { ...a('x-phoenix', 'Phönix', 'Dreimal nach einer Pause zurückgekehrt.', 'comebacks', 3, 'epic'), hidden: true },
 ]

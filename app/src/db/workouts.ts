@@ -4,6 +4,7 @@ import { SESSION_TEMPLATES } from '../config/exercises'
 import { computeStreak, type StreakInfo } from '../game/streak'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
+import { freezeBonus } from './history'
 import { addSet, completeWorkout, createWorkout, removeSet, removeWorkout } from './progress'
 import type { SetRecord, WorkoutRecord } from './types'
 
@@ -78,6 +79,6 @@ export function useStreak(): StreakInfo | undefined {
   return useLiveQuery(async () => {
     const plan = await db.planHistory.orderBy('day').toArray()
     const done = (await db.workouts.orderBy('startedAt').toArray()).filter((w) => w.counted)
-    return computeStreak(plan, done.map((w) => dayNumber(w.startedAt)), today)
+    return computeStreak(plan, done.map((w) => dayNumber(w.startedAt)), today, await freezeBonus(db))
   }, [today])
 }

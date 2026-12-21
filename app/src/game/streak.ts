@@ -27,12 +27,20 @@ export function planOn(plan: readonly PlanEntry[], day: number): number[] {
  * - Reichen die Freezes nicht, beginnt die Streak beim nächsten Workout neu.
  * `plan` und `workoutDays` aufsteigend sortiert.
  */
-export function computeStreak(plan: readonly PlanEntry[], workoutDays: readonly number[], today: number): StreakInfo {
+export function computeStreak(
+  plan: readonly PlanEntry[],
+  workoutDays: readonly number[],
+  today: number,
+  /** Zusätzliche Freeze-Plätze durch Rang-Belohnungen */
+  bonus = 0,
+): StreakInfo {
+  const startFreezes = STREAK.startFreezes + bonus
+  const maxFreezes = STREAK.maxFreezes + bonus
   const trained = new Set(workoutDays.filter((d) => d <= today))
   const info: StreakInfo = {
     days: 0,
     best: 0,
-    freezes: STREAK.startFreezes,
+    freezes: startFreezes,
     toCatchUp: 0,
     trainedToday: trained.has(today),
   }
@@ -66,13 +74,13 @@ export function computeStreak(plan: readonly PlanEntry[], workoutDays: readonly 
     const missed = Math.max(0, planned - done.length)
     if (missed === 0) {
       if (planned > 0 && ++perfect % STREAK.perfectWeeksPerFreeze === 0) {
-        info.freezes = Math.min(STREAK.maxFreezes, info.freezes + 1)
+        info.freezes = Math.min(maxFreezes, info.freezes + 1)
       }
     } else if (missed <= info.freezes) {
       info.freezes -= missed
     } else {
       info.best = Math.max(info.best, lastTrained - start + 1)
-      info.freezes = Math.max(info.freezes, STREAK.startFreezes)
+      info.freezes = Math.max(info.freezes, startFreezes)
       perfect = 0
       start = null
     }

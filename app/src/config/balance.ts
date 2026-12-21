@@ -183,11 +183,17 @@ export const BOSS_START = {
  * passender Training (scale = Punkte für Wert 63).
  */
 export const STATS = {
-  kraft: { label: 'Kraft', short: 'Kraft', scale: 120000 },
-  ausdauer: { label: 'Ausdauer', short: 'Ausd.', scale: 45000 },
-  beweglichkeit: { label: 'Beweglichkeit', short: 'Beweg.', scale: 30000 },
-  disziplin: { label: 'Disziplin', short: 'Disz.', scale: 33000 },
+  kraft: { label: 'Kraft', short: 'Kraft', scale: 110000 },
+  ausdauer: { label: 'Ausdauer', short: 'Ausd.', scale: 41000 },
+  beweglichkeit: { label: 'Beweglichkeit', short: 'Beweg.', scale: 27500 },
+  disziplin: { label: 'Disziplin', short: 'Disz.', scale: 30000 },
 }
+/**
+ * Form der Stat-Kurve: Wert = 99 * (1 - e^-((Punkte/scale)^exp)).
+ * Exponent unter 1 = steiler Start (erste Woche ca. 5, erster Monat ca. 13, erstes Jahr ca. 55 bei Kraft),
+ * danach immer flacher.
+ */
+export const STAT_CURVE_EXP = 0.7
 export type StatId = keyof typeof STATS
 
 /** Disziplin-Punkte je Ereignis */

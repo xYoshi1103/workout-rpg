@@ -11,6 +11,7 @@ import type { Profile } from '../db/types'
 import { fmtInt } from '../lib/format'
 
 const ORDER: Rarity[] = ['legendary', 'epic', 'rare', 'common']
+const secret = (p: { def: { hidden?: boolean }; unlocked: boolean }) => !!p.def.hidden && !p.unlocked
 
 export function AchievementsPage({ profile }: { profile: Profile }) {
   const nav = useNavigate()
@@ -30,6 +31,8 @@ export function AchievementsPage({ profile }: { profile: Profile }) {
         </div>
         <button className="icon-btn" aria-label="Zurück zum Dashboard" onClick={() => nav('/')}>✕</button>
       </header>
+
+      <button className="btn-ghost" onClick={() => nav('/belohnungen')}>Belohnungen ansehen</button>
 
       <section className="section">
         <h2>Rangstufen</h2>
@@ -72,11 +75,11 @@ export function AchievementsPage({ profile }: { profile: Profile }) {
                     transition={{ delay: Math.min(i * 0.03, 0.3) }}
                   >
                     <div className="card-row">
-                      <strong>{p.def.name}</strong>
+                      <strong>{secret(p) ? '???' : p.def.name}</strong>
                       <span aria-label={p.unlocked ? 'Freigeschaltet' : 'Gesperrt'}>{p.unlocked ? '★' : '🔒'}</span>
                     </div>
-                    <div className="muted" style={{ fontSize: 13 }}>{p.def.text}</div>
-                    {p.unlocked ? (
+                    <div className="muted" style={{ fontSize: 13 }}>{secret(p) ? 'Geheimes Abzeichen. Schaltet eine besondere Farbe frei.' : p.def.text}</div>
+                    {secret(p) ? null : p.unlocked ? (
                       <div className="muted" style={{ fontSize: 12 }}>
                         {dates?.get(p.def.id) ? new Date(dates.get(p.def.id)!).toLocaleDateString('de-DE') : ''}
                       </div>

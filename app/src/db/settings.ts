@@ -32,6 +32,16 @@ export function useProfile(): Profile | undefined {
   return useLiveQuery(() => db.profile.get('main'), [])
 }
 
+/** Wahl von Farbthema und Titel (reine Anzeige, ändert keinen Fortschritt). */
+export async function updateLook(patch: Pick<Profile, 'theme' | 'title'>): Promise<void> {
+  await db.profile.update('main', patch)
+}
+
+/** Freigeschaltete Abzeichen als Menge. */
+export function useUnlockedIds(): ReadonlySet<string> | undefined {
+  return useLiveQuery(async () => new Set((await db.achievements.toArray()).map((a) => a.id)), [])
+}
+
 /** Ändert nur Einstellungen. Level, XP, Streak etc. bleiben unberührt. */
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {
   await db.transaction('rw', db.settings, db.planHistory, async () => {

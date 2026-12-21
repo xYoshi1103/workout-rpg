@@ -106,8 +106,19 @@ describe('Stats', () => {
   it('abnehmender Ertrag, nie über 99', () => {
     expect(statValue('kraft', 0)).toBe(0)
     expect(statValueExact('kraft', 1e9)).toBeLessThan(99.0001)
-    expect(statValueExact('kraft', 120000)).toBeCloseTo(62.6, 0)
     expect(statValue('kraft', 240000)).toBeGreaterThan(statValue('kraft', 120000))
+  })
+  it('steiler Start: erste Woche sichtbar, erster Monat ca. 13, erstes Jahr ca. 55, nie zu schnell', () => {
+    // ca. 400 Satz-XP pro Einheit, 4 Einheiten pro Woche
+    expect(statValueExact('kraft', 1600)).toBeGreaterThan(4)
+    expect(statValueExact('kraft', 6400)).toBeGreaterThan(10)
+    expect(statValueExact('kraft', 6400)).toBeLessThan(18)
+    expect(statValueExact('kraft', 80000)).toBeGreaterThan(45)
+    expect(statValueExact('kraft', 80000)).toBeLessThan(65)
+    expect(statValueExact('kraft', 240000)).toBeLessThan(90)
+  })
+  it('ein einzelnes Workout bewegt die Anzeige sichtbar (eine Nachkommastelle)', () => {
+    expect(statValue('kraft', 120)).toBeGreaterThanOrEqual(0.6)
   })
   it('Disziplin aus Workouts, Quests und Streak', () => {
     expect(disciplinePoints(10, 5, 7)).toBe(10 * 40 + 5 * 30 + 7 * 4)

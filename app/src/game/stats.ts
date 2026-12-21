@@ -1,4 +1,4 @@
-import { DISCIPLINE, HIGH_REP, STATS, type StatId } from '../config/balance'
+import { DISCIPLINE, HIGH_REP, STATS, STAT_CURVE_EXP, type StatId } from '../config/balance'
 import { getExercise } from '../config/exercises'
 import type { SetRecord } from '../db/types'
 
@@ -30,5 +30,7 @@ export const disciplinePoints = (countedWorkouts: number, questsDone: number, be
   countedWorkouts * DISCIPLINE.perWorkout + questsDone * DISCIPLINE.perQuest + bestStreakDays * DISCIPLINE.perBestStreakDay
 
 /** Anzeigewert 0 bis 99 mit abnehmendem Ertrag (kontinuierlich, für Zuwachs-Anzeigen). */
-export const statValueExact = (stat: StatId, points: number) => 99 * (1 - Math.exp(-Math.max(0, points) / STATS[stat].scale))
-export const statValue = (stat: StatId, points: number) => Math.floor(statValueExact(stat, points))
+export const statValueExact = (stat: StatId, points: number) =>
+  99 * (1 - Math.exp(-Math.pow(Math.max(0, points) / STATS[stat].scale, STAT_CURVE_EXP)))
+/** Anzeige mit einer Nachkommastelle (abgerundet), damit auch kleine Fortschritte sichtbar sind. */
+export const statValue = (stat: StatId, points: number) => Math.floor(statValueExact(stat, points) * 10) / 10

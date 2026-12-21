@@ -30,6 +30,9 @@ export interface Profile {
   id: 'main'
   xp: number
   createdAt: number
+  /** Gewähltes Farbthema und Titel (siehe config/rewards.ts), fehlt = Standard */
+  theme?: string
+  title?: string
 }
 
 /** Ab `day` galten diese Trainingstage. So wirken Planänderungen nie rückwirkend. */

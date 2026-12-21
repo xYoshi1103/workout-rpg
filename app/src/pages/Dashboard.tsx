@@ -8,6 +8,7 @@ import { downloadBackup } from '../ui/DataSection'
 import type { Profile, Settings } from '../db/types'
 import { almostThere } from '../game/achievements'
 import { levelFromXp, nextRank, rankForLevel } from '../game/level'
+import { currentTitle, rewardState } from '../game/rewards'
 import { plannedSessionFor } from '../game/plan'
 import { STAT_IDS, statValue } from '../game/stats'
 import { fmtInt, formatVolume } from '../lib/format'
@@ -55,13 +56,14 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const boss = snap?.boss
   const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
   const unlockedCount = ach?.unlocked.size ?? 0
+  const titleText = currentTitle(profile.title, lv.level, rewardState(lv.level, ach?.unlocked ?? new Set()))
 
   return (
     <div className="app">
       <motion.header className="header" {...rise(0)}>
         <div>
           <div className="eyebrow" style={{ color: rank.color }}>Level {lv.level}</div>
-          <h1>{rank.title}</h1>
+          <h1>{titleText}</h1>
         </div>
         <div className="header-right">
           <div className="streak" aria-label={`Streak: ${streakText}`}>
@@ -174,6 +176,14 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
               ? `Fast geschafft: ${close.def.name} (${fmtInt(Math.floor(close.share * close.def.threshold))} von ${fmtInt(close.def.threshold)})`
               : `${unlockedCount} Abzeichen freigeschaltet`}
           </div>
+        </div>
+        <span aria-hidden="true" className="muted">›</span>
+      </motion.button>
+
+      <motion.button className="card link-card" {...rise(5)} onClick={() => nav('/belohnungen')}>
+        <div>
+          <strong>Belohnungen</strong>
+          <div className="muted" style={{ fontSize: 14, textAlign: 'left' }}>Farbthemen, Titel und Freezes</div>
         </div>
         <span aria-hidden="true" className="muted">›</span>
       </motion.button>

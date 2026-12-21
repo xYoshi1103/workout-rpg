@@ -7,7 +7,7 @@ import { computeStreak, planOn } from '../game/streak'
 import { computeSetXp, isComeback, sessionBudget, streakMultiplier, withBonuses, workoutCounts, type SetXp } from '../game/xp'
 import { dayNumber, weekStart } from '../lib/date'
 import type { AppDB } from './db'
-import { loadMetrics, questContext } from './history'
+import { freezeBonus, loadMetrics, questContext } from './history'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { SetRecord, WorkoutRecord, XpEntry, XpSource } from './types'
 
@@ -45,13 +45,13 @@ async function workoutFactors(db: AppDB, startedAt: number) {
   return {
     share,
     xpFactor: factor,
-    streakMult: streakMultiplier(computeStreak(plan, pastDays, today).days),
+    streakMult: streakMultiplier(computeStreak(plan, pastDays, today, await freezeBonus(db)).days),
     comebackMult: isComeback(pastDays, today, days) ? COMEBACK.xpMultiplier : 1,
   }
 }
 
 export async function createWorkout(db: AppDB, session: string, exerciseIds: string[], startedAt = Date.now()): Promise<number> {
-  return db.transaction('rw', db.workouts, db.planHistory, async () =>
+  return db.transaction('rw', db.workouts, db.planHistory, db.profile, async () =>
     db.workouts.add({ startedAt, session, exerciseIds, ...(await workoutFactors(db, startedAt)) }),
   )
 }
