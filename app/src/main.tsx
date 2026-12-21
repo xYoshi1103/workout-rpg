@@ -9,7 +9,8 @@ import './styles/global.css'
 // Persistenten Speicher anfragen, damit der Browser die Daten nicht von selbst loescht.
 void navigator.storage?.persist?.()
 
-void ensureDefaults().then(() => {
+// Ein Fehler bei der Vorbereitung darf die App nicht blockieren. Sie wird beim nächsten Start erneut versucht.
+void ensureDefaults().catch(console.error).then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

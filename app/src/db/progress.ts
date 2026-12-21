@@ -1,0 +1,170 @@
+import { COMEBACK, XP } from '../config/balance'
+import { getExercise } from '../config/exercises'
+import { detectPRs, type PersonalRecord } from '../game/pr'
+import { computeStreak, planOn } from '../game/streak'
+import { computeSetXp, isComeback, sessionBudget, streakMultiplier, withBonuses, workoutCounts, type SetXp } from '../game/xp'
+import { dayNumber, weekStart } from '../lib/date'
+import type { AppDB } from './db'
+import { DEFAULT_SETTINGS } from './settings-defaults'
+import type { SetRecord, WorkoutRecord, XpEntry, XpSource } from './types'
+
+/** Verbucht XP im Protokoll und im Profil. Nur innerhalb einer Transaktion aufrufen. */
+async function credit(db: AppDB, base: Omit<XpEntry, 'id' | 'amount' | 'source'>, parts: Partial<Record<XpSource, number>>) {
+  let sum = 0
+  for (const [source, amount] of Object.entries(parts) as [XpSource, number][]) {
+    if (!amount) continue
+    await db.xpLog.add({ ...base, source, amount })
+    sum += amount
+  }
+  const p = await db.profile.get('main')
+  const before = p?.xp ?? 0
+  if (sum) await db.profile.update('main', { xp: before + sum })
+  return { xpBefore: before, xpAfter: before + sum }
+}
+
+async function revoke(db: AppDB, entries: XpEntry[]) {
+  const sum = entries.reduce((a, e) => a + e.amount, 0)
+  await db.xpLog.bulkDelete(entries.map((e) => e.id!))
+  const p = await db.profile.get('main')
+  if (p) await db.profile.update('main', { xp: Math.max(0, p.xp - sum) })
+}
+
+/** Legt fest, wie viel dieses Workout wert ist (Wochenplan, Streak, Comeback). */
+async function workoutFactors(db: AppDB, startedAt: number) {
+  const today = dayNumber(startedAt)
+  const plan = await db.planHistory.orderBy('day').toArray()
+  const days = planOn(plan, today).length || DEFAULT_SETTINGS.trainingDays.length
+  const past = (await db.workouts.where('startedAt').below(startedAt).sortBy('startedAt')).filter((w) => w.counted)
+  const pastDays = past.map((w) => dayNumber(w.startedAt))
+  const monday = weekStart(today)
+  const used = past.filter((_, i) => pastDays[i] >= monday).reduce((a, w) => a + (w.share ?? 0), 0)
+  const { share, factor } = sessionBudget(days, used)
+  return {
+    share,
+    xpFactor: factor,
+    streakMult: streakMultiplier(computeStreak(plan, pastDays, today).days),
+    comebackMult: isComeback(pastDays, today, days) ? COMEBACK.xpMultiplier : 1,
+  }
+}
+
+export async function createWorkout(db: AppDB, session: string, exerciseIds: string[], startedAt = Date.now()): Promise<number> {
+  return db.transaction('rw', db.workouts, db.planHistory, async () =>
+    db.workouts.add({ startedAt, session, exerciseIds, ...(await workoutFactors(db, startedAt)) }),
+  )
+}
+
+export interface SetResult {
+  setId: number
+  xp: SetXp
+  prs: PersonalRecord[]
+  /** Erster Rekord dieser Übung im Workout: große Feier */
+  bigMoment: boolean
+  xpBefore: number
+  xpAfter: number
+}
+
+/** Rein rechnerisch: XP und Rekorde eines Satzes. Auch für die Vorschau auf dem Button. */
+export function evaluateSet(w: WorkoutRecord, set: SetRecord, history: SetRecord[], workoutSets: SetRecord[]) {
+  const { bodyKg } = getExercise(set.exerciseId)
+  const prs = detectPRs(history, set, !bodyKg)
+  const xp = computeSetXp({
+    set,
+    exerciseId: set.exerciseId,
+    bodyKg: bodyKg ?? 0,
+    history,
+    workoutSets,
+    factor: w.xpFactor ?? 1,
+    streakMult: w.streakMult ?? 1,
+    comebackMult: w.comebackMult ?? 1,
+    hasPr: prs.length > 0,
+  })
+  return { prs, xp }
+}
+
+async function awardSet(db: AppDB, w: WorkoutRecord, set: SetRecord): Promise<SetResult> {
+  const isEarlier = (x: SetRecord) => x.id !== set.id && x.loggedAt <= set.loggedAt
+  const history = (await db.sets.where('exerciseId').equals(set.exerciseId).toArray()).filter(isEarlier)
+  const workoutSets = (await db.sets.where('workoutId').equals(w.id!).toArray()).filter(isEarlier)
+  const { prs, xp } = evaluateSet(w, set, history, workoutSets)
+  const bigMoment = prs.length > 0 && !workoutSets.some((x) => x.exerciseId === set.exerciseId && x.prs?.length)
+  if (prs.length) await db.sets.update(set.id!, { prs: prs.map((p) => p.type) })
+  const totals = await credit(
+    db,
+    { at: set.loggedAt, workoutId: w.id, setId: set.id },
+    { set: xp.set, pr: xp.pr, streak: xp.streak, comeback: xp.comeback },
+  )
+  return { setId: set.id!, xp, prs, bigMoment, ...totals }
+}
+
+export async function addSet(db: AppDB, input: Omit<SetRecord, 'id' | 'loggedAt' | 'prs'>, at = Date.now()): Promise<SetResult> {
+  return db.transaction('rw', db.workouts, db.sets, db.xpLog, db.profile, async () => {
+    const w = await db.workouts.get(input.workoutId)
+    if (!w || w.endedAt != null) throw new Error('Workout läuft nicht mehr.')
+    const row: SetRecord = { ...input, loggedAt: at }
+    const id = await db.sets.add({ ...row })
+    return awardSet(db, w, { ...row, id })
+  })
+}
+
+/** Löscht einen Satz und nimmt genau die dafür vergebenen XP zurück. */
+export async function removeSet(db: AppDB, id: number): Promise<void> {
+  await db.transaction('rw', db.sets, db.xpLog, db.profile, async () => {
+    await revoke(db, await db.xpLog.where('setId').equals(id).toArray())
+    await db.sets.delete(id)
+  })
+}
+
+export async function removeWorkout(db: AppDB, id: number): Promise<void> {
+  await db.transaction('rw', db.workouts, db.sets, db.xpLog, db.profile, async () => {
+    await revoke(db, await db.xpLog.where('workoutId').equals(id).toArray())
+    await db.sets.where('workoutId').equals(id).delete()
+    await db.workouts.delete(id)
+  })
+}
+
+const FORGOTTEN_MS = 2 * 3600000
+
+async function complete(db: AppDB, w: WorkoutRecord, endedAt: number) {
+  const sets = await db.sets.where('workoutId').equals(w.id!).toArray()
+  const counted = workoutCounts(sets)
+  // Vergessen zu beenden? Dann zählt der letzte Satz als Ende.
+  const last = sets.reduce((a, s) => Math.max(a, s.loggedAt), w.startedAt)
+  const end = endedAt - last > FORGOTTEN_MS ? last : endedAt
+  await db.workouts.update(w.id!, { endedAt: end, counted })
+  const base = counted ? Math.round(XP.workoutComplete * (w.xpFactor ?? 1)) : 0
+  return credit(db, { at: end, workoutId: w.id }, { workout: base, ...withBonuses(base, w.streakMult ?? 1, w.comebackMult ?? 1) })
+}
+
+export async function completeWorkout(db: AppDB, id: number, at = Date.now()) {
+  return db.transaction('rw', db.workouts, db.sets, db.xpLog, db.profile, async () => {
+    const w = await db.workouts.get(id)
+    if (!w || w.endedAt != null) return null
+    return complete(db, w, at)
+  })
+}
+
+/** Startdatensatz für den Planverlauf, falls er fehlt (Update oder altes Backup). */
+export async function ensurePlanHistory(db: AppDB): Promise<void> {
+  await db.transaction('rw', db.planHistory, db.settings, db.workouts, async () => {
+    if ((await db.planHistory.count()) > 0) return
+    const s = await db.settings.get('main')
+    const first = await db.workouts.orderBy('startedAt').first()
+    await db.planHistory.put({
+      day: dayNumber(Math.min(first?.startedAt ?? Infinity, Date.now())),
+      trainingDays: s?.trainingDays ?? DEFAULT_SETTINGS.trainingDays,
+    })
+  })
+}
+
+/** Workouts aus der Zeit vor dem XP-System nachträglich bewerten. Mehrfach aufrufbar. */
+export async function backfillXp(db: AppDB): Promise<void> {
+  await db.transaction('rw', db.workouts, db.sets, db.xpLog, db.profile, db.planHistory, async () => {
+    const open = (await db.workouts.orderBy('startedAt').toArray()).filter((w) => w.xpFactor === undefined)
+    for (const old of open) {
+      const w = { ...old, ...(await workoutFactors(db, old.startedAt)) }
+      await db.workouts.put(w)
+      for (const s of await db.sets.where('workoutId').equals(w.id!).sortBy('loggedAt')) await awardSet(db, w, s)
+      if (w.endedAt != null) await complete(db, w, w.endedAt)
+    }
+  })
+}

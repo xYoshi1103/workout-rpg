@@ -3,7 +3,9 @@ import { MAX_LEVEL, RANKS, XP_CURVE } from '../config/balance'
 /** XP, die von `level` auf `level + 1` noetig sind. */
 export function xpToNext(level: number): number {
   const l = Math.max(1, level)
-  return Math.round(XP_CURVE.base + XP_CURVE.linear * l + XP_CURVE.quad * l * l)
+  const { weeklyXp, startWeeks, earlyGrowth, kneeLevel, lateGrowth } = XP_CURVE
+  const weeks = startWeeks + earlyGrowth * Math.min(l, kneeLevel) + lateGrowth * Math.max(0, l - kneeLevel)
+  return Math.round((weeks * weeklyXp) / 10) * 10
 }
 
 /** Gesamt-XP, die man braucht, um `level` zu erreichen (Level 1 = 0 XP). */

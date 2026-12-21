@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { buzz } from '../../lib/haptics'
+import { playSound } from '../../lib/sound'
 import { Ring } from '../../ui/Ring'
 
 export interface RestState {
@@ -13,9 +14,10 @@ export function RestCard(props: {
   onSkip: () => void
   onAdd: () => void
   haptics: boolean
+  sound: boolean
   oneRm?: string
 }) {
-  const { rest, haptics } = props
+  const { rest, haptics, sound } = props
   const [now, setNow] = useState(() => Date.now())
   const doneFor = useRef<number | null>(null)
 
@@ -32,8 +34,9 @@ export function RestCard(props: {
     if (finished && rest && doneFor.current !== rest.endsAt) {
       doneFor.current = rest.endsAt
       buzz(haptics, [180, 90, 180])
+      playSound(sound, 'rest')
     }
-  }, [finished, rest, haptics])
+  }, [finished, rest, haptics, sound])
 
   const active = !!rest && !finished
   return (

@@ -1,22 +1,20 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState } from 'react'
 import { SESSION_TEMPLATES } from '../config/exercises'
+import { computeStreak, type StreakInfo } from '../game/streak'
+import { dayNumber } from '../lib/date'
 import { db } from './db'
+import { addSet, completeWorkout, createWorkout, removeSet, removeWorkout } from './progress'
 import type { SetRecord, WorkoutRecord } from './types'
 
 export const FREE_SESSION = 'Freies Training'
 
-export async function startWorkout(session: string): Promise<number> {
-  const ids = [...(SESSION_TEMPLATES[session] ?? [])]
-  return db.workouts.add({ startedAt: Date.now(), session, exerciseIds: ids })
-}
-
-export async function logSet(s: Omit<SetRecord, 'id' | 'loggedAt'>): Promise<number> {
-  return db.sets.add({ ...s, loggedAt: Date.now() })
-}
-
-export async function deleteSet(id: number): Promise<void> {
-  await db.sets.delete(id)
-}
+export const startWorkout = (session: string) => createWorkout(db, session, [...(SESSION_TEMPLATES[session] ?? [])])
+export const logSet = (s: Omit<SetRecord, 'id' | 'loggedAt' | 'prs'>) => addSet(db, s)
+export const deleteSet = (id: number) => removeSet(db, id)
+export const finishWorkout = (id: number) => completeWorkout(db, id)
+/** Verwirft ein Workout samt Sätzen und deren XP (nur für leere/abgebrochene Einheiten). */
+export const discardWorkout = (id: number) => removeWorkout(db, id)
 
 export async function addExerciseToWorkout(workoutId: number, exerciseId: string): Promise<void> {
   await db.transaction('rw', db.workouts, async () => {
@@ -27,27 +25,23 @@ export async function addExerciseToWorkout(workoutId: number, exerciseId: string
   })
 }
 
-export async function finishWorkout(id: number): Promise<void> {
-  await db.workouts.update(id, { endedAt: Date.now() })
+export async function getExerciseHistory(exerciseId: string): Promise<SetRecord[]> {
+  return db.sets.where('exerciseId').equals(exerciseId).sortBy('loggedAt')
 }
 
-/** Verwirft ein Workout samt Saetzen (nur fuer leere/abgebrochene Einheiten). */
-export async function discardWorkout(id: number): Promise<void> {
-  await db.transaction('rw', db.workouts, db.sets, async () => {
-    await db.sets.where('workoutId').equals(id).delete()
-    await db.workouts.delete(id)
-  })
+/** Alle Sätze einer Übung, aufsteigend. `undefined` = lädt noch. */
+export function useExerciseHistory(exerciseId: string | undefined): SetRecord[] | undefined {
+  return useLiveQuery(() => (exerciseId ? getExerciseHistory(exerciseId) : []), [exerciseId])
 }
 
-/** Zuletzt geloggter Arbeitssatz (kein Aufwaermen) dieser Uebung, workoutuebergreifend. */
-export async function getLastEntry(exerciseId: string): Promise<SetRecord | undefined> {
-  const rows = await db.sets.where('exerciseId').equals(exerciseId).toArray()
-  let best: SetRecord | undefined
-  for (const r of rows) if (!r.warmup && (!best || r.loggedAt > best.loggedAt)) best = r
-  return best
+/** Arbeitssätze der letzten früheren Einheit mit dieser Übung. */
+export function lastSessionSets(history: readonly SetRecord[], currentWorkoutId: number): SetRecord[] {
+  const old = history.filter((s) => !s.warmup && s.workoutId !== currentWorkoutId)
+  const lastId = old[old.length - 1]?.workoutId
+  return old.filter((s) => s.workoutId === lastId)
 }
 
-/** `undefined` = laedt noch, `null` = kein laufendes Workout. */
+/** `undefined` = lädt noch, `null` = kein laufendes Workout. */
 export function useActiveWorkout(): WorkoutRecord | null | undefined {
   return useLiveQuery(async () => {
     const w = await db.workouts.orderBy('startedAt').reverse().first()
@@ -66,4 +60,24 @@ export function useWorkoutSets(workoutId: number | undefined): SetRecord[] {
 
 export function useWorkoutCount(): number {
   return useLiveQuery(() => db.workouts.count(), []) ?? 0
+}
+
+/** Heutiger Tag, aktualisiert sich, wenn die App wieder in den Vordergrund kommt. */
+export function useToday(): number {
+  const [day, setDay] = useState(() => dayNumber(Date.now()))
+  useEffect(() => {
+    const h = () => setDay(dayNumber(Date.now()))
+    document.addEventListener('visibilitychange', h)
+    return () => document.removeEventListener('visibilitychange', h)
+  }, [])
+  return day
+}
+
+export function useStreak(): StreakInfo | undefined {
+  const today = useToday()
+  return useLiveQuery(async () => {
+    const plan = await db.planHistory.orderBy('day').toArray()
+    const done = (await db.workouts.orderBy('startedAt').toArray()).filter((w) => w.counted)
+    return computeStreak(plan, done.map((w) => dayNumber(w.startedAt)), today)
+  }, [today])
 }

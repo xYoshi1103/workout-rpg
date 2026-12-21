@@ -1,24 +1,39 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
-import { addExerciseToWorkout, deleteSet, discardWorkout, finishWorkout, getLastEntry, logSet, useWorkoutSets } from '../../db/workouts'
-import type { Settings, WorkoutRecord } from '../../db/types'
+import { evaluateSet } from '../../db/progress'
+import { useProfile } from '../../db/settings'
+import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
+import {
+  addExerciseToWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
+  useExerciseHistory, useStreak, useWorkoutSets,
+} from '../../db/workouts'
+import { levelFromXp } from '../../game/level'
 import { epley1RM, paceSecPerKm, setVolume } from '../../game/strength'
+import { suggestNext } from '../../game/suggest'
 import {
   displayToKm, formatClock, formatPace, formatVolume, formatWeight, fromDisplayWeight, fmt, kmToDisplay,
   toDisplayWeight, weightStepDisplay,
 } from '../../lib/format'
 import { buzz } from '../../lib/haptics'
+import { playSound } from '../../lib/sound'
+import { Celebration, type CelebrationData } from '../../ui/Celebration'
 import { Sheet } from '../../ui/Sheet'
+import { XpBar } from '../../ui/XpBar'
 import { BigStepper } from './BigStepper'
 import { ExercisePicker } from './ExercisePicker'
 import { RestCard, type RestState } from './RestCard'
+
+/** Schutz vor versehentlichem Doppeltipp auf "Satz abschließen" */
+const DOUBLE_TAP_MS = 500
 
 export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord; settings: Settings }) {
   const nav = useNavigate()
   const wid = workout.id!
   const sets = useWorkoutSets(wid)
+  const profile = useProfile()
+  const streak = useStreak()
 
   const [idx, setIdx] = useState(0)
   const count = workout.exerciseIds.length
@@ -26,88 +41,129 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const exId = workout.exerciseIds[i]
   const ex = exId ? getExercise(exId) : null
   const isRun = ex?.type === 'run'
+  const history = useExerciseHistory(exId)
 
   const [weightKg, setWeightKg] = useState(0)
   const [reps, setReps] = useState(8)
   const [distanceKm, setDistanceKm] = useState(5)
   const [durationSec, setDurationSec] = useState(1800)
   const [warmup, setWarmup] = useState(false)
+  const [hint, setHint] = useState<string | null>(null)
   const [rest, setRest] = useState<RestState | null>(null)
   const [picker, setPicker] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [flash, setFlash] = useState(0)
+  const [fly, setFly] = useState<{ id: number; text: string } | null>(null)
+  const [party, setParty] = useState<CelebrationData | null>(null)
+  const busy = useRef(false)
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
 
-  // Startwerte: zuletzt benutzte Werte dieser Uebung, sonst Standard.
+  const setText = (x: Pick<SetRecord, 'weightKg' | 'reps'>, id: string) => {
+    const e = getExercise(id)
+    const amount = e.timed ? `${x.reps} s` : `${x.reps}`
+    if (x.weightKg === 0 && (e.stepKg === 0 || e.bodyKg)) return e.timed ? amount : `${amount} Wdh.`
+    return `${e.bodyKg ? '+' : ''}${formatWeight(x.weightKg, s.weightUnit)} × ${amount}`
+  }
+
+  // Startwerte: Werte aus diesem Workout, sonst Vorschlag aus der letzten Einheit, sonst Standard.
   useEffect(() => {
     if (!exId) return
     const e = getExercise(exId)
     let alive = true
-    void getLastEntry(exId).then((l) => {
+    void getExerciseHistory(exId).then((all) => {
       if (!alive) return
-      if (e.type === 'run') {
-        setDistanceKm(l?.distanceKm ?? 5)
-        setDurationSec(l?.durationSec ?? 1800)
-      } else {
-        setWeightKg(l?.weightKg ?? e.startKg)
-        setReps(l?.reps ?? 8)
-      }
+      const current = all.filter((x) => x.workoutId === wid && !x.warmup)
+      const previous = lastSessionSets(all, wid)
+      const latest: SetRecord | undefined = current[current.length - 1] ?? previous[previous.length - 1]
       setWarmup(false)
+      if (e.type === 'run') {
+        setHint(null)
+        setDistanceKm(latest?.distanceKm ?? 5)
+        setDurationSec(latest?.durationSec ?? 1800)
+        return
+      }
+      const step = e.stepKg > 0 ? fromDisplayWeight(weightStepDisplay(e.stepKg, s.weightUnit), s.weightUnit) : 0
+      const next = suggestNext(previous, e.type, s.goal, step, e.timed)
+      const start = current.length ? latest : (next ?? latest)
+      setHint(
+        next
+          ? `Vorschlag: ${setText(next, exId)} · ${next.kind === 'more-weight' ? 'Zeit für mehr Gewicht' : 'Ziel für heute'}`
+          : null,
+      )
+      setWeightKg(start?.weightKg ?? e.startKg)
+      setReps(start?.reps ?? (e.timed ? 30 : 8))
     })
     return () => {
       alive = false
     }
+    // Nur beim Wechsel der Übung vorbelegen, nie während der Eingabe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exId])
 
   const exSets = sets.filter((x) => x.exerciseId === exId)
   const working = sets.filter((x) => !x.warmup)
   const totalVolume = working.reduce((a, x) => a + setVolume(x.weightKg, x.reps), 0)
 
-  const stepW = ex ? weightStepDisplay(ex.stepKg || 2.5, s.weightUnit) : 2.5
+  const stepW = ex ? weightStepDisplay(ex.stepKg, s.weightUnit) : 2.5
   const changeWeight = (dir: 1 | -1) => {
     const shown = toDisplayWeight(weightKg, s.weightUnit)
-    const next = Math.max(0, shown + dir * stepW)
-    setWeightKg(fromDisplayWeight(next, s.weightUnit))
+    setWeightKg(fromDisplayWeight(Math.max(0, shown + dir * stepW), s.weightUnit))
   }
+  const repStep = ex?.timed ? 5 : 1
   const distStep = s.distanceUnit === 'km' ? 0.5 : 0.25
   const changeDistance = (dir: 1 | -1) => {
     const shown = kmToDisplay(distanceKm, s.distanceUnit)
     setDistanceKm(displayToKm(Math.max(0.25, Math.round((shown + dir * distStep) * 100) / 100), s.distanceUnit))
   }
 
-  const restSecFor = () => {
-    if (!ex || ex.type === 'run') return 0
-    const base = s.restSeconds[ex.type]
-    return warmup ? Math.min(base, 60) : base
+  const entry = ex && {
+    workoutId: wid,
+    exerciseId: ex.id,
+    ...(isRun ? { warmup: false, weightKg: 0, reps: 0, distanceKm, durationSec } : { warmup, weightKg, reps }),
+  }
+  const previewXp = entry && history ? evaluateSet(workout, { ...entry, loggedAt: now }, history, sets).xp.total : 0
+
+  const onLog = async () => {
+    if (!ex || !entry || busy.current) return
+    busy.current = true
+    setTimeout(() => (busy.current = false), DOUBLE_TAP_MS)
+    buzz(s.haptics, 25)
+    const r = await logSet(entry)
+    setFlash((f) => f + 1)
+    if (ex.type !== 'run') {
+      const base = s.restSeconds[ex.type]
+      const sec = warmup ? Math.min(base, 60) : base
+      setRest({ endsAt: Date.now() + sec * 1000, total: sec })
+    }
+    setWarmup(false)
+    const leveled = levelFromXp(r.xpAfter).level > levelFromXp(r.xpBefore).level
+    if (r.bigMoment || leveled) {
+      setParty({
+        record: r.bigMoment ? { exercise: ex.name, prs: r.prs, timed: ex.timed } : undefined,
+        xpGained: r.xp.total,
+        xpBefore: r.xpBefore,
+        xpAfter: r.xpAfter,
+        streakDays: streak?.days ?? 0,
+      })
+    } else if (r.xp.total > 0) {
+      playSound(s.sound, 'set')
+      setFly({ id: r.setId, text: `+${r.xp.total} XP${r.prs.length ? ' · Rekord!' : ''}` })
+    }
   }
 
-  const onLog = useCallback(async () => {
-    if (!ex) return
-    buzz(s.haptics, 25)
-    await logSet(
-      isRun
-        ? { workoutId: wid, exerciseId: ex.id, warmup: false, weightKg: 0, reps: 0, distanceKm, durationSec }
-        : { workoutId: wid, exerciseId: ex.id, warmup, weightKg, reps },
-    )
-    setFlash((f) => f + 1)
-    const sec = restSecFor()
-    if (sec > 0) setRest({ endsAt: Date.now() + sec * 1000, total: sec })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ex, isRun, wid, distanceKm, durationSec, warmup, weightKg, reps, s.haptics])
-
   const onFinish = async () => {
-    if (working.length === 0 && sets.length === 0) {
+    if (sets.length === 0) {
       await discardWorkout(wid)
       nav('/', { replace: true })
       return
     }
-    await finishWorkout(wid)
-    nav(`/workout/fertig/${wid}`, { replace: true })
+    const xp = await finishWorkout(wid)
+    nav(`/workout/fertig/${wid}`, { replace: true, state: xp })
   }
 
   const goNext = () => {
@@ -117,24 +173,28 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   }
 
   const elapsed = (now - workout.startedAt) / 1000
-  const oneRm = !isRun && weightKg > 0 && reps > 0 ? formatWeight(epley1RM(weightKg, reps), s.weightUnit) : undefined
+  const oneRm =
+    !isRun && !ex?.bodyKg && weightKg > 0 ? formatWeight(Math.round(epley1RM(weightKg, reps)), s.weightUnit) : undefined
   const nextSetNo = exSets.filter((x) => !x.warmup).length + 1
 
   return (
     <div className="app">
-      <header className="header">
-        <div style={{ minWidth: 0 }}>
-          <div className="eyebrow">
-            {workout.session}{count > 0 ? ` · Übung ${i + 1} von ${count}` : ''}
+      <div className="workout-top">
+        <header className="header">
+          <div>
+            <div className="eyebrow">
+              {workout.session}{count > 0 ? ` · Übung ${i + 1} von ${count}` : ''}
+            </div>
+            <h1>{ex ? ex.name : 'Noch keine Übung'}</h1>
           </div>
-          <h1 style={{ fontSize: 30 }}>{ex ? ex.name : 'Noch keine Übung'}</h1>
-        </div>
-        <div className="header-right">
-          <span className="num" style={{ color: 'var(--cyan)', fontSize: 24 }} aria-label="Trainingsdauer">
-            {formatClock(elapsed)}
-          </span>
-        </div>
-      </header>
+          <div className="header-right">
+            <span className="num" style={{ color: 'var(--cyan)', fontSize: 24 }} aria-label="Trainingsdauer">
+              {formatClock(elapsed)}
+            </span>
+          </div>
+        </header>
+        {profile && <XpBar xp={profile.xp} />}
+      </div>
 
       {count > 0 && (
         <nav className="segments" aria-label="Übungen">
@@ -154,6 +214,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         </nav>
       )}
 
+      {workout.comebackMult && workout.comebackMult > 1 && sets.length === 0 && (
+        <div className="preview">Schön, dass du wieder da bist! Du bekommst heute einen Wiederkehrer-Bonus auf alle XP. Steig ruhig leichter ein.</div>
+      )}
+
       {!ex ? (
         <div className="card">
           <p style={{ marginTop: 0 }}>Füge deine erste Übung hinzu, um loszulegen.</p>
@@ -161,7 +225,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         </div>
       ) : (
         <>
-          <section className="card sets-card" aria-label="Sätze dieser Übung">
+          <section key={exId} className="card sets-card" aria-label="Sätze dieser Übung">
             <AnimatePresence initial={false}>
               {exSets.map((x, k) => (
                 <motion.div
@@ -173,10 +237,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                   layout
                 >
                   <span className={x.warmup ? 'muted' : 'logged'}>
-                    {x.warmup ? 'Aufwärmen' : `Satz ${exSets.slice(0, k + 1).filter((y) => !y.warmup).length}`} ·{' '}
+                    {x.warmup ? 'Aufwärmen' : `${isRun ? 'Lauf' : 'Satz'} ${exSets.slice(0, k + 1).filter((y) => !y.warmup).length}`} ·{' '}
                     {isRun
                       ? `${fmt(kmToDisplay(x.distanceKm ?? 0, s.distanceUnit))} ${s.distanceUnit} · ${formatClock(x.durationSec ?? 0)} · ${formatPace(paceSecPerKm(x.durationSec ?? 0, x.distanceKm ?? 0), s.distanceUnit)}`
-                      : `${formatWeight(x.weightKg, s.weightUnit)} × ${x.reps}`}
+                      : setText(x, x.exerciseId)}
+                    {!!x.prs?.length && <span className="pr-tag">PR</span>}
                   </span>
                   <button type="button" className="del" aria-label="Satz löschen" onClick={() => void deleteSet(x.id!)}>✕</button>
                 </motion.div>
@@ -184,7 +249,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             </AnimatePresence>
             <div className="set-row current">
               <span style={{ color: 'var(--violet)', fontWeight: 700 }}>
-                {isRun ? 'Lauf · läuft' : warmup ? 'Aufwärmsatz · läuft' : `Satz ${nextSetNo} · läuft`}
+                {isRun ? `Lauf ${nextSetNo}` : warmup ? 'Aufwärmsatz' : `Satz ${nextSetNo}`} · läuft
               </span>
               {!isRun && (
                 <button type="button" role="switch" aria-checked={warmup} className={`chip ${warmup ? 'on' : ''}`} onClick={() => setWarmup(!warmup)}>
@@ -218,24 +283,34 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             </>
           ) : (
             <>
+              {hint && exSets.every((x) => x.warmup) && <div className="preview">{hint}</div>}
+              {(ex.stepKg > 0 || weightKg > 0) && (
+                <BigStepper
+                  label={ex.bodyKg ? 'Zusatzgewicht' : 'Gewicht'}
+                  value={fmt(toDisplayWeight(weightKg, s.weightUnit))}
+                  unit={s.weightUnit}
+                  haptics={s.haptics}
+                  big
+                  onMinus={() => changeWeight(-1)}
+                  onPlus={() => changeWeight(1)}
+                />
+              )}
               <BigStepper
-                label="Gewicht"
-                value={fmt(toDisplayWeight(weightKg, s.weightUnit))}
-                unit={s.weightUnit}
-                haptics={s.haptics}
-                big
-                onMinus={() => changeWeight(-1)}
-                onPlus={() => changeWeight(1)}
-              />
-              <BigStepper
-                label="Wiederholungen"
+                label={ex.timed ? 'Sekunden' : 'Wiederholungen'}
                 value={String(reps)}
                 haptics={s.haptics}
                 big
-                onMinus={() => setReps(Math.max(1, reps - 1))}
-                onPlus={() => setReps(Math.min(99, reps + 1))}
+                onMinus={() => setReps(Math.max(repStep, reps - repStep))}
+                onPlus={() => setReps(Math.min(ex.timed ? 600 : 99, reps + repStep))}
               />
-              <RestCard rest={rest} haptics={s.haptics} oneRm={oneRm} onSkip={() => setRest(null)} onAdd={() => rest && setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 })} />
+              <RestCard
+                rest={rest}
+                haptics={s.haptics}
+                sound={s.sound}
+                oneRm={oneRm}
+                onSkip={() => setRest(null)}
+                onAdd={() => rest && setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 })}
+              />
             </>
           )}
         </>
@@ -251,17 +326,37 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             transition={{ duration: 0.25 }}
             onClick={() => void onLog()}
           >
-            {isRun ? 'Lauf speichern' : warmup ? 'Aufwärmsatz speichern' : `Satz abschließen · ${formatWeight(setVolume(weightKg, reps), s.weightUnit)}`}
+            {warmup && !isRun ? 'Aufwärmsatz speichern' : `${isRun ? 'Lauf speichern' : 'Satz abschließen'} · +${previewXp} XP`}
           </motion.button>
         )}
         <div className="two-btns">
           {ex && (
-            <button className="btn-ghost" onClick={goNext}>{i < count - 1 ? 'Nächste Übung' : 'Fertig'}</button>
+            <button className="btn-ghost" onClick={goNext}>{i < count - 1 ? 'Weiter' : 'Fertig'}</button>
           )}
           <button className="btn-ghost" onClick={() => setPicker(true)}>+ Übung</button>
           <button className="btn-ghost" onClick={() => setConfirmEnd(true)}>Beenden</button>
         </div>
       </div>
+
+      <AnimatePresence>
+        {fly && (
+          <motion.div
+            key={fly.id}
+            className="xp-fly"
+            aria-hidden="true"
+            initial={{ opacity: 0, y: 0, scale: 0.7 }}
+            animate={{ opacity: [0, 1, 1, 0], y: 270 - window.innerHeight, scale: [0.7, 1.25, 1, 0.6] }}
+            transition={{ duration: 0.85, ease: 'easeInOut' }}
+            onAnimationComplete={() => setFly(null)}
+          >
+            {fly.text}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {party && <Celebration data={party} settings={s} onClose={() => setParty(null)} />}
+      </AnimatePresence>
 
       <ExercisePicker
         open={picker}
@@ -291,4 +386,3 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     </div>
   )
 }
-

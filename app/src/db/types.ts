@@ -4,6 +4,7 @@ export type SplitId = 'ppl' | 'fullbody' | 'upperlower' | 'custom'
 export type WeightUnit = 'kg' | 'lb'
 export type DistanceUnit = 'km' | 'mi'
 export type ExerciseType = 'compound' | 'isolation' | 'core' | 'run'
+export type PrType = 'weight' | 'oneRm' | 'reps' | 'distance' | 'pace'
 
 export interface Settings {
   id: 'main'
@@ -31,14 +32,27 @@ export interface Profile {
   createdAt: number
 }
 
+/** Ab `day` galten diese Trainingstage. So wirken Planänderungen nie rückwirkend. */
+export interface PlanEntry {
+  day: number
+  trainingDays: number[]
+}
+
 export interface WorkoutRecord {
   id?: number
   startedAt: number
-  /** gesetzt = abgeschlossen; fehlt = laeuft noch */
+  /** gesetzt = abgeschlossen; fehlt = läuft noch */
   endedAt?: number
   session: string
-  /** Reihenfolge der Uebungen (IDs aus der Bibliothek) */
+  /** Reihenfolge der Übungen (IDs aus der Bibliothek) */
   exerciseIds: string[]
+  /** Anteil am Wochenplan und XP-Faktoren, beim Start festgelegt (seit DB v3) */
+  share?: number
+  xpFactor?: number
+  streakMult?: number
+  comebackMult?: number
+  /** Zählt für Streak und Wochenplan (genug Sätze bzw. Laufzeit) */
+  counted?: boolean
 }
 
 /** Ein Satz (Gym) oder ein Lauf (Distanz + Zeit). Gewicht immer in kg gespeichert. */
@@ -52,4 +66,17 @@ export interface SetRecord {
   reps: number
   distanceKm?: number
   durationSec?: number
+  prs?: PrType[]
+}
+
+export type XpSource = 'set' | 'pr' | 'streak' | 'comeback' | 'workout'
+
+/** XP-Protokoll: Jede Gutschrift ist nachvollziehbar und kann zurückgenommen werden. */
+export interface XpEntry {
+  id?: number
+  at: number
+  amount: number
+  source: XpSource
+  workoutId?: number
+  setId?: number
 }

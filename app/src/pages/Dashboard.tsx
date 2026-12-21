@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { BACKUP_REMINDER_DAYS, BOSS_START, QUEST_START, weeklyScale } from '../config/balance'
+import { ALMOST_THERE, BACKUP_REMINDER_DAYS, BOSS_START, QUEST_START, perSessionScale, weeklyScale } from '../config/balance'
 import { backupDue } from '../db/backup'
-import { useActiveWorkout, useWorkoutCount } from '../db/workouts'
+import { useActiveWorkout, useStreak, useWorkoutCount } from '../db/workouts'
 import { downloadBackup } from '../ui/DataSection'
 import type { Profile, Settings } from '../db/types'
 import { levelFromXp, nextRank, titleForLevel } from '../game/level'
@@ -29,6 +29,9 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const nav = useNavigate()
   const active = useActiveWorkout()
   const workoutCount = useWorkoutCount()
+  const streak = useStreak()
+  const streakDays = streak?.days ?? 0
+  const streakText = `${streakDays} ${streakDays === 1 ? 'Tag' : 'Tage'}`
   const lv = levelFromXp(profile.xp)
   const next = nextRank(lv.level)
   const today = plannedSessionFor(new Date(), s)
@@ -45,8 +48,15 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
           <h1>{titleForLevel(lv.level)}</h1>
         </div>
         <div className="header-right">
-          <div className="streak" aria-label="Streak: 0 Tage">
-            <FlameIcon /> 0 Tage
+          <div className="streak" aria-label={`Streak: ${streakText}`}>
+            <motion.span
+              className="flame"
+              animate={streakDays > 0 ? { scale: [1, 1.15, 1] } : undefined}
+              transition={{ repeat: Infinity, duration: 1.8 }}
+            >
+              <FlameIcon />
+            </motion.span>
+            {streakText}
           </div>
           <button className="icon-btn" aria-label="Einstellungen" onClick={() => nav('/einstellungen')}>
             <GearIcon />
@@ -59,19 +69,30 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         <div className="xp-info">
           <span className="eyebrow">XP</span>
           <span className="xp-value">
-            {fmtInt(lv.xpInto)} / {fmtInt(lv.xpNeeded)}
+            {lv.isMax ? fmtInt(profile.xp) : `${fmtInt(lv.xpInto)} / ${fmtInt(lv.xpNeeded)}`}
           </span>
-          <span className="muted">
-            {lv.isMax ? 'Maximales Level erreicht' : `Noch ${fmtInt(lv.xpRemaining)} XP bis Level ${lv.level + 1}`}
+          <span className={!lv.isMax && lv.progress >= ALMOST_THERE ? 'almost' : 'muted'}>
+            {lv.isMax ? 'Maximales Level erreicht' : `${lv.progress >= ALMOST_THERE ? 'Fast geschafft: noch' : 'Noch'} ${fmtInt(lv.xpRemaining)} XP bis Level ${lv.level + 1}`}
           </span>
           {next && <span className="next-title">Nächster Titel: {next.title}</span>}
         </div>
       </motion.section>
 
+      {!!streak?.toCatchUp && (
+        <motion.section className="card" {...rise(2)}>
+          <strong>
+            {streak.toCatchUp === 1 ? 'Eine Einheit' : `${streak.toCatchUp} Einheiten`} bis Sonntag nachholbar
+          </strong>
+          <div className="muted" style={{ fontSize: 14 }}>
+            Kein Stress: Du hast {streak.freezes} {streak.freezes === 1 ? 'Freeze' : 'Freezes'}. Sie springen automatisch ein.
+          </div>
+        </motion.section>
+      )}
+
       <motion.section className="card" {...rise(2)}>
         <div className="card-row">
           <span className="eyebrow">Tages-Quest</span>
-          {today.isTrainingDay && <span className="reward">+{QUEST_START.dailyRewardXp} XP</span>}
+          {today.isTrainingDay && <span className="reward">+{Math.round(QUEST_START.dailyRewardXp * perSessionScale(s.trainingDays.length))} XP</span>}
         </div>
         {today.isTrainingDay ? (
           <>

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { backupFileName, buildBackup, parseBackup, restoreBackup, type BackupFile } from '../db/backup'
 import { db } from '../db/db'
-import { updateSettings } from '../db/settings'
+import { ensureDefaults, updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
 import { Section } from './controls'
 import { Sheet } from './Sheet'
@@ -67,6 +67,7 @@ export function DataSection({ s }: { s: Settings }) {
           onClick={async () => {
             try {
               if (pending) await restoreBackup(db, pending)
+              await ensureDefaults() // ältere Backups: Planverlauf und XP ergänzen
               setMsg({ ok: true, text: 'Backup eingespielt.' })
             } catch {
               setMsg({ ok: false, text: 'Import fehlgeschlagen. Deine bisherigen Daten sind unverändert.' })

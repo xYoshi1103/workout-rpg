@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Profile, SetRecord, Settings, WorkoutRecord } from './types'
+import type { PlanEntry, Profile, SetRecord, Settings, WorkoutRecord, XpEntry } from './types'
 
 /**
  * DATENBANK-VERSIONIERUNG
@@ -8,13 +8,15 @@ import type { Profile, SetRecord, Settings, WorkoutRecord } from './types'
  * So zerstoeren Updates nie vorhandene Daten.
  * SCHEMA_VERSION muss immer die hoechste version() sein (ein Test prueft das).
  */
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export type AppDB = Dexie & {
   settings: Table<Settings, string>
   profile: Table<Profile, string>
   workouts: Table<WorkoutRecord, number>
   sets: Table<SetRecord, number>
+  planHistory: Table<PlanEntry, number>
+  xpLog: Table<XpEntry, number>
 }
 
 export function createDb(name: string): AppDB {
@@ -29,6 +31,13 @@ export function createDb(name: string): AppDB {
   d.version(2).stores({
     workouts: '++id, startedAt',
     sets: '++id, workoutId, exerciseId, loggedAt',
+  })
+
+  // Phase 3: XP-Protokoll und Verlauf der Trainingstage. Alte Workouts bekommen
+  // ihre XP beim App-Start nachträglich (backfillXp in progress.ts).
+  d.version(3).stores({
+    planHistory: 'day',
+    xpLog: '++id, at, workoutId, setId',
   })
 
   return d

@@ -9,10 +9,14 @@ export interface Exercise {
   stepKg: number
   /** Startgewicht, wenn es noch keine Historie gibt (kg) */
   startKg: number
+  /** Bewegter Körperanteil bei Körpergewichtsübungen (kg, Richtwert für die XP-Berechnung) */
+  bodyKg?: number
+  /** Haltezeit in Sekunden statt Wiederholungen */
+  timed?: boolean
 }
 
-const e = (id: string, name: string, type: ExerciseType, group: Exercise['group'], startKg: number, stepKg = 2.5): Exercise => ({
-  id, name, type, group, startKg, stepKg,
+const e = (id: string, name: string, type: ExerciseType, group: Exercise['group'], startKg: number, stepKg = 2.5, extra: Partial<Exercise> = {}): Exercise => ({
+  id, name, type, group, startKg, stepKg, ...extra,
 })
 
 /** Eingebaute Uebungen. Die vollstaendige Bibliothek mit eigenen Uebungen folgt in Phase 5. */
@@ -21,10 +25,10 @@ export const EXERCISES: Exercise[] = [
   e('schraegbank', 'Schrägbankdrücken', 'compound', 'Brust', 30),
   e('kurzhantel-bank', 'Kurzhantel-Bankdrücken', 'compound', 'Brust', 20),
   e('fliegende', 'Fliegende', 'isolation', 'Brust', 10, 1),
-  e('dips', 'Dips', 'compound', 'Brust', 0, 2.5),
+  e('dips', 'Dips', 'compound', 'Brust', 0, 2.5, { bodyKg: 70 }),
   e('rudern', 'Langhantelrudern', 'compound', 'Rücken', 40),
   e('latziehen', 'Latziehen', 'compound', 'Rücken', 40, 5),
-  e('klimmzuege', 'Klimmzüge', 'compound', 'Rücken', 0, 2.5),
+  e('klimmzuege', 'Klimmzüge', 'compound', 'Rücken', 0, 2.5, { bodyKg: 70 }),
   e('kabelrudern', 'Kabelrudern', 'compound', 'Rücken', 35, 5),
   e('face-pulls', 'Face Pulls', 'isolation', 'Rücken', 15, 2.5),
   e('schulterdruecken', 'Schulterdrücken', 'compound', 'Schultern', 30),
@@ -42,7 +46,7 @@ export const EXERCISES: Exercise[] = [
   e('beinbeuger', 'Beinbeuger', 'isolation', 'Beine', 30, 2.5),
   e('beinstrecker', 'Beinstrecker', 'isolation', 'Beine', 30, 2.5),
   e('wadenheben', 'Wadenheben', 'isolation', 'Beine', 40, 5),
-  e('plank', 'Unterarmstütz', 'core', 'Core', 0, 0),
+  e('plank', 'Unterarmstütz', 'core', 'Core', 0, 0, { timed: true }),
   e('hanging-leg-raise', 'Beinheben hängend', 'core', 'Core', 0, 0),
   e('cable-crunch', 'Cable Crunch', 'core', 'Core', 20, 2.5),
   e('lauf', 'Lauf', 'run', 'Ausdauer', 0, 0),
