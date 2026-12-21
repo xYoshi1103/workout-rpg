@@ -28,7 +28,9 @@ export type AppDB = Dexie & {
 }
 
 export function createDb(name: string): AppDB {
-  const d = new Dexie(name) as AppDB
+  // "relaxed": Chrome muss nicht auf das Zurückschreiben auf den Datenträger warten. Spürbar schneller
+  // auf Handys, bei einem Stromausfall im selben Moment ginge höchstens die letzte Eingabe verloren.
+  const d = new Dexie(name, { chromeTransactionDurability: 'relaxed' }) as AppDB
 
   d.version(1).stores({
     settings: 'id',

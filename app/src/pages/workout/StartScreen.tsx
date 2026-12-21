@@ -11,6 +11,7 @@ export function StartScreen({ settings: s }: { settings: Settings }) {
   const rotation = sessionRotation(s)
   const options = [...new Set([...rotation, ...(s.focus === 'gym' ? [] : ['Lauf']), FREE_SESSION])]
   const [session, setSession] = useState(today.session ?? FREE_SESSION)
+  const [busy, setBusy] = useState(false)
 
   return (
     <div className="app">
@@ -37,12 +38,19 @@ export function StartScreen({ settings: s }: { settings: Settings }) {
       <div className="footer-actions">
         <button
           className="btn-primary"
+          disabled={busy}
           onClick={async () => {
-            await startWorkout(session)
-            nav('/workout', { replace: true })
+            if (busy) return // verhindert doppelte Workouts bei langsamem Speicher
+            setBusy(true)
+            try {
+              await startWorkout(session)
+              nav('/workout', { replace: true })
+            } finally {
+              setBusy(false)
+            }
           }}
         >
-          Los geht{'\u2019'}s
+          {busy ? 'Wird gestartet …' : <>Los geht{'\u2019'}s</>}
         </button>
       </div>
     </div>

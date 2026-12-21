@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
 import { db } from '../db/db'
 import type { Settings } from '../db/types'
-import { updateSettings } from '../db/settings'
+import { useDraftSettings } from '../ui/useDraftSettings'
 import { DaysSection, FeelSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
 import type { SectionProps } from '../ui/SettingsSections'
 
@@ -14,11 +14,11 @@ const STEPS: Array<{ title: string; render: (p: SectionProps) => React.ReactNode
   { title: 'Gefühl', render: (p) => <FeelSection {...p} /> },
 ]
 
-export function Onboarding({ settings }: { settings: Settings }) {
+export function Onboarding({ settings, onDone }: { settings: Settings; onDone: () => void }) {
   const [step, setStep] = useState(0)
   const [dir, setDir] = useState(1)
   const last = step === STEPS.length - 1
-  const set = (patch: Partial<Settings>) => void updateSettings(patch)
+  const { s, set } = useDraftSettings(settings)
 
   const go = (d: number) => {
     setDir(d)
@@ -26,8 +26,10 @@ export function Onboarding({ settings }: { settings: Settings }) {
     window.scrollTo(0, 0)
   }
 
-  const finish = async () => {
-    await db.transaction('rw', db.settings, db.profile, async () => {
+  const finish = () => {
+    // Sofort weiter. Das Speichern läuft im Hintergrund und endet vor dem ersten Workout.
+    onDone()
+    void db.transaction('rw', db.settings, db.profile, async () => {
       await db.settings.update('main', { onboarded: true })
       await db.profile.update('main', { createdAt: Date.now() })
     })
@@ -57,7 +59,7 @@ export function Onboarding({ settings }: { settings: Settings }) {
           exit={{ opacity: 0, x: dir * -40 }}
           transition={{ duration: 0.2 }}
         >
-          {STEPS[step].render({ s: settings, set })}
+          {STEPS[step].render({ s, set })}
         </motion.div>
       </AnimatePresence>
 

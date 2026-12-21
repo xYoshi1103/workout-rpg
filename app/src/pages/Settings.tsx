@@ -1,12 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 import type { Settings } from '../db/types'
-import { updateSettings } from '../db/settings'
+import { useDraftSettings } from '../ui/useDraftSettings'
 import { DataSection } from '../ui/DataSection'
 import { DaysSection, FeelSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
 
 export function SettingsPage({ settings }: { settings: Settings }) {
   const nav = useNavigate()
-  const p = { s: settings, set: (patch: Partial<Settings>) => void updateSettings(patch) }
+  const p = useDraftSettings(settings)
   return (
     <div className="app">
       <header className="header">
@@ -29,7 +29,7 @@ export function SettingsPage({ settings }: { settings: Settings }) {
         <UnitsSection {...p} />
         <RestSection {...p} />
         <FeelSection {...p} />
-        <DataSection s={settings} />
+        <DataSection s={p.s} />
       </div>
       <div className="footer-actions">
         <button className="btn-primary" onClick={() => nav('/')}>Fertig</button>

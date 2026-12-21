@@ -1,5 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useProfile, useRewardState, useSettings } from './db/settings'
 import { useCustomExercises } from './db/library'
@@ -29,6 +29,7 @@ function ScrollToTop() {
 export default function App() {
   const settings = useSettings()
   const profile = useProfile()
+  const [onboardedNow, setOnboardedNow] = useState(false)
 
   useEffect(() => {
     document.documentElement.classList.toggle('reduce-motion', !!settings?.reduceMotion)
@@ -44,8 +45,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={settings.reduceMotion ? 'always' : 'user'}>
-      {!settings.onboarded ? (
-        <Onboarding settings={settings} />
+      {!settings.onboarded && !onboardedNow ? (
+        <Onboarding settings={settings} onDone={() => setOnboardedNow(true)} />
       ) : (
         <HashRouter>
           <ScrollToTop />
