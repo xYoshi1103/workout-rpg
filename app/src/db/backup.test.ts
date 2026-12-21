@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { describe, expect, it } from 'vitest'
-import { backupDue, backupFileName, buildBackup, parseBackup, restoreBackup } from './backup'
+import { backupDue, backupFileName, buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { SCHEMA_VERSION, createDb } from './db'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
@@ -77,6 +77,41 @@ describe('Backup', () => {
     await restoreBackup(d, f)
     expect((await d.profile.get('main'))?.xp).toBe(7)
     expect(await d.settings.get('main')).toBeTruthy()
+  })
+})
+
+describe('Zurücksetzen', () => {
+  const seed = async () => {
+    const d = fresh()
+    await d.settings.put({ ...DEFAULT_SETTINGS, onboarded: true, focus: 'run' })
+    await d.profile.put({ id: 'main', xp: 5000, createdAt: 1 })
+    await d.workouts.add({ startedAt: 1, session: 'A', exerciseIds: [] })
+    await d.sets.add({ workoutId: 1, exerciseId: 'x', warmup: false, weightKg: 50, reps: 5, loggedAt: 1 })
+    await d.xpLog.add({ at: 1, source: 'set', amount: 10 } as never)
+    await d.customExercises.put({ id: 'c1' } as never)
+    return d
+  }
+
+  it('Fortschritt: Workouts und XP weg, Einstellungen und eigene Übungen bleiben', async () => {
+    const d = await seed()
+    await resetData(d, 'progress')
+    expect(await d.workouts.count()).toBe(0)
+    expect(await d.sets.count()).toBe(0)
+    expect(await d.xpLog.count()).toBe(0)
+    expect((await d.profile.get('main'))?.xp).toBe(0)
+    const s = await d.settings.get('main')
+    expect(s?.onboarded).toBe(true)
+    expect(s?.focus).toBe('run')
+    expect(await d.customExercises.count()).toBe(1)
+  })
+
+  it('Alles: auch Einstellungen weg, Einrichtung startet neu', async () => {
+    const d = await seed()
+    await resetData(d, 'all')
+    expect(await d.workouts.count()).toBe(0)
+    expect(await d.customExercises.count()).toBe(0)
+    expect((await d.settings.get('main'))?.onboarded).toBe(false)
+    expect((await d.profile.get('main'))?.xp).toBe(0)
   })
 })
 

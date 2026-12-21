@@ -41,6 +41,12 @@ export default function App() {
     document.documentElement.style.setProperty('--lime', accent)
   }, [accent])
 
+  // Nach "Alles zurücksetzen" muss die Einrichtung wieder erscheinen.
+  const onboarded = settings?.onboarded
+  useEffect(() => {
+    if (onboarded) setOnboardedNow(false)
+  }, [onboarded])
+
   if (!settings || !profile) return null
 
   return (

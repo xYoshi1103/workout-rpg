@@ -54,6 +54,28 @@ export async function restoreBackup(db: AppDB, file: BackupFile): Promise<void> 
   })
 }
 
+/** Tabellen, die zum Fortschritt gehören. Einstellungen, eigene Übungen und Vorlagen gehören nicht dazu. */
+const PROGRESS_TABLES = ['workouts', 'sets', 'xpLog', 'questLog', 'achievements', 'unlocks', 'planHistory'] as const
+
+/**
+ * Setzt zurück, in EINER Transaktion.
+ * 'progress': alle Workouts, XP, Level, Abzeichen und Saisons weg, Einstellungen und eigene Übungen bleiben.
+ * 'all': wirklich alles, die App startet wieder mit der Einrichtung.
+ */
+export async function resetData(db: AppDB, mode: 'progress' | 'all', now = Date.now()): Promise<void> {
+  await db.transaction('rw', db.tables, async () => {
+    if (mode === 'all') {
+      for (const t of db.tables) await t.clear()
+      await db.settings.put(DEFAULT_SETTINGS)
+    } else {
+      for (const name of PROGRESS_TABLES) await db.table(name).clear()
+      const keep = await db.settings.get('main')
+      if (keep) await db.settings.put({ ...keep, lastBackupAt: null })
+    }
+    await db.profile.put({ id: 'main', xp: 0, createdAt: now })
+  })
+}
+
 export function backupFileName(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0')
   return `workout-rpg-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`

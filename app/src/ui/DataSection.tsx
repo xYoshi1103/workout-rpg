@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { backupFileName, buildBackup, parseBackup, restoreBackup, type BackupFile } from '../db/backup'
+import { backupFileName, buildBackup, parseBackup, resetData, restoreBackup, type BackupFile } from '../db/backup'
 import { db } from '../db/db'
 import { ensureDefaults, updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
@@ -24,6 +24,7 @@ export async function downloadBackup(): Promise<void> {
 export function DataSection({ s }: { s: Settings }) {
   const input = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<BackupFile | null>(null)
+  const [reset, setReset] = useState<'progress' | 'all' | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const last = s.lastBackupAt
@@ -54,6 +55,39 @@ export function DataSection({ s }: { s: Settings }) {
         </div>
         {msg && <div role="status" style={{ marginTop: 12, color: msg.ok ? 'var(--lime)' : 'var(--pink)' }}>{msg.text}</div>}
       </div>
+
+      <div className="card">
+        <div style={{ fontWeight: 600, marginBottom: 4 }}>Zurücksetzen</div>
+        <div className="muted" style={{ marginBottom: 12, fontSize: 14 }}>
+          Das kann nicht rückgängig gemacht werden. Exportiere vorher ein Backup, wenn du den Stand behalten willst.
+        </div>
+        <div className="choices">
+          <button className="btn-ghost" onClick={() => setReset('progress')}>Fortschritt zurücksetzen</button>
+          <button className="btn-ghost" onClick={() => setReset('all')}>Alles zurücksetzen</button>
+        </div>
+      </div>
+
+      <Sheet open={reset !== null} title={reset === 'all' ? 'Wirklich alles löschen?' : 'Fortschritt löschen?'} onClose={() => setReset(null)}>
+        <p className="muted" style={{ margin: 0 }}>
+          {reset === 'all'
+            ? 'Alle Workouts, Level, XP, Abzeichen, Saisons, eigene Übungen und Einstellungen werden gelöscht. Die App startet danach wieder mit der Einrichtung.'
+            : 'Alle Workouts, Level, XP, Abzeichen und Saisons werden gelöscht. Deine Einstellungen und eigenen Übungen bleiben. Du startest wieder bei Level 1.'}
+        </p>
+        <button
+          className="btn-primary"
+          style={{ minHeight: 56 }}
+          onClick={async () => {
+            if (!reset) return
+            await resetData(db, reset)
+            await ensureDefaults()
+            setMsg({ ok: true, text: reset === 'all' ? 'Alles zurückgesetzt.' : 'Fortschritt zurückgesetzt.' })
+            setReset(null)
+          }}
+        >
+          {reset === 'all' ? 'Ja, alles löschen' : 'Ja, Fortschritt löschen'}
+        </button>
+        <button className="btn-ghost" onClick={() => setReset(null)}>Abbrechen</button>
+      </Sheet>
 
       <Sheet open={!!pending} title="Backup einspielen?" onClose={() => setPending(null)}>
         <p className="muted" style={{ margin: 0 }}>
