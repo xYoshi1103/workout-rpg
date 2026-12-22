@@ -106,6 +106,25 @@ export const PROGRESSION = {
   stallTolerance: 0.005,
 }
 
+/**
+ * Wochen-Volumen je Muskelgruppe: harte Sätze pro Woche. Richtwerte aus der Trainingsforschung,
+ * keine Vorschrift. Mehr ist nicht besser: über dem Bereich steigt vor allem die Müdigkeit.
+ */
+export const VOLUME = {
+  groups: [
+    { id: 'Brust', band: [10, 20] },
+    { id: 'Rücken', band: [10, 20] },
+    { id: 'Schultern', band: [8, 16] },
+    { id: 'Arme', band: [6, 14] },
+    { id: 'Beine', band: [10, 20] },
+    { id: 'Core', band: [4, 12] },
+  ] as const,
+  /** Zählt als harter Satz bei höchstens so vielen Wiederholungen im Tank */
+  maxHardRir: 3,
+  /** Bereich je Trainingsziel */
+  goalFactor: { muscle: 1, endurance: 0.7, maintain: 0.5 },
+}
+
 /** Ab diesem Anteil eines Levels erscheint "Fast geschafft". */
 export const ALMOST_THERE = 0.85
 

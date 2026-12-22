@@ -3,8 +3,11 @@ import { DELOAD } from '../config/balance'
 import { getExercise } from '../config/exercises'
 import { exerciseSeries, metricFor, weeklySeries, type WeekPoint } from '../game/charts'
 import { deloadAdvice, type DeloadAdvice } from '../game/deload'
+import { periodOf, previousPeriod } from '../game/review'
+import { weeklyVolume, type GroupVolume } from '../game/volume'
 import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
+import type { Goal } from './types'
 import { db as appDb } from './db'
 import { loadHistory } from './history'
 
@@ -33,6 +36,16 @@ export const snoozeDeload = (db: AppDB, today: number) =>
 
 export function useDeload(today: number): DeloadAdvice | undefined {
   return useLiveQuery(() => loadDeload(appDb, today), [today])
+}
+
+/** Harte Sätze je Muskelgruppe: diese und letzte Woche. */
+export function useMuscleVolume(goal: Goal): { now: GroupVolume[]; before: GroupVolume[] } | undefined {
+  return useLiveQuery(async () => {
+    const sets = await appDb.sets.toArray()
+    const week = periodOf('week', dayNumber(Date.now()))
+    const prev = previousPeriod(week)
+    return { now: weeklyVolume(sets, week.start, week.end, goal), before: weeklyVolume(sets, prev.start, prev.end, goal) }
+  }, [goal])
 }
 
 export function useWeeks(count: number): WeekPoint[] | undefined {

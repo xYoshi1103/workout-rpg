@@ -610,3 +610,13 @@ h2 { font-size: 22px; }
 .effort-row { display: flex; gap: 6px; }
 .effort-row .chip { min-width: 46px; min-height: 46px; justify-content: center; font-family: var(--font-head); font-weight: 700; }
 .preview.stall { border-color: rgba(255, 138, 61, 0.55); }
+/* Wochen-Volumen */
+.vol-row { display: grid; grid-template-columns: 84px 1fr 26px; grid-template-areas: 'n t v' '. p p'; align-items: center; column-gap: 10px; row-gap: 0; padding: 8px 0; }
+.vol-name { grid-area: n; font-family: var(--font-head); font-weight: 600; font-size: 15px; }
+.vol-track { grid-area: t; position: relative; height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.vol-band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--lime) 22%, transparent); }
+.vol-fill { position: absolute; left: 0; top: 3px; bottom: 3px; border-radius: 999px; background: var(--cyan); }
+.vol-fill.ok { background: var(--lime); }
+.vol-fill.high { background: var(--orange); }
+.vol-n { grid-area: v; text-align: right; font-weight: 600; }
+.vol-prev { grid-area: p; font-size: 12px; }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../config/exercises'
 import { useExerciseHistory } from '../db/workouts'
-import { useTrainedExercises, useWeeks } from '../db/insights'
+import { useMuscleVolume, useTrainedExercises, useWeeks } from '../db/insights'
 import type { Settings } from '../db/types'
 import { exerciseSeries, metricFor } from '../game/charts'
 import { dateOfDay } from '../lib/date'
@@ -21,6 +21,7 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
   const nav = useNavigate()
   const weeks = useWeeks(WEEKS)
   const trained = useTrainedExercises()
+  const vol = useMuscleVolume(s.goal)
   const [kind, setKind] = useState<Kind>('volume')
   const [picked, setPicked] = useState<string | null>(null)
   const exId = picked ?? trained?.[0]?.id ?? null
@@ -102,6 +103,29 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
             <div className="muted" style={{ fontSize: 14 }}>
               Gesamt: {fmtBar(total)} · diese Woche: {fmtBar(barData[barData.length - 1]?.value ?? 0)}
             </div>
+          </section>
+
+          <section className="card volume" aria-label="Sätze pro Muskelgruppe">
+            <div className="eyebrow">Harte Sätze diese Woche</div>
+            <p className="muted" style={{ margin: '6px 0 12px', fontSize: 14 }}>
+              Gezählt werden Arbeitssätze, bei denen höchstens 3 Wiederholungen im Tank blieben. Der grüne Bereich ist ein Richtwert für deine Woche.
+            </p>
+            {(vol?.now ?? []).map((g, i) => {
+              const prev = vol?.before[i]?.sets ?? 0
+              const max = Math.max(g.band[1] * 1.25, g.sets, 1)
+              const note = g.status === 'low' ? 'Noch Luft nach oben' : g.status === 'high' ? 'Viel, achte auf Erholung' : 'Im Bereich'
+              return (
+                <div key={g.id} className="vol-row" role="group" aria-label={`${g.label}: ${g.sets} Sätze, Bereich ${g.band[0]} bis ${g.band[1]}. ${note}`}>
+                  <span className="vol-name">{g.label}</span>
+                  <span className="vol-track" aria-hidden="true">
+                    <span className="vol-band" style={{ left: `${(g.band[0] / max) * 100}%`, width: `${((g.band[1] - g.band[0]) / max) * 100}%` }} />
+                    <span className={`vol-fill ${g.status}`} style={{ width: `${(g.sets / max) * 100}%` }} />
+                  </span>
+                  <span className="num vol-n">{g.sets}</span>
+                  <span className="muted vol-prev">Vorwoche {prev}</span>
+                </div>
+              )
+            })}
           </section>
 
           <section className="card">
