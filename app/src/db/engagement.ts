@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { GOALS } from '../config/engagement'
+import { GOALS, LUCK, MILESTONES } from '../config/engagement'
 import { getExercise } from '../config/exercises'
 import { chestForWorkout, openChest } from '../game/chest'
 import { TALENTS } from '../config/talents'
@@ -35,6 +35,7 @@ export async function settleEngagement(db: AppDB, w: WorkoutRecord, at: number, 
     await grantSpin(db, `workout:${w.id}`, 'workout', at, w.id)
     if (fx.prSpin && mine.some((s) => s.prs?.length)) await grantSpin(db, `pr:${w.id}`, 'pr', at, w.id)
     if (mine.length) await grantChest(db, w, at)
+    await grantLuck(db, w, at)
   }
   for (const q of await db.questLog.where('workoutId').equals(w.id!).toArray()) {
     if (q.id.startsWith('weekly-load:')) await grantSpin(db, `mini:${q.id}`, 'mini', at, w.id)
@@ -50,6 +51,7 @@ export async function settleEngagement(db: AppDB, w: WorkoutRecord, at: number, 
   if (profile) {
     const level = levelFromXp(profile.xp).level
     if (level > (profile.maxLevel ?? 0)) await db.profile.update('main', { maxLevel: level })
+    for (const m of MILESTONES) if (level >= m) await grantMilestone(db, w, at, m, profile.prestige ?? 0)
   }
 }
 
@@ -58,7 +60,7 @@ export interface SpinOutcome {
   result: SpinResult
 }
 
-async function rollResult(db: AppDB, rnd: () => number, now: number): Promise<SpinResult> {
+async function rollResult(db: AppDB, rnd: () => number, now: number, jackpot = false): Promise<SpinResult> {
   const profile = await db.profile.get('main')
   const fx = talentEffects(new Set(profile?.talents ?? []))
   const unlocks = await db.unlocks.toArray()
@@ -66,7 +68,7 @@ async function rollResult(db: AppDB, rnd: () => number, now: number): Promise<Sp
   const freezes = (await loadStreak(db, done, dayNumber(now))).freezes
   const prizes = (await db.spins.toArray()).filter((s) => s.spunAt != null).sort((a, b) => a.spunAt! - b.spunAt!).map((s) => s.prize ?? 'talent')
   return spinWheel({
-    owned: new Set(unlocks.map((u) => u.item)), freezes, missed: missedSpins(prizes), pity: fx.pity, maxFreezes: fx.freezeStock, rnd,
+    owned: new Set(unlocks.map((u) => u.item)), freezes, missed: missedSpins(prizes), pity: fx.pity, maxFreezes: fx.freezeStock, jackpot, rnd,
   })
 }
 
@@ -84,7 +86,7 @@ export async function spinWheelNow(db: AppDB, rnd: () => number = Math.random, n
   return db.transaction('rw', db.tables, async () => {
     const next = await OLDEST_OPEN(db)
     if (!next) return null
-    const result = await rollResult(db, rnd, now)
+    const result = await rollResult(db, rnd, now, next.source === 'milestone')
     await bookSpin(db, next.id, result, now)
     return { spinId: next.id, result }
   })
@@ -107,7 +109,7 @@ export async function rollSpin(db: AppDB, rnd: () => number = Math.random, now =
     const next = await OLDEST_OPEN(db)
     if (!next) return null
     if (next.rolled) return { spinId: next.id, result: next.rolled, final: false }
-    const result = await rollResult(db, rnd, now)
+    const result = await rollResult(db, rnd, now, next.source === 'milestone')
     await db.spins.update(next.id, { rolled: result })
     return { spinId: next.id, result, final: false }
   })
@@ -128,7 +130,7 @@ export async function rerollSpin(db: AppDB, spinId: string, rnd: () => number = 
   return db.transaction('rw', db.tables, async () => {
     const s = await db.spins.get(spinId)
     if (!s?.rolled || s.spunAt != null) return null
-    const result = await rollResult(db, rnd, now)
+    const result = await rollResult(db, rnd, now, s.source === 'milestone')
     await bookSpin(db, spinId, result, now, { rolled: undefined, rerolled: true, skipped: s.rolled.prize })
     return result
   })
@@ -148,6 +150,51 @@ export async function grantChest(db: AppDB, w: WorkoutRecord, at: number): Promi
   const rec: ChestRecord = { id, tier: found.tier, earnedAt: at, workoutId: w.id!, exerciseId: found.exerciseId, improvement: found.improvement }
   await db.chests.add(rec)
   return rec
+}
+
+/* ---------- Glücksleiste und Meilensteine ---------- */
+
+export interface Luck {
+  /** Punkte seit der letzten Glückstruhe */
+  filled: number
+  goal: number
+  /** Schon ausgegebene Glückstruhen */
+  granted: number
+}
+
+/** Stand der Glücksleiste. Wird aus Plan-Workouts und Rekord-Truhen berechnet, ist also nie aus dem Takt. */
+export async function luckState(db: AppDB): Promise<Luck & { points: number }> {
+  const planned = (await db.spins.toArray()).filter((s) => s.source === 'workout').length
+  const chests = await db.chests.toArray()
+  const bonus = chests.filter((c) => !c.origin).reduce((a, c) => a + LUCK.perChest[c.tier], 0)
+  const points = planned * LUCK.perPlannedWorkout + bonus
+  const granted = chests.filter((c) => c.origin === 'luck').length
+  return { points, goal: LUCK.goal, granted, filled: Math.max(0, Math.min(LUCK.goal, points - granted * LUCK.goal)) }
+}
+
+/** Ist die Leiste voll, gibt es eine garantierte Goldtruhe. Nur für Plan-Workouts aufrufen. */
+export async function grantLuck(db: AppDB, w: WorkoutRecord, at: number): Promise<number> {
+  const st = await luckState(db)
+  let n = st.granted
+  let made = 0
+  while ((n + 1) * LUCK.goal <= st.points) {
+    n++
+    const id = `luck:${n}`
+    if (await db.chests.get(id)) continue
+    await db.chests.add({ id, tier: 'gold', earnedAt: at, workoutId: w.id!, exerciseId: '', improvement: 0, origin: 'luck' })
+    made++
+  }
+  return made
+}
+
+/** Jackpot bei einem Level-Meilenstein: ein Dreh mit garantiertem Sammelstück plus eine Goldtruhe. Einmal je Spielstand. */
+export async function grantMilestone(db: AppDB, w: WorkoutRecord, at: number, level: number, prestige: number): Promise<boolean> {
+  const id = `milestone:${prestige}:${level}`
+  if (!(await grantSpin(db, id, 'milestone', at, w.id))) return false
+  if (!(await db.chests.get(id))) {
+    await db.chests.add({ id, tier: 'gold', earnedAt: at, workoutId: w.id!, exerciseId: '', improvement: 0, origin: 'milestone' })
+  }
+  return true
 }
 
 export interface Opened {
@@ -239,7 +286,7 @@ export function useMastery(): Mastery[] | undefined {
   return useLiveQuery(async () => allMastery(await appDb.sets.toArray()), [])
 }
 
-export function useSpins(): { open: number; spun: SpinRecord[]; pending?: SpinRecord } | undefined {
+export function useSpins(): { open: number; spun: SpinRecord[]; pending?: SpinRecord; next?: SpinRecord } | undefined {
   return useLiveQuery(async () => {
     const all = await appDb.spins.toArray()
     const open = all.filter((s) => s.spunAt == null).sort((a, b) => a.earnedAt - b.earnedAt)
@@ -247,8 +294,13 @@ export function useSpins(): { open: number; spun: SpinRecord[]; pending?: SpinRe
       open: open.length,
       spun: all.filter((s) => s.spunAt != null).sort((a, b) => b.spunAt! - a.spunAt!),
       pending: open[0]?.rolled ? open[0] : undefined,
+      next: open[0],
     }
   }, [])
+}
+
+export function useLuck(): Luck | undefined {
+  return useLiveQuery(async () => luckState(appDb), [])
 }
 
 export function useChests(): { waiting: ChestRecord[]; opened: ChestRecord[] } | undefined {

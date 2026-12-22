@@ -3,7 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
 import { evaluateSet } from '../../db/progress'
-import { PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
+import { DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
+import { db } from '../../db/db'
+import { lightWorkoutIds } from '../../db/insights'
+import { dayNumber } from '../../lib/date'
+import { deloadTarget, inDeload } from '../../game/deload'
+import { recommendedRest } from '../../game/rest'
+import { warmupPlan } from '../../game/warmup'
 import { useQuestSnapshot } from '../../db/history'
 import { useProfile } from '../../db/settings'
 import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
@@ -102,7 +108,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const isRun = ex?.type === 'run'
   const history = useExerciseHistory(exId)
   const ghost = history && ex && !isRun ? ghostFor(history, ex.id, wid, workout.startedAt) : null
-  const stall = history && ex && !isRun ? detectStall(history, wid) : null
+  const [lightIds, setLightIds] = useState<ReadonlySet<number>>(() => new Set())
+  const lightNow = inDeload(profile?.deloads, dayNumber(workout.startedAt))
+  const stall = history && ex && !isRun && !lightNow ? detectStall(history.filter((x) => !lightIds.has(x.workoutId)), wid) : null
 
   const [weightKg, setWeightKg] = useState(0)
   const [reps, setReps] = useState(8)
@@ -110,6 +118,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [durationSec, setDurationSec] = useState(1800)
   const [warmup, setWarmup] = useState(false)
   const [rir, setRir] = useState<number | null>(null)
+  const [workTarget, setWorkTarget] = useState<{ weightKg: number; reps: number } | null>(null)
   const [hint, setHint] = useState<string | null>(null)
   const [rest, setRest] = useState<RestState | null>(null)
   const [picker, setPicker] = useState(false)
@@ -137,10 +146,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (!exId) return
     const e = getExercise(exId)
     let alive = true
-    void getExerciseHistory(exId).then((all) => {
+    void Promise.all([getExerciseHistory(exId), lightWorkoutIds(db)]).then(([all, light]) => {
       if (!alive) return
+      setLightIds(light)
       const current = all.filter((x) => x.workoutId === wid && !x.warmup)
-      const previous = lastSessionSets(all, wid)
+      // Gewichte aus leichten Wochen sind keine Grundlage für den nächsten Vorschlag.
+      const previous = lastSessionSets(all.filter((x) => !light.has(x.workoutId) || x.workoutId === wid), wid)
       const latest: SetRecord | undefined = current[current.length - 1] ?? previous[previous.length - 1]
       setWarmup(false)
       setRir(current.length ? (latest?.rir ?? null) : null)
@@ -152,21 +163,27 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       }
       const step = e.stepKg > 0 ? fromDisplayWeight(weightStepDisplay(e.stepKg, s.weightUnit), s.weightUnit) : 0
       const next = suggestNext(previous, e.type, s.goal, step, e.timed)
-      const start = current.length ? latest : (next ?? latest)
+      const lightGoal = lightNow ? deloadTarget(previous, e.stepKg, DELOAD.suggestedLoad) : null
+      const start = current.length ? latest : (lightGoal ?? next ?? latest)
       setHint(
-        next
-          ? `Vorschlag: ${setText(next, exId)} · ${SUGGEST_NOTE[next.kind]}`
-          : null,
+        lightGoal
+          ? `Leichte Woche: ${setText(lightGoal, exId)} · etwa ${Math.round(DELOAD.suggestedLoad * 100)} % deines letzten Gewichts, saubere Technik`
+          : next
+            ? `Vorschlag: ${setText(next, exId)} · ${SUGGEST_NOTE[next.kind]}`
+            : null,
       )
-      setWeightKg(start?.weightKg ?? e.startKg)
-      setReps(start?.reps ?? (e.timed ? 30 : 8))
+      const w0 = start?.weightKg ?? e.startKg
+      const r0 = start?.reps ?? (e.timed ? 30 : 8)
+      setWeightKg(w0)
+      setReps(r0)
+      setWorkTarget({ weightKg: w0, reps: r0 })
     })
     return () => {
       alive = false
     }
     // Nur beim Wechsel der Übung vorbelegen, nie während der Eingabe.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exId])
+  }, [exId, lightNow])
 
   const exSets = sets.filter((x) => x.exerciseId === exId)
   const working = sets.filter((x) => !x.warmup)
@@ -199,11 +216,15 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     // Sofortige Rückmeldung, ohne auf die Datenbank zu warten: Blitz, Pausentimer, Aufwärm-Schalter.
     setFlash((f) => f + 1)
     if (ex.type !== 'run') {
-      const base = s.restSeconds[ex.type]
-      const sec = warmup ? Math.min(base, 60) : base
-      setRest({ endsAt: Date.now() + sec * 1000, total: sec })
+      const adv = recommendedRest({ baseSec: s.restSeconds[ex.type], reps, rir: warmup ? null : rir, warmup, timed: ex.timed })
+      setRest({ endsAt: Date.now() + adv.sec * 1000, total: adv.sec, note: `${adv.note} (${formatClock(adv.sec)})` })
     }
     const damage = isRun ? distanceKm * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
+    // Nach einem Aufwärmsatz wieder das Arbeitsgewicht einstellen
+    if (warmup && workTarget) {
+      setWeightKg(workTarget.weightKg)
+      setReps(workTarget.reps)
+    }
     setWarmup(false)
     const r = await logSet(entry)
     if (damage > 0) {
@@ -245,6 +266,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const oneRm =
     !isRun && !ex?.bodyKg && weightKg > 0 ? formatWeight(Math.round(epley1RM(weightKg, reps)), s.weightUnit) : undefined
   const nextSetNo = exSets.filter((x) => !x.warmup).length + 1
+  const warmSteps =
+    ex && !isRun && ex.type === 'compound' && !ex.bodyKg && !ex.timed && workTarget ? warmupPlan(workTarget.weightKg, ex.stepKg) : []
+  const warmDone = exSets.filter((x) => x.warmup).length
+  const warmNext = exSets.every((x) => x.warmup) && warmDone < warmSteps.length ? warmSteps[warmDone] : null
 
   return (
     <div className="app">
@@ -377,6 +402,26 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                 onMinus={() => setReps(Math.max(repStep, reps - repStep))}
                 onPlus={() => setReps(Math.min(ex.timed ? 600 : 99, reps + repStep))}
               />
+              {warmNext && !warmup && (
+                <div className="card warm-card">
+                  <div>
+                    <div className="eyebrow">Aufwärmen {warmDone + 1} von {warmSteps.length}</div>
+                    <strong>{formatWeight(warmNext.weightKg, s.weightUnit)} × {warmNext.reps}</strong>
+                    <div className="muted" style={{ fontSize: 13 }}>Leichte Sätze vor dem Arbeitsgewicht schützen die Gelenke.</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-ghost small"
+                    onClick={() => {
+                      setWarmup(true)
+                      setWeightKg(warmNext.weightKg)
+                      setReps(warmNext.reps)
+                    }}
+                  >
+                    Laden
+                  </button>
+                </div>
+              )}
               {!warmup && <EffortPicker value={rir} onChange={setRir} />}
               {stall && exSets.length === 0 && (
                 <div className="preview stall" role="status">
@@ -384,7 +429,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                   oder tausche die Übung mit ⇄ gegen eine Variante. Guter Schlaf und genug Essen zählen genauso.
                 </div>
               )}
-              {ghost && !warmup && <GhostChip ghost={ghost} weightKg={weightKg} reps={reps} s={s} timed={!!ex.timed} />}
+              {ghost && !warmup && !lightNow && <GhostChip ghost={ghost} weightKg={weightKg} reps={reps} s={s} timed={!!ex.timed} />}
               <RestCard
                 rest={rest}
                 haptics={s.haptics}

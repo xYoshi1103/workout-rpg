@@ -190,7 +190,9 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
     <div className="app">
       <header className="header">
         <div>
-          <div className="eyebrow">Belohnung</div>
+          <div className="eyebrow" style={spins?.next?.source === 'milestone' ? { color: 'var(--orange)' } : undefined}>
+            {spins?.next?.source === 'milestone' ? 'Jackpot-Dreh' : 'Belohnung'}
+          </div>
           <h1>Glücksrad</h1>
         </div>
         <button className="icon-btn" aria-label="Zurück" onClick={() => nav(-1)}>✕</button>
@@ -298,6 +300,7 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
         <h2>Drehs verdienen</h2>
         <div className="card" style={{ display: 'grid', gap: 8 }}>
           <span>Je geplantes Workout: <strong>1 Dreh</strong></span>
+          <span>Level 25, 50, 75 und 100: <strong>Jackpot-Dreh</strong> mit garantiertem Sammelstück, dazu eine Goldtruhe</span>
           <span>Wochenlast (Mini-Boss) besiegt: <strong>1 Dreh</strong></span>
           <span>Jede Ziel-Etappe: <strong>1 Dreh</strong></span>
           <span className="muted" style={{ fontSize: 13 }}>

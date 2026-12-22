@@ -11,6 +11,8 @@ export interface SpinInput {
   missed: number
   pity: number
   maxFreezes?: number
+  /** Jackpot (Meilenstein): immer ein Sammelstück, solange es eines gibt */
+  jackpot?: boolean
   rnd: () => number
 }
 
@@ -31,7 +33,7 @@ const pickOf = <T,>(list: readonly T[], rnd: () => number) => list[Math.min(list
 export function spinWheel(i: SpinInput): SpinResult {
   const pool = DROP_POOL.filter((x) => !i.owned.has(x))
   const freezeOk = i.freezes < (i.maxFreezes ?? DROPS.maxFreezeStock)
-  const forced = i.missed + 1 >= i.pity
+  const forced = i.jackpot || i.missed + 1 >= i.pity
   const r = i.rnd()
   let kind: SegmentKind = 't'
   if (pool.length && (forced || r < WHEEL.cosmeticShare)) kind = 'c'

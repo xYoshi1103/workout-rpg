@@ -247,6 +247,40 @@ export const DELOAD = {
   suggestedLoad: 0.6,
   /** Hinweis nach "Später" so viele Tage ausblenden */
   snoozeDays: 14,
+  /** Zu viele Sätze bis ans Versagen: Anteil der bewerteten Sätze der letzten Tage */
+  failureShare: 0.5,
+  failureMinRated: 10,
+  failureWindowDays: 14,
+  /** So viele Grundübungen im Stillstand lösen den Hinweis aus */
+  minStalledLifts: 2,
+  /** Dauer der leichten Woche in Tagen */
+  weekDays: 7,
+} as const
+
+/** Aufwärmsätze: Anteil des Arbeitsgewichts und Wiederholungen. Erst ab einem Mindestgewicht. */
+export const WARMUP = {
+  minWorkKg: 30,
+  /** Ab diesem Arbeitsgewicht drei Stufen, darunter zwei */
+  heavyFromKg: 60,
+  heavy: [{ share: 0.5, reps: 8 }, { share: 0.7, reps: 5 }, { share: 0.85, reps: 3 }],
+  light: [{ share: 0.5, reps: 8 }, { share: 0.75, reps: 4 }],
+} as const
+
+/** Empfohlene Pause: Basis aus den Einstellungen, angepasst an Last und Anstrengung. */
+export const REST_RULES = {
+  /** Schwerer Satz: höchstens so viele Wiederholungen */
+  heavyMaxReps: 5,
+  heavyFactor: 1.3,
+  /** Bis ans Versagen (0 im Tank) bzw. knapp davor (1) */
+  failureFactor: 1.25,
+  nearFactor: 1.1,
+  /** Viele Wiederholungen, leichte Last */
+  lightMinReps: 12,
+  lightFactor: 0.85,
+  warmupMaxSec: 60,
+  minSec: 30,
+  maxSec: 300,
+  roundSec: 5,
 } as const
 
 /** Disziplin-Punkte je Ereignis */

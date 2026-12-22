@@ -85,7 +85,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
       w,
       sets: mine,
       spins: await db.spins.where('workoutId').equals(id).toArray(),
-      chest: (await db.chests.where('workoutId').equals(id).first()) ?? null,
+      chests: await db.chests.where('workoutId').equals(id).toArray(),
       levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier), to: masteryOf(e, upto) })).filter((m) => m.to.level > m.from.level),
       goalHits: (await db.goals.toArray())
         .filter((g) => g.createdAt <= (w.endedAt ?? Infinity))
@@ -102,7 +102,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }, [id])
   if (!data) return null
 
-  const { w, sets, log, prev, profile, quests, badges, finds, gains, spins, chest, levelUps, goalHits } = data
+  const { w, sets, log, prev, profile, quests, badges, finds, gains, spins, chests, levelUps, goalHits } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -219,14 +219,16 @@ export function Summary({ settings: s }: { settings: Settings }) {
         </section>
       )}
 
-      {chest && (
-        <motion.section className="card spin-note" aria-label="Rekord-Truhe" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
-          <div className="eyebrow" style={{ color: 'var(--orange)' }}>Rekord-Truhe</div>
+      {chests.map((chest) => (
+        <motion.section key={chest.id} className="card spin-note" aria-label="Truhe" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
+          <div className="eyebrow" style={{ color: 'var(--orange)' }}>{chest.origin === 'luck' ? 'Glücksleiste voll' : chest.origin === 'milestone' ? 'Meilenstein' : 'Rekord-Truhe'}</div>
           <strong>{CHESTS.tiers[chest.tier].name} verdient</strong>
-          <div className="muted" style={{ fontSize: 13 }}>Neue Bestleistung bei {getExercise(chest.exerciseId).name}</div>
+          <div className="muted" style={{ fontSize: 13 }}>
+            {chest.origin === 'luck' ? 'Deine Glücksleiste war voll: garantierter Fund' : chest.origin === 'milestone' ? 'Jackpot für dein neues Level' : `Neue Bestleistung bei ${getExercise(chest.exerciseId).name}`}
+          </div>
           <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/truhen')}>Zu den Truhen</button>
         </motion.section>
-      )}
+      ))}
 
       {spins.length > 0 && (
         <motion.section className="card spin-note" aria-label="Glücksrad" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>

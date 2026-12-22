@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Settings } from '../db/types'
 import { useDraftSettings } from '../ui/useDraftSettings'
 import { DataSection } from '../ui/DataSection'
-import { DaysSection, FeelSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
+import { DaysSection, FeelSection, FocusSection, GoalSection, BodySection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
 
 export function SettingsPage({ settings }: { settings: Settings }) {
   const nav = useNavigate()
@@ -27,6 +27,7 @@ export function SettingsPage({ settings }: { settings: Settings }) {
         <DaysSection {...p} />
         <SplitSection {...p} />
         <UnitsSection {...p} />
+        <BodySection {...p} />
         <RestSection {...p} />
         <FeelSection {...p} />
         <DataSection s={p.s} />

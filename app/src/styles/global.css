@@ -655,3 +655,15 @@ h2 { font-size: 22px; }
 .decide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
 .decide .btn-primary, .decide .btn-ghost { min-height: 60px; }
 .decide .btn-primary { font-size: 17px; }
+/* Phase 10: Glücksleiste, Kraftstandards, Aufwärmen, leichte Woche */
+.notice.cyan { border-color: rgba(34, 211, 238, 0.55); }
+.notice-actions { display: flex; flex-direction: column; gap: 6px; }
+.luck { display: grid; gap: 8px; }
+.luck-track { height: 14px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.luck-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--violet), var(--lime)); box-shadow: 0 0 12px rgba(198, 255, 61, 0.45); }
+.standards { display: grid; gap: 4px; }
+.std-row { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.std-level { color: var(--cyan); font-weight: 700; }
+.std-track { height: 8px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+.std-fill { display: block; height: 100%; border-radius: 999px; background: var(--cyan); }
+.warm-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: rgba(167, 139, 250, 0.45); }

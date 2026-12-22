@@ -2,13 +2,17 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../config/exercises'
 import { useExerciseHistory } from '../db/workouts'
-import { useMuscleVolume, useTrainedExercises, useWeeks } from '../db/insights'
+import { STANDARDS } from '../config/standards'
+import { updateSettings } from '../db/settings'
+import { standardFor } from '../game/standards'
+import { useBestOneRms, useMuscleVolume, useTrainedExercises, useWeeks } from '../db/insights'
 import type { Settings } from '../db/types'
 import { exerciseSeries, metricFor } from '../game/charts'
 import { dateOfDay } from '../lib/date'
 import { fmt, fmtInt, formatDistance, formatPace, formatVolume, formatWeight } from '../lib/format'
 import { BarChart, LineChart } from '../ui/Charts'
-import { Choice } from '../ui/controls'
+import { Choice, Stepper } from '../ui/controls'
+import { BODY_WEIGHT } from '../config/standards'
 
 const WEEKS = 12
 const shortDate = (d: Date) => `${d.getDate()}.${d.getMonth() + 1}.`
@@ -22,6 +26,8 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
   const weeks = useWeeks(WEEKS)
   const trained = useTrainedExercises()
   const vol = useMuscleVolume(s.goal)
+  const best = useBestOneRms()
+  const standards = Object.keys(STANDARDS).filter((id) => (best?.[id] ?? 0) > 0)
   const [kind, setKind] = useState<Kind>('volume')
   const [picked, setPicked] = useState<string | null>(null)
   const exId = picked ?? trained?.[0]?.id ?? null
@@ -127,6 +133,41 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
               )
             })}
           </section>
+
+          {standards.length > 0 && (
+            <section className="card standards" aria-label="Kraftstandards">
+              <div className="eyebrow">Kraftstandards</div>
+              <p className="muted" style={{ margin: '6px 0 8px', fontSize: 14 }}>
+                Dein geschätztes 1RM im Verhältnis zum Körpergewicht. Ein Richtwert zur Orientierung, kein Urteil.
+              </p>
+              <Stepper
+                label="Körpergewicht"
+                value={s.bodyWeightKg ?? BODY_WEIGHT.default}
+                step={0.5}
+                min={BODY_WEIGHT.min}
+                max={BODY_WEIGHT.max}
+                format={(v) => formatWeight(v, s.weightUnit)}
+                onChange={(bodyWeightKg) => void updateSettings({ bodyWeightKg })}
+              />
+              {standards.map((id) => {
+                const st = standardFor(id, best![id], s.bodyWeightKg ?? BODY_WEIGHT.default)
+                if (!st) return null
+                return (
+                  <div key={id} className="std-row" role="group" aria-label={`${getExercise(id).name}: ${st.name}, geschätztes 1RM ${formatWeight(Math.round(best![id]), s.weightUnit)}`}>
+                    <div className="card-row">
+                      <strong>{getExercise(id).name}</strong>
+                      <span className="std-level">{st.name}</span>
+                    </div>
+                    <div className="std-track" aria-hidden="true"><span className="std-fill" style={{ width: `${Math.max(4, st.progress * 100)}%` }} /></div>
+                    <span className="muted" style={{ fontSize: 13 }}>
+                      1RM ca. {formatWeight(Math.round(best![id]), s.weightUnit)} · {fmt(Math.round(st.ratio * 100) / 100)} × Körpergewicht
+                      {st.nextKg != null && ` · ${st.nextName} ab ${formatWeight(Math.ceil(st.nextKg), s.weightUnit)}`}
+                    </span>
+                  </div>
+                )
+              })}
+            </section>
+          )}
 
           <section className="card">
             <div className="eyebrow">Übung</div>

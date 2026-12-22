@@ -6,6 +6,8 @@ import { Ring } from '../../ui/Ring'
 export interface RestState {
   endsAt: number
   total: number
+  /** Grund der empfohlenen Länge */
+  note?: string
 }
 
 /** Rest-Timer-Ring. Rechnet mit Zeitstempeln, bleibt also auch bei gedrosseltem Tab korrekt. */
@@ -46,6 +48,7 @@ export function RestCard(props: {
       </Ring>
       <div className="rest-info">
         <div className="eyebrow">{active ? 'Pause' : finished ? 'Weiter geht\u2019s' : 'Bereit'}</div>
+        {active && rest?.note && <div className="muted">Empfohlen: {rest.note}</div>}
         {props.oneRm && <div className="muted">Geschätztes 1RM: {props.oneRm}</div>}
         {active && (
           <div className="rest-actions">

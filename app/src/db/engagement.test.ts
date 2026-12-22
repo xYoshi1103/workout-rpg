@@ -5,6 +5,7 @@ import { createDb, type AppDB } from './db'
 import {
   addGoal, buyTalent, heroState, keepSpin, openChestNow, rerollSpin, resetTalents, rollSpin, settleEngagement, spinWheelNow,
 } from './engagement'
+import { totalXpForLevel } from '../game/level'
 import { addSet, completeWorkout, createWorkout, removeWorkout } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
@@ -244,6 +245,64 @@ describe('Rekord-Truhen', () => {
     expect(await d.chests.count()).toBe(0)
     await restoreBackup(d, file)
     expect(await d.chests.count()).toBe(1)
+  })
+})
+
+describe('Glücksleiste', () => {
+  it('nach 10 geplanten Workouts kommt eine garantierte Goldtruhe, ohne Rekord', async () => {
+    const d = await fresh()
+    for (let w = 0; w < 3; w++) for (const x of [0, 1, 3, 4]) await train(d, T0 + w * 7 * DAY + x * DAY, 80)
+    const chests = await d.chests.toArray()
+    expect(chests.filter((c) => c.origin === 'luck')).toHaveLength(1)
+    expect(chests[0]).toMatchObject({ id: 'luck:1', tier: 'gold', origin: 'luck' })
+    const { luckState } = await import('./engagement')
+    const st = await luckState(d)
+    expect(st.points).toBe(12)
+    expect(st.filled).toBe(2)
+  })
+
+  it('Mehrtraining füllt die Leiste nicht', async () => {
+    const d = await fresh()
+    for (const x of [0, 1, 3, 4]) await train(d, T0 + x * DAY, 80)
+    const { luckState } = await import('./engagement')
+    const before = (await luckState(d)).points
+    await train(d, T0 + 5 * DAY + 3600000, 80)
+    expect((await luckState(d)).points).toBe(before)
+  })
+
+  it('Rekord-Truhen geben Zusatzpunkte', async () => {
+    const d = await fresh()
+    await train(d, T0, 60)
+    await train(d, T0 + DAY, 70) // Goldtruhe: +1 Workout +3 Bonus
+    const { luckState } = await import('./engagement')
+    expect((await luckState(d)).points).toBe(1 + 1 + 3)
+  })
+})
+
+describe('Meilenstein-Jackpot', () => {
+  it('Level 25 gibt einmalig einen Jackpot-Dreh und eine Goldtruhe', async () => {
+    const d = await fresh(totalXpForLevel(25) + 10)
+    await train(d, T0, 80)
+    await train(d, T0 + DAY, 80)
+    const spins = (await d.spins.toArray()).filter((s) => s.source === 'milestone')
+    expect(spins).toHaveLength(1)
+    expect(spins[0].id).toBe('milestone:0:25')
+    const chest = await d.chests.get('milestone:0:25')
+    expect(chest).toMatchObject({ tier: 'gold', origin: 'milestone' })
+  })
+
+  it('der Jackpot-Dreh zahlt immer ein Sammelstück', async () => {
+    const d = await fresh(totalXpForLevel(25) + 10)
+    await train(d, T0, 80)
+    await d.spins.filter((s) => s.source !== 'milestone').delete() // nur der Jackpot bleibt offen
+    const out = await spinWheelNow(d, () => 0.99) // 0.99 würde sonst Talent treffen
+    expect(out?.result.kind).toBe('c')
+  })
+
+  it('unter Level 25 gibt es keinen Jackpot', async () => {
+    const d = await fresh(0)
+    await train(d, T0, 80)
+    expect((await d.spins.toArray()).some((s) => s.source === 'milestone')).toBe(false)
   })
 })
 

@@ -6,7 +6,7 @@ import { backupDue } from '../db/backup'
 import { db } from '../db/db'
 import { useChests, useSpins } from '../db/engagement'
 import { useQuestSnapshot, useStatPoints } from '../db/history'
-import { snoozeDeload, useDeload } from '../db/insights'
+import { endDeload, snoozeDeload, startDeload, useDeload, useDeloadWeek } from '../db/insights'
 import { useSeason } from '../db/seasons'
 import { useRewardState } from '../db/settings'
 import { useActiveWorkout, useStreak, useToday, useWorkoutCount } from '../db/workouts'
@@ -69,6 +69,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const snap = useQuestSnapshot(dayNo)
   const stats = useStatPoints()
   const deload = useDeload(dayNo)
+  const lightWeek = useDeloadWeek(dayNo)
   const streakDays = streak?.days ?? 0
   const streakText = `${streakDays} ${streakDays === 1 ? 'Tag' : 'Tage'}`
   const lv = levelFromXp(profile.xp)
@@ -100,13 +101,24 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
       <span><strong>Dein {REVIEW_NAME[review.kind]} ist da</strong><small>{periodLabel(review)}</small></span>
       <span className="reward">Ansehen</span>
     </button>
+  ) : lightWeek ? (
+    <div className="notice cyan" role="status">
+      <span>
+        <strong>Leichte Woche läuft</strong>
+        <small>Noch {lightWeek.left} {lightWeek.left === 1 ? 'Tag' : 'Tage'}. Im Training siehst du Vorschläge mit etwa {Math.round(DELOAD.suggestedLoad * 100)} % deiner Gewichte. Streak und Quests laufen normal weiter.</small>
+      </span>
+      <button className="btn-ghost small" onClick={() => void endDeload(db, dayNo)}>Beenden</button>
+    </div>
   ) : deload?.suggest ? (
     <div className="notice orange" role="status">
       <span>
         <strong>Zeit für eine leichte Woche?</strong>
-        <small>{deload.reasons.join(' · ')}. Probier etwa {Math.round(DELOAD.suggestedLoad * 100)} % deiner üblichen Gewichte. Streak und Quests laufen normal weiter.</small>
+        <small>{deload.reasons.join(' · ')}. Mit etwa {Math.round(DELOAD.suggestedLoad * 100)} % deiner Gewichte erholt sich der Körper und kommt stärker zurück. Streak und Quests laufen normal weiter.</small>
       </span>
-      <button className="btn-ghost small" onClick={() => void snoozeDeload(db, dayNo)}>Später</button>
+      <span className="notice-actions">
+        <button className="btn-ghost small" onClick={() => void startDeload(db, dayNo)}>Starten</button>
+        <button className="btn-ghost small" onClick={() => void snoozeDeload(db, dayNo)}>Später</button>
+      </span>
     </div>
   ) : streak?.toCatchUp ? (
     <div className="notice">

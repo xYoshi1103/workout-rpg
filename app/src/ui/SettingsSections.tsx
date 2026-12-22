@@ -1,5 +1,6 @@
 import { DEFAULT_SPREAD, SPLITS, WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../config/defaults'
-import { formatDuration } from '../lib/format'
+import { BODY_WEIGHT } from '../config/standards'
+import { formatDuration, formatWeight } from '../lib/format'
 import { buzz } from '../lib/haptics'
 import { plannedSessionFor, sessionRotation } from '../game/plan'
 import type { Settings } from '../db/types'
@@ -155,6 +156,24 @@ export function UnitsSection({ s, set }: SectionProps) {
   )
 }
 
+export function BodySection({ s, set }: SectionProps) {
+  return (
+    <Section title="Körper" hint="Nur für die Kraftstandards im Fortschritt. Bleibt auf deinem Gerät.">
+      <div className="card" style={{ padding: '6px 20px' }}>
+        <Stepper
+          label="Körpergewicht"
+          value={s.bodyWeightKg ?? BODY_WEIGHT.default}
+          step={0.5}
+          min={BODY_WEIGHT.min}
+          max={BODY_WEIGHT.max}
+          format={(v) => formatWeight(v, s.weightUnit)}
+          onChange={(bodyWeightKg) => set({ bodyWeightKg })}
+        />
+      </div>
+    </Section>
+  )
+}
+
 export function RestSection({ s, set }: SectionProps) {
   const rest = (key: keyof Settings['restSeconds'], label: string) => (
     <Stepper
@@ -168,7 +187,7 @@ export function RestSection({ s, set }: SectionProps) {
     />
   )
   return (
-    <Section title="Pausenzeiten" hint="Standard für den Rest-Timer je Übungstyp.">
+    <Section title="Pausenzeiten" hint="Grundwert für den Rest-Timer. Die App passt ihn an Gewicht und Anstrengung an.">
       <div className="card" style={{ padding: '6px 20px' }}>
         {rest('compound', 'Grundübungen')}
         {rest('isolation', 'Isolationsübungen')}

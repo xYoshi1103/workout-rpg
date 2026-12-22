@@ -9,6 +9,10 @@ export interface DeloadInput {
   today: number
   /** Hinweis bis zu diesem Tag ausgeblendet */
   snoozedUntil?: number
+  /** Sätze der letzten Tage mit Anstrengungsangabe: wie viele insgesamt, wie viele bis ans Versagen */
+  effort?: { rated: number; failed: number }
+  /** Grundübungen, die seit mehreren Einheiten keine Bestleistung mehr bringen */
+  stalledLifts?: number
 }
 
 export interface DeloadAdvice {
@@ -45,5 +49,33 @@ export function deloadAdvice(input: DeloadInput): DeloadAdvice {
   }
   if (dropped >= DELOAD.minDroppedLifts) reasons.push(`${dropped} Grundübungen liegen unter deinem Schnitt`)
 
+  const e = input.effort
+  if (e && e.rated >= DELOAD.failureMinRated && e.failed / e.rated >= DELOAD.failureShare) {
+    reasons.push('Viele Sätze gingen bis ans Versagen')
+  }
+  if ((input.stalledLifts ?? 0) >= DELOAD.minStalledLifts) reasons.push(`${input.stalledLifts} Übungen stagnieren`)
+
   return { suggest: reasons.length > 0, reasons }
 }
+
+export interface DeloadTarget {
+  weightKg: number
+  reps: number
+}
+
+/**
+ * Ziel für die leichte Woche: der schwerste Arbeitssatz der letzten Einheit mit `share` des Gewichts,
+ * gleiche Wiederholungen, auf die Schrittweite gerundet. Ohne Gewicht (Körpergewicht) kein Ziel.
+ */
+export function deloadTarget(
+  last: ReadonlyArray<{ weightKg: number; reps: number }>, stepKg: number, share: number,
+): DeloadTarget | null {
+  const top = last.reduce<{ weightKg: number; reps: number } | null>((a, s) => (!a || s.weightKg > a.weightKg ? s : a), null)
+  if (!top || top.weightKg <= 0) return null
+  const step = stepKg > 0 ? stepKg : 0.5
+  return { weightKg: Math.max(step, Math.round((top.weightKg * share) / step) * step), reps: top.reps }
+}
+
+/** Liegt der Tag in einer leichten Woche? */
+export const inDeload = (deloads: ReadonlyArray<{ from: number; to: number }> | undefined, day: number): boolean =>
+  (deloads ?? []).some((d) => day >= d.from && day <= d.to)

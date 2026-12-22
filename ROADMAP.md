@@ -98,3 +98,16 @@ Reise und Ausrüstung sind entfernt. Nichts davon gibt XP.
 | Harte Sätze pro Muskelgruppe und Woche mit Richtbereich | `/fortschritt` | VOLUME |
 | Rekord-Truhen (Holz, Silber, Gold nach Größe des Sprungs), höchstens eine je Plan-Workout | `/truhen` | CHESTS |
 | Behalten oder nochmal drehen am Glücksrad, erster Wurf wird gespeichert | `/gluecksrad` | `db/engagement.ts` |
+
+## Phase 10: Mehr Erfolg und mehr Glück
+
+Nichts davon gibt XP. Alles gibt es nur für den Plan, nie für Mehrtraining.
+
+| Neu | Wo | Zahlen in |
+|---|---|---|
+| Leichte Woche: Hinweis bei Dauerbelastung, Leistungsdelle, vielen Sätzen bis ans Versagen oder 2 stagnierenden Übungen. Starten setzt Vorschläge auf 60 % | Dashboard, Workout | DELOAD |
+| Kraftstandards: 1RM im Verhältnis zum Körpergewicht, fünf Stufen | `/fortschritt` | `config/standards.ts` |
+| Aufwärmsätze automatisch aus dem Arbeitsgewicht | Workout | WARMUP |
+| Pausentimer mit Empfehlung nach Gewicht und Anstrengung | Workout | REST_RULES |
+| Glücksleiste: voll = garantierte Goldtruhe | `/truhen` | LUCK |
+| Jackpot-Rad bei Level 25, 50, 75, 100 (Sammelstück + Goldtruhe) | `/gluecksrad` | MILESTONES |

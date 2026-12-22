@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CHESTS, type ChestTier } from '../config/engagement'
 import { getExercise } from '../config/exercises'
+
 import { db } from '../db/db'
-import { openChestNow, useChests } from '../db/engagement'
+import { openChestNow, useChests, useLuck } from '../db/engagement'
 import type { ChestRecord, Settings } from '../db/types'
 import { describeItem } from '../game/rewards'
 import { buzz } from '../lib/haptics'
@@ -86,7 +87,11 @@ function ChestCard({ chest, s, onStart }: { chest: ChestRecord; s: Settings; onS
         <ChestArt tier={chest.tier} open={!!loot} />
       </motion.div>
       <div className="muted" style={{ textAlign: 'center' }}>
-        Rekord bei {getExercise(chest.exerciseId).name}: {pct(chest.improvement)} über deiner alten Bestleistung
+        {chest.origin === 'luck'
+          ? 'Glücksleiste voll: garantierte Goldtruhe'
+          : chest.origin === 'milestone'
+            ? 'Meilenstein erreicht: Jackpot-Truhe'
+            : `Rekord bei ${getExercise(chest.exerciseId).name}: ${pct(chest.improvement)} über deiner alten Bestleistung`}
       </div>
 
       {!loot ? (
@@ -123,6 +128,7 @@ function ChestCard({ chest, s, onStart }: { chest: ChestRecord; s: Settings; onS
 export function ChestsPage({ settings: s }: { settings: Settings }) {
   const nav = useNavigate()
   const data = useChests()
+  const luck = useLuck()
   const [revealing, setRevealing] = useState<ChestRecord[]>([])
   const mine = new Set(revealing.map((c) => c.id))
   const waiting = [...(data?.waiting ?? []).filter((c) => !mine.has(c.id)), ...revealing]
@@ -138,6 +144,28 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
         </div>
         <button className="icon-btn" aria-label="Zurück" onClick={() => nav(-1)}>✕</button>
       </header>
+
+      {luck && (
+        <section className="card luck" aria-label="Glücksleiste">
+          <div className="card-row">
+            <div className="eyebrow">Glücksleiste</div>
+            <span className="num">{luck.filled} / {luck.goal}</span>
+          </div>
+          <div
+            className="luck-track"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={luck.goal}
+            aria-valuenow={luck.filled}
+            aria-label="Glücksleiste"
+          >
+            <motion.span className="luck-fill" initial={false} animate={{ width: `${(luck.filled / luck.goal) * 100}%` }} transition={{ duration: s.reduceMotion ? 0 : 0.6 }} />
+          </div>
+          <span className="muted" style={{ fontSize: 14 }}>
+            {luck.goal - luck.filled === 1 ? 'Noch ein Schritt bis zur garantierten Goldtruhe.' : `Noch ${luck.goal - luck.filled} Schritte bis zur garantierten Goldtruhe.`}
+          </span>
+        </section>
+      )}
 
       {waiting.length === 0 && (
         <div className="card muted">
@@ -161,7 +189,11 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
             </div>
           ))}
           <span className="muted" style={{ fontSize: 13 }}>
-            Es gibt höchstens eine Truhe je geplantem Workout. Der erste Satz einer Übung zählt nicht als Rekord.
+            Glücksleiste: Jedes geplante Workout füllt sie um 1, eine Rekord-Truhe um 1 bis 3 mehr. Bei {luck?.goal ?? 10} gibt es eine garantierte Goldtruhe, ganz ohne Rekord.
+            Mehrtraining füllt sie nicht und nichts davon verfällt.
+          </span>
+          <span className="muted" style={{ fontSize: 13 }}>
+            Es gibt höchstens eine Rekord-Truhe je geplantem Workout. Der erste Satz einer Übung zählt nicht als Rekord.
             Funde sind Karten-Glanz, Sammelstücke und Freezes, nie XP. Mehrtraining bringt keine Truhe.
           </span>
         </div>
@@ -174,7 +206,7 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
             <div key={c.id} className="card" style={{ display: 'grid', gap: 4 }}>
               <div className="card-row">
                 <strong style={{ color: CHEST_COLOR[c.tier].glow }}>{CHESTS.tiers[c.tier].name}</strong>
-                <span className="muted" style={{ fontSize: 13 }}>{getExercise(c.exerciseId).name}</span>
+                <span className="muted" style={{ fontSize: 13 }}>{c.origin === 'luck' ? 'Glücksleiste' : c.origin === 'milestone' ? 'Meilenstein' : getExercise(c.exerciseId).name}</span>
               </div>
               <span className="muted" style={{ fontSize: 14 }}>
                 {(c.loot ?? []).length ? (c.loot ?? []).map((l) => lootInfo(l).title).join(' · ') : 'Leer'}

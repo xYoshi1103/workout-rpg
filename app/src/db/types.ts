@@ -23,6 +23,8 @@ export interface Settings {
   sound: boolean
   /** Zeitpunkt des letzten JSON-Backups (ms) */
   lastBackupAt: number | null
+  /** Körpergewicht in kg für die Kraftstandards (optional) */
+  bodyWeightKg?: number
 }
 
 /** Spielstand. Wird von Einstellungen NIE angefasst. */
@@ -43,6 +45,8 @@ export interface Profile {
   seenMonth?: number
   /** Deload-Hinweis ist bis zu diesem Tag (Tageszahl) ausgeblendet */
   deloadSnoozeDay?: number
+  /** Leichte Wochen (Tageszahlen, inklusive). Ihre Einheiten zählen nicht für Vorschläge. */
+  deloads?: Array<{ from: number; to: number }>
   /** Gewählte Talente (siehe config/talents.ts) */
   talents?: string[]
   /** Höchstes je erreichtes Level (für Talentpunkte, bleibt nach Prestige) */
@@ -140,7 +144,7 @@ export interface GoalRecord {
 /** Ein Dreh am Glücksrad. `id` ist der Anlass (jeder nur einmal). Gewinn gesetzt = schon gedreht. */
 export interface SpinRecord {
   id: string
-  source: 'workout' | 'mini' | 'goal' | 'region' | 'pr'
+  source: 'workout' | 'mini' | 'goal' | 'region' | 'pr' | 'milestone'
   earnedAt: number
   workoutId?: number
   spunAt?: number
@@ -163,6 +167,8 @@ export interface ChestRecord {
   exerciseId: string
   /** Anteil, um den die Bestleistung stieg */
   improvement: number
+  /** Woher: Glücksleiste oder Meilenstein (sonst Rekord) */
+  origin?: 'luck' | 'milestone'
   openedAt?: number
   /** Funde: 'shine:<Übung>', Sammelstück oder 'freeze' */
   loot?: string[]

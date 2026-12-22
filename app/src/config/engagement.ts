@@ -60,6 +60,7 @@ export const SPIN_SOURCES = {
   /** Nur noch für alte Einträge (die Reise gibt es nicht mehr) */
   region: 'Früherer Dreh',
   pr: 'Rekord (Talent Doppel-Dreh)',
+  milestone: 'Meilenstein-Jackpot',
 } as const
 export type SpinSource = keyof typeof SPIN_SOURCES
 
@@ -101,3 +102,17 @@ export const CHESTS = {
 } as const
 export type ChestTier = keyof typeof CHESTS.tiers
 export const CHEST_ORDER: readonly ChestTier[] = ['wood', 'silver', 'gold']
+
+/**
+ * Glücksleiste: Jeder Plan-Fortschritt füllt sie (nie Mehrtraining). Ist sie voll, kommt eine
+ * garantierte Goldtruhe, danach beginnt sie von vorn. So endet Pech nie endlos.
+ */
+export const LUCK = {
+  goal: 10,
+  perPlannedWorkout: 1,
+  /** Zusatzpunkte für eine Rekord-Truhe */
+  perChest: { wood: 1, silver: 2, gold: 3 },
+} as const
+
+/** Jackpot-Rad: bei diesen Leveln gibt es einmalig ein Sammelstück und eine Goldtruhe. */
+export const MILESTONES: readonly number[] = [25, 50, 75, 100]
