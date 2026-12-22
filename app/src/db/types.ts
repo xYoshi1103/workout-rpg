@@ -84,6 +84,8 @@ export interface SetRecord {
   reps: number
   distanceKm?: number
   durationSec?: number
+  /** Wiederholungen im Tank (0 = bis ans Versagen, 4 = vier oder mehr). Optional. */
+  rir?: number
   prs?: PrType[]
 }
 

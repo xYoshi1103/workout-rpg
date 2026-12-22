@@ -94,6 +94,18 @@ export const REP_RANGES = {
   maintain: { compound: [8, 10], isolation: [10, 12], core: [10, 20] },
 } as const
 
+/** Progression: Anstrengung und Stillstand. Nichts davon gibt XP. */
+export const PROGRESSION = {
+  /** So viele Wiederholungen im Tank gelten als "sehr leicht" (Vorschlag +2 statt +1) */
+  easyRir: 3,
+  /** Höchster wählbarer Wert (entspricht "4 oder mehr") */
+  maxRir: 4,
+  /** So viele Einheiten ohne Bestleistung gelten als Stillstand */
+  stallSessions: 3,
+  /** Kleiner Spielraum: unter dieser Steigerung zählt es nicht als Fortschritt */
+  stallTolerance: 0.005,
+}
+
 /** Ab diesem Anteil eines Levels erscheint "Fast geschafft". */
 export const ALMOST_THERE = 0.85
 

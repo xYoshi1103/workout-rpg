@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
 import { evaluateSet } from '../../db/progress'
-import { RUN_KG_PER_KM } from '../../config/balance'
+import { PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
 import { useQuestSnapshot } from '../../db/history'
 import { useProfile } from '../../db/settings'
 import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
@@ -14,7 +14,7 @@ import {
 import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
 import { levelFromXp } from '../../game/level'
 import { epley1RM, paceSecPerKm, setVolume } from '../../game/strength'
-import { suggestNext } from '../../game/suggest'
+import { detectStall, suggestNext } from '../../game/suggest'
 import {
   displayToKm, formatClock, formatPace, formatVolume, formatWeight, fromDisplayWeight, fmt, kmToDisplay,
   toDisplayWeight, weightStepDisplay,
@@ -31,6 +31,39 @@ import { RestCard, type RestState } from './RestCard'
 
 /** Schutz vor versehentlichem Doppeltipp auf "Satz abschließen" */
 const DOUBLE_TAP_MS = 500
+
+const SUGGEST_NOTE = {
+  'more-weight': 'Zeit für mehr Gewicht',
+  'more-reps': 'Ziel für heute',
+  hold: 'Letztes Mal war es am Limit, halte das Niveau',
+  'less-weight': 'Etwas leichter, saubere Wiederholungen zuerst',
+} as const
+
+const RIR_LABEL = ['0', '1', '2', '3', '4+']
+
+/** Wie viele Wiederholungen wären noch gegangen? Das steuert den nächsten Vorschlag. */
+function EffortPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <div className="effort" role="radiogroup" aria-label="Wiederholungen im Tank">
+      <span className="eyebrow">Noch im Tank</span>
+      <div className="effort-row">
+        {RIR_LABEL.map((label, v) => (
+          <button
+            key={label}
+            type="button"
+            role="radio"
+            aria-checked={value === v}
+            aria-label={v === 0 ? 'Keine mehr, bis ans Versagen' : v === PROGRESSION.maxRir ? 'Vier oder mehr' : `${v} ${v === 1 ? 'Wiederholung' : 'Wiederholungen'}`}
+            className={`chip ${value === v ? 'on' : ''}`}
+            onClick={() => onChange(value === v ? null : v)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 /** Geist-Rennen: dein Satz von früher gegen das, was gerade eingestellt ist. Nie ein Vorwurf. */
 function GhostChip({ ghost, weightKg, reps, s, timed }: { ghost: Ghost; weightKg: number; reps: number; s: Settings; timed: boolean }) {
@@ -69,12 +102,14 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const isRun = ex?.type === 'run'
   const history = useExerciseHistory(exId)
   const ghost = history && ex && !isRun ? ghostFor(history, ex.id, wid, workout.startedAt) : null
+  const stall = history && ex && !isRun ? detectStall(history, wid) : null
 
   const [weightKg, setWeightKg] = useState(0)
   const [reps, setReps] = useState(8)
   const [distanceKm, setDistanceKm] = useState(5)
   const [durationSec, setDurationSec] = useState(1800)
   const [warmup, setWarmup] = useState(false)
+  const [rir, setRir] = useState<number | null>(null)
   const [hint, setHint] = useState<string | null>(null)
   const [rest, setRest] = useState<RestState | null>(null)
   const [picker, setPicker] = useState(false)
@@ -108,6 +143,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       const previous = lastSessionSets(all, wid)
       const latest: SetRecord | undefined = current[current.length - 1] ?? previous[previous.length - 1]
       setWarmup(false)
+      setRir(current.length ? (latest?.rir ?? null) : null)
       if (e.type === 'run') {
         setHint(null)
         setDistanceKm(latest?.distanceKm ?? 5)
@@ -119,7 +155,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       const start = current.length ? latest : (next ?? latest)
       setHint(
         next
-          ? `Vorschlag: ${setText(next, exId)} · ${next.kind === 'more-weight' ? 'Zeit für mehr Gewicht' : 'Ziel für heute'}`
+          ? `Vorschlag: ${setText(next, exId)} · ${SUGGEST_NOTE[next.kind]}`
           : null,
       )
       setWeightKg(start?.weightKg ?? e.startKg)
@@ -151,7 +187,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const entry = ex && {
     workoutId: wid,
     exerciseId: ex.id,
-    ...(isRun ? { warmup: false, weightKg: 0, reps: 0, distanceKm, durationSec } : { warmup, weightKg, reps }),
+    ...(isRun ? { warmup: false, weightKg: 0, reps: 0, distanceKm, durationSec } : { warmup, weightKg, reps, ...(!warmup && rir !== null ? { rir } : {}) }),
   }
   const previewXp = entry && history ? evaluateSet(workout, { ...entry, loggedAt: now }, history, sets).xp.total : 0
 
@@ -278,6 +314,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                     {isRun
                       ? `${fmt(kmToDisplay(x.distanceKm ?? 0, s.distanceUnit))} ${s.distanceUnit} · ${formatClock(x.durationSec ?? 0)} · ${formatPace(paceSecPerKm(x.durationSec ?? 0, x.distanceKm ?? 0), s.distanceUnit)}`
                       : setText(x, x.exerciseId)}
+                    {typeof x.rir === 'number' && !isRun && <span className="muted"> · {x.rir >= PROGRESSION.maxRir ? '4+' : x.rir} im Tank</span>}
                     {!!x.prs?.length && <span className="pr-tag">PR</span>}
                   </span>
                   <button type="button" className="del" aria-label="Satz löschen" onClick={() => void deleteSet(x.id!)}>✕</button>
@@ -340,6 +377,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                 onMinus={() => setReps(Math.max(repStep, reps - repStep))}
                 onPlus={() => setReps(Math.min(ex.timed ? 600 : 99, reps + repStep))}
               />
+              {!warmup && <EffortPicker value={rir} onChange={setRir} />}
+              {stall && exSets.length === 0 && (
+                <div className="preview stall" role="status">
+                  <strong>{stall.sessions} Einheiten ohne neue Bestleistung.</strong> Das ist normal. Probier: eine Minute länger Pause, eine leichte Woche (Deload),
+                  oder tausche die Übung mit ⇄ gegen eine Variante. Guter Schlaf und genug Essen zählen genauso.
+                </div>
+              )}
               {ghost && !warmup && <GhostChip ghost={ghost} weightKg={weightKg} reps={reps} s={s} timed={!!ex.timed} />}
               <RestCard
                 rest={rest}

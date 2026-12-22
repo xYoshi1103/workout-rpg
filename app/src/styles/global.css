@@ -605,3 +605,8 @@ h2 { font-size: 22px; }
 @media (prefers-reduced-motion: reduce) {
   .bulb, .wheel-glow, .wheel-btn::after, .spin-pill { animation: none !important; }
 }
+/* Anstrengung und Stillstand */
+.effort { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.effort-row { display: flex; gap: 6px; }
+.effort-row .chip { min-width: 46px; min-height: 46px; justify-content: center; font-family: var(--font-head); font-weight: 700; }
+.preview.stall { border-color: rgba(255, 138, 61, 0.55); }
