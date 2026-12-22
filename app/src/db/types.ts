@@ -45,8 +45,6 @@ export interface Profile {
   deloadSnoozeDay?: number
   /** Gewählte Talente (siehe config/talents.ts) */
   talents?: string[]
-  /** Gewählte Ausrüstung je Platz */
-  gear?: Record<string, string>
   /** Höchstes je erreichtes Level (für Talentpunkte, bleibt nach Prestige) */
   maxLevel?: number
 }

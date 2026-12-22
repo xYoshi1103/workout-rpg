@@ -1,6 +1,5 @@
 import { DROPS } from '../config/balance'
 import { TALENT_POINTS, WHEEL } from '../config/engagement'
-import { GEAR, GEAR_SLOTS, type GearDef, type GearSlot } from '../config/rewards'
 import { TALENTS, type TalentDef, type TalentEffects } from '../config/talents'
 
 export const talentById = (id: string): TalentDef | undefined => TALENTS.find((t) => t.id === id)
@@ -28,19 +27,4 @@ export function canBuyTalent(t: TalentDef, owned: ReadonlySet<string>, pointsLef
   if (owned.has(t.id)) return 'owned'
   if (t.requires && !owned.has(t.requires)) return 'locked'
   return pointsLeft >= t.cost ? 'ok' : 'points'
-}
-
-/* ---------- Ausrüstung ---------- */
-
-/** Pro Platz: die gewählte Ausrüstung, sonst das beste besessene Stück. */
-export function equippedGear(
-  items: ReadonlySet<string>, choice: Partial<Record<GearSlot, string>> = {},
-): Record<GearSlot, GearDef | null> {
-  const out = {} as Record<GearSlot, GearDef | null>
-  for (const slot of GEAR_SLOTS) {
-    const mine = GEAR.filter((g) => g.slot === slot.id && items.has(`gear:${g.id}`))
-    const picked = mine.find((g) => g.id === choice[slot.id])
-    out[slot.id] = picked ?? [...mine].sort((a, b) => b.tier - a.tier)[0] ?? null
-  }
-  return out
 }

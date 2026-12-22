@@ -4,7 +4,6 @@ import { TALENTS } from '../config/talents'
 import { allMastery, type Mastery } from '../game/mastery'
 import { bestWeight, goalState, type GoalState } from '../game/goals'
 import { canBuyTalent, talentEffects, talentPointsEarned, talentPointsSpent } from '../game/hero'
-import { journeyAt } from '../game/journey'
 import { levelFromXp } from '../game/level'
 import { missedSpins, spinWheel, type SpinResult } from '../game/wheel'
 import { dayNumber } from '../lib/date'
@@ -21,7 +20,7 @@ export async function grantSpin(db: AppDB, id: string, source: SpinRecord['sourc
 }
 
 /**
- * Nach einem gezählten Workout: Drehs für Plan, Mini-Boss, Rekord, Ziel-Etappen und neue Regionen,
+ * Nach einem gezählten Workout: Drehs für Plan, Mini-Boss, Rekord und Ziel-Etappen,
  * dazu der Stand der Ziele. `planned` = das Workout zählt voll in den Wochenplan (kein Mehrtraining).
  * Nur innerhalb einer Transaktion über alle Tabellen aufrufen.
  */
@@ -48,8 +47,6 @@ export async function settleEngagement(db: AppDB, w: WorkoutRecord, at: number, 
   if (profile) {
     const level = levelFromXp(profile.xp).level
     if (level > (profile.maxLevel ?? 0)) await db.profile.update('main', { maxLevel: level })
-    const regions = journeyAt(level, profile.prestige ?? 0).index
-    for (let i = 1; i <= regions; i++) await grantSpin(db, `region:${i}`, 'region', at)
   }
 }
 
@@ -79,7 +76,7 @@ export async function spinWheelNow(db: AppDB, rnd: () => number = Math.random, n
   })
 }
 
-/* ---------- Talente und Ausrüstung ---------- */
+/* ---------- Talente ---------- */
 
 export interface HeroState {
   talents: ReadonlySet<string>
@@ -110,11 +107,6 @@ export async function buyTalent(db: AppDB, id: string): Promise<boolean> {
 
 /** Talente kostenlos neu verteilen. */
 export const resetTalents = (db: AppDB) => db.profile.update('main', { talents: [] })
-
-export const equipGear = async (db: AppDB, slot: string, id: string) => {
-  const p = await db.profile.get('main')
-  await db.profile.update('main', { gear: { ...(p?.gear ?? {}), [slot]: id } })
-}
 
 /* ---------- Ziele ---------- */
 

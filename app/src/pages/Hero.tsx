@@ -1,51 +1,37 @@
 import { useNavigate } from 'react-router-dom'
-import { GEAR, GEAR_SLOTS } from '../config/rewards'
 import { TALENTS } from '../config/talents'
 import { db } from '../db/db'
-import { buyTalent, equipGear, resetTalents, useHero, useSpins } from '../db/engagement'
+import { buyTalent, resetTalents, useHero, useSpins } from '../db/engagement'
 import { useMetrics } from '../db/history'
 import { almostThere } from '../game/achievements'
-import { journeyAt } from '../game/journey'
-import { levelFromXp } from '../game/level'
 import { fmtInt } from '../lib/format'
 import { HubLinks } from '../ui/HubLinks'
-import { useRewardState } from '../db/settings'
-import type { Profile } from '../db/types'
-import { canBuyTalent, equippedGear } from '../game/hero'
+import { canBuyTalent } from '../game/hero'
 import { Emblem } from '../ui/Emblem'
 
-const TIER = ['', 'Gewöhnlich', 'Selten', 'Legendär']
-const TIER_COLOR = ['', 'var(--muted)', 'var(--cyan)', 'var(--orange)']
-
-export function HeroPage({ profile }: { profile: Profile }) {
+export function HeroPage() {
   const nav = useNavigate()
   const hero = useHero()
   const spinsOpen = useSpins()?.open ?? 0
   const ach = useMetrics()
   const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
-  const lv = levelFromXp(profile.xp).level
-  const journey = journeyAt(lv, profile.prestige)
-  const { items } = useRewardState(profile)
-  const worn = equippedGear(items, profile.gear)
   const owned = hero?.talents ?? new Set<string>()
-  const owns = GEAR.filter((g) => items.has(`gear:${g.id}`)).length
 
   return (
     <div className="app">
       <header className="header">
         <div>
-          <div className="eyebrow">Dein Charakter</div>
-          <h1>Held</h1>
+          <div className="eyebrow">Belohnungen</div>
+          <h1>Glück</h1>
         </div>
         <button className="icon-btn" aria-label="Zurück" onClick={() => nav(-1)}>✕</button>
       </header>
 
       <HubLinks
-        label="Held"
+        label="Glück"
         items={[
           { to: '/gluecksrad', title: 'Glücksrad', sub: spinsOpen > 0 ? `${spinsOpen} ${spinsOpen === 1 ? 'Dreh wartet' : 'Drehs warten'}` : 'Drehs durch Plan und Ziele', hot: spinsOpen > 0 },
-          { to: '/reise', title: 'Reise', sub: `${journey.region.name} · Level ${lv}` },
-          { to: '/belohnungen', title: 'Belohnungen', sub: 'Farben, Embleme, Titel' },
+          { to: '/belohnungen', title: 'Sammlung', sub: 'Farben, Embleme, Titel' },
           {
             to: '/erfolge',
             title: 'Abzeichen und Ränge',
@@ -53,34 +39,6 @@ export function HeroPage({ profile }: { profile: Profile }) {
           },
         ]}
       />
-
-      <section className="section">
-        <h2>Ausrüstung <span className="muted" style={{ fontSize: 14 }}>{owns} von {GEAR.length}</span></h2>
-        <p className="muted" style={{ marginTop: 0 }}>Reine Optik. Du findest Stücke am Glücksrad, bei Saison-Stufen und als Überraschung nach Workouts.</p>
-        <div className="gear-grid">
-          {GEAR_SLOTS.map((slot) => {
-            const g = worn[slot.id]
-            const mine = GEAR.filter((x) => x.slot === slot.id && items.has(`gear:${x.id}`))
-            return (
-              <div key={slot.id} className="card gear-slot">
-                <span className="muted" style={{ fontSize: 12 }}>{slot.name}</span>
-                {g ? <Emblem path={g.path} size={40} color={TIER_COLOR[g.tier]} /> : <span className="gear-empty" aria-hidden="true">?</span>}
-                <strong style={{ fontSize: 14 }}>{g ? g.name : 'Noch leer'}</strong>
-                {g && <span style={{ fontSize: 12, color: TIER_COLOR[g.tier] }}>{TIER[g.tier]}</span>}
-                {mine.length > 1 && (
-                  <div className="title-list" role="radiogroup" aria-label={`${slot.name} wählen`}>
-                    {mine.map((x) => (
-                      <button key={x.id} role="radio" aria-checked={g?.id === x.id} className="chip" onClick={() => void equipGear(db, slot.id, x.id)}>
-                        {x.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </section>
 
       <section className="section">
         <h2>Talente</h2>

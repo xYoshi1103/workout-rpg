@@ -10,7 +10,7 @@ const Icon = ({ d }: { d: string }) => (
 
 const TABS = [
   { to: '/', label: 'Heute', d: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6' },
-  { to: '/held', label: 'Held', d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4' },
+  { to: '/held', label: 'Glück', d: 'M12 2l2.9 6.600 7.100.700-5.400 4.700 1.600 7L12 17.300 5.800 21l1.600-7L2 9.300l7.100-.700z' },
   { to: '/fortschritt', label: 'Fortschritt', d: 'M4 20V10M10 20V4M16 20v-8M22 20H2' },
   { to: '/mehr', label: 'Mehr', d: 'M5 12h.01M12 12h.01M19 12h.01' },
 ] as const

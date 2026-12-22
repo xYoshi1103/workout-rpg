@@ -11,8 +11,6 @@ import { useSeason } from '../db/seasons'
 import { useRewardState } from '../db/settings'
 import { useActiveWorkout, useStreak, useToday, useWorkoutCount } from '../db/workouts'
 import type { Profile, Settings } from '../db/types'
-import { equippedGear } from '../game/hero'
-import { journeyAt } from '../game/journey'
 import { levelFromXp, nextRank, rankForLevel } from '../game/level'
 import { plannedSessionFor } from '../game/plan'
 import type { Quest } from '../game/quests'
@@ -88,8 +86,6 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const seasonOpen = featureOpen('seasons', lv.level, profile.prestige)
   const review = useFreshReview(dayNo, profile, lv.level)
   const spinsOpen = useSpins()?.open ?? 0
-  const journey = journeyAt(lv.level, profile.prestige)
-  const worn = Object.values(equippedGear(rewards.items, profile.gear)).filter((g) => g !== null)
   const dailyShare = daily ? Math.min(1, daily.target > 0 ? daily.progress / daily.target : 0) : 0
 
   /** Nur ein Hinweis auf einmal, der wichtigste zuerst. */
@@ -129,7 +125,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
     <div className="app today-page">
       <motion.section
         className="stage"
-        style={{ '--region': journey.region.color, '--rank': rank.color } as React.CSSProperties}
+        style={{ '--region': rank.color, '--rank': rank.color } as React.CSSProperties}
         {...rise(0)}
         aria-label="Level-Fortschritt"
       >
@@ -165,14 +161,9 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
 
         <div className="stage-title">
           <div className="eyebrow" style={{ color: rank.color }}>
-            {profile.prestige ? `Prestige ${profile.prestige} · ` : ''}Level {lv.level} · {journey.region.name}
+            {profile.prestige ? `Prestige ${profile.prestige} · ` : ''}Level {lv.level}
           </div>
           <h1>{titleText}</h1>
-          {worn.length > 0 && (
-            <div className="gear-row" aria-label="Ausrüstung">
-              {worn.map((g) => <Emblem key={g!.id} path={g!.path} size={22} color="var(--text)" />)}
-            </div>
-          )}
           <div className="stage-xp">
             <span className="num">{lv.isMax ? fmtInt(profile.xp) : `${fmtInt(lv.xpInto)} / ${fmtInt(lv.xpNeeded)}`} XP</span>
             <span className="muted">

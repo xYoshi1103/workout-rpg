@@ -2,7 +2,7 @@ import { animate, motion, useAnimationControls, useMotionValue } from 'framer-mo
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { SPIN_SOURCES, WHEEL } from '../config/engagement'
-import { EMBLEMS, GEAR } from '../config/rewards'
+import { EMBLEMS } from '../config/rewards'
 import { db } from '../db/db'
 import { spinWheelNow, useHero, useSpins } from '../db/engagement'
 import type { Settings } from '../db/types'
@@ -55,11 +55,11 @@ function Segment({ i, kind }: { i: number; kind: SegmentKind }) {
 }
 
 function prizeInfo(prize: string): { title: string; text: string; path?: string } {
-  if (prize === 'talent') return { title: 'Talentpunkt', text: 'Gib ihn beim Helden aus.', path: ICON.t }
+  if (prize === 'talent') return { title: 'Talentpunkt', text: 'Gib ihn bei den Talenten aus.', path: ICON.t }
   if (prize === 'freeze') return { title: 'Gratis-Freeze', text: 'Fängt eine verpasste Einheit ab.', path: ICON.f }
   const d = describeItem(prize)
   const id = prize.split(':')[1]
-  const path = prize.startsWith('gear:') ? GEAR.find((g) => g.id === id)?.path : prize.startsWith('emblem:') ? EMBLEMS.find((e) => e.id === id)?.path : undefined
+  const path = prize.startsWith('emblem:') ? EMBLEMS.find((e) => e.id === id)?.path : undefined
   return { title: d.name, text: d.kind, path: path ?? ICON.c }
 }
 
@@ -226,9 +226,8 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
           <div className="win-icon"><Emblem path={prize.path ?? ICON.c} size={52} color={tone.glow} /></div>
           <h2 style={{ margin: 0 }}>{prize.title}</h2>
           <span className="muted">{prize.text}</span>
-          {win.prize === 'talent' && <button className="btn-ghost" onClick={() => nav('/held')}>Zum Helden</button>}
-          {win.kind === 'c' && win.prize.startsWith('gear:') && <button className="btn-ghost" onClick={() => nav('/held')}>Beim Helden ansehen</button>}
-          {win.kind === 'c' && !win.prize.startsWith('gear:') && <button className="btn-ghost" onClick={() => nav('/belohnungen')}>In den Belohnungen ansehen</button>}
+          {win.prize === 'talent' && <button className="btn-ghost" onClick={() => nav('/held')}>Zu den Talenten</button>}
+          {win.kind === 'c' && <button className="btn-ghost" onClick={() => nav('/belohnungen')}>In der Sammlung ansehen</button>}
         </motion.section>
       )}
 
@@ -238,7 +237,6 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
           <span>Je geplantes Workout: <strong>1 Dreh</strong></span>
           <span>Wochenlast (Mini-Boss) besiegt: <strong>1 Dreh</strong></span>
           <span>Jede Ziel-Etappe: <strong>1 Dreh</strong></span>
-          <span>Jede neue Region der Reise: <strong>1 Dreh</strong></span>
           <span className="muted" style={{ fontSize: 13 }}>
             Extra-Training bringt keinen Dreh. Das Rad gibt nie XP, nur Sammelstücke, Freezes und Talentpunkte.
           </span>

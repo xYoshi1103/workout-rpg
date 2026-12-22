@@ -1,5 +1,5 @@
 /**
- * MOTIVATION: Ziele, Meisterschaft, Glücksrad, Talente, Reise, Vergleiche.
+ * MOTIVATION: Ziele, Meisterschaft, Glücksrad, Talente, Vergleiche.
  * Nichts davon gibt XP, die Level-Kurve bleibt unberührt. Alles gibt es nur für den Plan
  * (nie für Mehrtraining) und nie als Strafe.
  */
@@ -40,7 +40,7 @@ export const GHOST = {
 
 /**
  * Glücksrad. Es zahlt immer etwas aus. Kein Dreh kostet etwas, und es gibt nur Drehs
- * für Planerfüllung, Ziel-Etappen, Mini-Boss, Regionen und Rekorde.
+ * für Planerfüllung, Ziel-Etappen, Mini-Boss und Rekorde.
  */
 export const WHEEL = {
   /** Chance auf ein Sammelstück (Rest: Freeze, dann Talentpunkt) */
@@ -57,7 +57,8 @@ export const SPIN_SOURCES = {
   workout: 'Geplantes Workout',
   mini: 'Mini-Boss besiegt',
   goal: 'Ziel-Etappe',
-  region: 'Neue Region',
+  /** Nur noch für alte Einträge (die Reise gibt es nicht mehr) */
+  region: 'Früherer Dreh',
   pr: 'Rekord (Talent Doppel-Dreh)',
 } as const
 export type SpinSource = keyof typeof SPIN_SOURCES

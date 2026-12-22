@@ -1,7 +1,7 @@
 import { RANKS } from '../config/balance'
 import { ACHIEVEMENTS, type Rarity } from '../config/achievements'
 import {
-  EFFECTS, EMBLEMS, EXTRA_TITLES, FEATURE_UNLOCKS, GEAR, FREEZE_REWARDS, THEMES, TITLE_MIN_RARITY,
+  EFFECTS, EMBLEMS, EXTRA_TITLES, FEATURE_UNLOCKS, FREEZE_REWARDS, THEMES, TITLE_MIN_RARITY,
   type FeatureId, type ThemeDef, type Unlock,
 } from '../config/rewards'
 import { SEASONS } from '../config/seasons'
@@ -102,7 +102,6 @@ const KINDS = [
   { key: 'title', label: 'Titel', list: EXTRA_TITLES },
   { key: 'emblem', label: 'Emblem', list: EMBLEMS },
   { key: 'effect', label: 'Konfetti', list: EFFECTS },
-  { key: 'gear', label: 'Ausrüstung', list: GEAR },
 ] as const
 
 /** Alles, was als Überraschungs-Fund auftauchen kann. */

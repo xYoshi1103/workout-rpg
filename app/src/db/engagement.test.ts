@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
-import { addGoal, buyTalent, equipGear, heroState, resetTalents, settleEngagement, spinWheelNow } from './engagement'
+import { addGoal, buyTalent, heroState, resetTalents, settleEngagement, spinWheelNow } from './engagement'
 import { addSet, completeWorkout, createWorkout, removeWorkout } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
@@ -124,7 +124,7 @@ describe('Ziele', () => {
   })
 })
 
-describe('Talente und Ausrüstung', () => {
+describe('Talente', () => {
   it('Kauf braucht Punkte und Voraussetzung, Neuverteilung ist gratis', async () => {
     const d = await fresh(0)
     await d.profile.update('main', { maxLevel: 10 }) // 2 Punkte
@@ -153,22 +153,6 @@ describe('Talente und Ausrüstung', () => {
     expect(await d.spins.get(`pr:${id}`)).toBeUndefined()
   })
 
-  it('Ausrüstung wählen', async () => {
-    const d = await fresh()
-    await equipGear(d, 'head', 'cap')
-    expect((await d.profile.get('main'))!.gear).toEqual({ head: 'cap' })
-  })
-})
-
-describe('Regionen', () => {
-  it('neue Region gibt einen Dreh, jede nur einmal', async () => {
-    const d = await fresh(6000) // Level ab etwa 6
-    await train(d, T0)
-    const reg = (await d.spins.toArray()).filter((s) => s.source === 'region')
-    expect(reg.length).toBeGreaterThanOrEqual(1)
-    await train(d, T0 + DAY)
-    expect((await d.spins.toArray()).filter((s) => s.source === 'region')).toHaveLength(reg.length)
-  })
 })
 
 describe('Sicherung und Zurücksetzen', () => {

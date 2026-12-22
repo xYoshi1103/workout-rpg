@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { WHEEL } from '../config/engagement'
-import { GEAR } from '../config/rewards'
-import { REGIONS } from '../config/journey'
 import { TALENTS } from '../config/talents'
 import type { SetRecord } from '../db/types'
 import { compareLoad, nextCompare } from './compare'
 import { ghostDelta, ghostFor } from './ghost'
 import { bestWeight, goalMarks, goalState } from './goals'
-import { canBuyTalent, equippedGear, talentEffects, talentPointsEarned, talentPointsSpent } from './hero'
-import { journeyAt } from './journey'
+import { canBuyTalent, talentEffects, talentPointsEarned, talentPointsSpent } from './hero'
 import { allMastery, masteryLevel, masteryOf, masteryTier } from './mastery'
 import { DROP_POOL } from './rewards'
 import { missedSpins, spinWheel } from './wheel'
@@ -153,7 +150,7 @@ describe('Glücksrad', () => {
   })
 })
 
-describe('Talente und Ausrüstung', () => {
+describe('Talente', () => {
   it('Wirkung ohne und mit Talenten', () => {
     expect(talentEffects(new Set()).pity).toBe(WHEEL.pity)
     const e = talentEffects(new Set(['luck1', 'collector2', 'double', 'stock']))
@@ -175,32 +172,5 @@ describe('Talente und Ausrüstung', () => {
   })
   it('alle Voraussetzungen existieren', () => {
     for (const t of TALENTS) if (t.requires) expect(TALENTS.some((x) => x.id === t.requires)).toBe(true)
-  })
-  it('Ausrüstung: bestes Stück oder gewähltes', () => {
-    const items = new Set(['gear:cap', 'gear:helm', 'gear:bar'])
-    const g = equippedGear(items)
-    expect(g.head?.id).toBe('helm')
-    expect(g.weapon?.id).toBe('bar')
-    expect(g.body).toBeNull()
-    expect(equippedGear(items, { head: 'cap' }).head?.id).toBe('cap')
-    expect(equippedGear(items, { head: 'crownx' }).head?.id).toBe('helm')
-  })
-  it('Ausrüstung liegt im Fundtopf', () => {
-    for (const g of GEAR) expect(DROP_POOL).toContain(`gear:${g.id}`)
-  })
-})
-
-describe('Reise', () => {
-  it('Region je Level', () => {
-    expect(journeyAt(1).region.name).toBe('Startdorf')
-    expect(journeyAt(6).region.name).toBe('Kiefernwald')
-    expect(journeyAt(99).region.name).toBe(REGIONS[REGIONS.length - 2].name)
-    expect(journeyAt(100).next).toBeNull()
-  })
-  it('nach Prestige bleibt alles offen', () => {
-    expect(journeyAt(1, 1).index).toBe(REGIONS.length - 1)
-  })
-  it('Regionen steigen aufsteigend', () => {
-    REGIONS.forEach((r, i) => i && expect(r.level).toBeGreaterThan(REGIONS[i - 1].level))
   })
 })
