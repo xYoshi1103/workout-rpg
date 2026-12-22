@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useSpins } from '../db/engagement'
+import { useChests, useSpins } from '../db/engagement'
 
 const Icon = ({ d }: { d: string }) => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -21,7 +21,7 @@ const PATHS: string[] = TABS.map((t) => t.to)
 export function TabBar() {
   const { pathname } = useLocation()
   const nav = useNavigate()
-  const spins = useSpins()?.open ?? 0
+  const spins = (useSpins()?.open ?? 0) + (useChests()?.waiting.length ?? 0)
   const visible = PATHS.includes(pathname)
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function TabBar() {
         <button key={t.to} className={pathname === t.to ? 'on' : ''} aria-current={pathname === t.to ? 'page' : undefined} onClick={() => nav(t.to)}>
           <span className="tab-icon">
             <Icon d={t.d} />
-            {t.to === '/held' && spins > 0 && <span className="tab-dot" aria-label={`${spins} Dreh wartet`} />}
+            {t.to === '/held' && spins > 0 && <span className="tab-dot" aria-label="Etwas wartet auf dich" />}
           </span>
           {t.label}
         </button>

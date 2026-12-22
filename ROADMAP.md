@@ -76,14 +76,25 @@ Alles hier gibt keine XP, die Level-Kurve bleibt unberührt. Drehs gibt es nur f
 | Neu | Wo | Zahlen in |
 |---|---|---|
 | Ziele mit 4 Etappen je Gewicht, jede Etappe gibt 1 Dreh | `/ziele` | `config/engagement.ts` (GOALS) |
-| Übungs-Meisterschaft, Stufe n braucht 5·n² Punkte, Ränge ab Stufe 5 | `/meisterschaft` | MASTERY, MASTERY_TIERS |
-| Glücksrad: zahlt immer aus, Garantie nach 5 Drehs, Drehs für Plan, Mini-Boss, Ziel-Etappe, Region, Rekord (Talent) | `/gluecksrad` | WHEEL, SPIN_SOURCES |
+| Übungs-Karten (Meisterschaft), Stufe n braucht 5·n² Punkte, Ränge ab Stufe 5, Glanz aus Truhen | `/meisterschaft` | MASTERY, MASTERY_TIERS |
+| Glücksrad: zahlt immer aus, Garantie nach 5 Drehs, Drehs für Plan, Mini-Boss, Ziel-Etappe, Rekord (Talent); danach Behalten oder nochmal drehen | `/gluecksrad` | WHEEL, SPIN_SOURCES |
 | Talente (6, kosten Punkte: 1 je 5 Level plus Radtreffer) | `/held` | `config/talents.ts` |
-| Ausrüstung (12 Stücke, nur Optik, im Fundtopf) | `/held` | `config/rewards.ts` (GEAR) |
-| Reise mit 10 Regionen, jede neue gibt 1 Dreh | `/reise` | `config/journey.ts` |
 | Saison-Geschichten, 5 Kapitel je Saison | `/saison` | `config/story.ts` |
 | Mini-Boss = Wochenlast-Quest, Sieg gibt 1 Dreh | Dashboard | |
 | Geist-Rennen im Workout (Vormonat oder letztes Mal) | Workout | GHOST |
 | Vergleiche ("so viel wie 6 Elefanten") | Zusammenfassung | COMPARES |
 
 Ideen für später: mehr Talente, Saison-Geschichten für Runde 2, Ausrüstung am Level-Ring anzeigen.
+
+## Phase 9: Ernsthaftes Training und Rekord-Glück
+
+Reise und Ausrüstung sind entfernt. Nichts davon gibt XP.
+
+| Neu | Wo | Zahlen in |
+|---|---|---|
+| Anstrengung je Satz (Wiederholungen im Tank, 0 bis 4+), optional | Workout | PROGRESSION |
+| Vorschlag mit Anstrengung: Versagen = halten oder leichter, sehr leicht = +2 Wdh. | Workout | `game/suggest.ts` |
+| Stillstand-Hinweis nach 3 Einheiten ohne Bestleistung | Workout | PROGRESSION |
+| Harte Sätze pro Muskelgruppe und Woche mit Richtbereich | `/fortschritt` | VOLUME |
+| Rekord-Truhen (Holz, Silber, Gold nach Größe des Sprungs), höchstens eine je Plan-Workout | `/truhen` | CHESTS |
+| Behalten oder nochmal drehen am Glücksrad, erster Wurf wird gespeichert | `/gluecksrad` | `db/engagement.ts` |

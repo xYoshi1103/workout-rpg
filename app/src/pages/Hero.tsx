@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { TALENTS } from '../config/talents'
 import { db } from '../db/db'
-import { buyTalent, resetTalents, useHero, useSpins } from '../db/engagement'
+import { buyTalent, resetTalents, useChests, useHero, useSpins } from '../db/engagement'
 import { useMetrics } from '../db/history'
 import { almostThere } from '../game/achievements'
 import { fmtInt } from '../lib/format'
@@ -13,6 +13,7 @@ export function HeroPage() {
   const nav = useNavigate()
   const hero = useHero()
   const spinsOpen = useSpins()?.open ?? 0
+  const chestsOpen = useChests()?.waiting.length ?? 0
   const ach = useMetrics()
   const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
   const owned = hero?.talents ?? new Set<string>()
@@ -31,6 +32,8 @@ export function HeroPage() {
         label="Glück"
         items={[
           { to: '/gluecksrad', title: 'Glücksrad', sub: spinsOpen > 0 ? `${spinsOpen} ${spinsOpen === 1 ? 'Dreh wartet' : 'Drehs warten'}` : 'Drehs durch Plan und Ziele', hot: spinsOpen > 0 },
+          { to: '/truhen', title: 'Truhen', sub: chestsOpen > 0 ? `${chestsOpen} ${chestsOpen === 1 ? 'Truhe wartet' : 'Truhen warten'}` : 'Für echte Rekorde', hot: chestsOpen > 0 },
+          { to: '/meisterschaft', title: 'Karten', sub: 'Eine Karte je Übung, mit Rang und Glanz' },
           { to: '/belohnungen', title: 'Sammlung', sub: 'Farben, Embleme, Titel' },
           {
             to: '/erfolge',

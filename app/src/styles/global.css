@@ -620,3 +620,38 @@ h2 { font-size: 22px; }
 .vol-fill.high { background: var(--orange); }
 .vol-n { grid-area: v; text-align: right; font-weight: 600; }
 .vol-prev { grid-area: p; font-size: 12px; }
+/* Karten und Truhen */
+.cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.xcard {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 4px; padding: 14px 14px 12px; min-height: 196px;
+  border-radius: 20px; border: 2px solid var(--tier);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tier) 24%, #151933) 0%, #151933 62%);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--tier) 22%, transparent);
+}
+.xcard-group { font-family: var(--font-head); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.xcard-name { font-family: var(--font-head); font-size: 16px; line-height: 1.15; overflow-wrap: anywhere; }
+.xcard-level { font-size: 52px; font-weight: 700; line-height: 1; margin-top: auto; color: var(--tier); }
+.xcard-tier { font-family: var(--font-head); font-weight: 700; font-size: 13px; color: var(--tier); }
+.xcard-bar { height: 7px; margin-top: 4px; }
+.xcard-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--tier); }
+.xcard-sub { font-size: 12px; }
+.xcard.shiny { box-shadow: 0 0 26px color-mix(in srgb, var(--tier) 45%, transparent); }
+.xcard.shiny::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.28) 46%, rgba(167, 139, 250, 0.22) 54%, transparent 70%);
+  background-size: 250% 100%; animation: holo 3.4s ease-in-out infinite;
+}
+@keyframes holo { 0% { background-position: 130% 0; } 60%, 100% { background-position: -80% 0; } }
+
+.chest-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; border-color: color-mix(in srgb, var(--chest) 60%, var(--line)); background: radial-gradient(100% 80% at 50% 0%, color-mix(in srgb, var(--chest) 18%, #151933), #151933 70%); box-shadow: 0 0 30px color-mix(in srgb, var(--chest) 22%, transparent); }
+.chest-card .btn-primary { width: 100%; }
+.chest-art { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
+.loot { width: 100%; display: grid; gap: 8px; }
+.loot-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--c) 12%, #0b0d1a); border: 1.5px solid var(--c); text-align: left; }
+.reduce-motion .xcard.shiny::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .xcard.shiny::after { animation: none; } }
+
+/* Behalten oder nochmal */
+.decide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.decide .btn-primary, .decide .btn-ghost { min-height: 60px; }
+.decide .btn-primary { font-size: 17px; }

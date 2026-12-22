@@ -84,3 +84,20 @@ export const COMPARES: readonly CompareItem[] = [
   { kg: 10100000, one: 'der Eiffelturm', many: 'Eiffeltürme' },
   { kg: 5900000000, one: 'die Cheops-Pyramide', many: 'Cheops-Pyramiden' },
 ]
+
+/**
+ * Rekord-Truhen. Ein geplantes Workout mit echtem Rekord gibt eine Truhe (höchstens eine je Workout).
+ * Je größer der Sprung gegenüber der bisherigen Bestleistung, desto besser die Truhe.
+ * Nichts darin gibt XP. Der erste Satz einer Übung zählt nicht als Rekord.
+ */
+export const CHESTS = {
+  tiers: {
+    wood: { name: 'Holztruhe', from: 0, pulls: 1, weights: { shine: 0.45, cosmetic: 0.35, freeze: 0.2 } },
+    silver: { name: 'Silbertruhe', from: 0.02, pulls: 2, weights: { shine: 0.45, cosmetic: 0.4, freeze: 0.15 } },
+    gold: { name: 'Goldtruhe', from: 0.05, pulls: 3, weights: { shine: 0.4, cosmetic: 0.5, freeze: 0.1 } },
+  },
+  /** Der erste Zug einer Goldtruhe ist immer ein neues Sammelstück, solange es eines gibt */
+  goldFirstCosmetic: true,
+} as const
+export type ChestTier = keyof typeof CHESTS.tiers
+export const CHEST_ORDER: readonly ChestTier[] = ['wood', 'silver', 'gold']

@@ -66,7 +66,7 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
       <HubLinks
         label="Fortschritt"
         items={[
-          { to: '/meisterschaft', title: 'Meisterschaft', sub: 'Jede Übung hat Stufen' },
+          { to: '/meisterschaft', title: 'Karten', sub: 'Jede Übung hat Stufen und einen Rang' },
           { to: '/ziele', title: 'Ziele', sub: 'Gewichte mit Etappen' },
           { to: '/rueckblick', title: 'Rückblicke', sub: 'Woche, Monat, Jahr' },
         ]}

@@ -17,6 +17,7 @@ import { GoalsPage } from './pages/Goals'
 import { HeroPage } from './pages/Hero'
 import { MasteryPage } from './pages/Mastery'
 import { MorePage } from './pages/More'
+import { ChestsPage } from './pages/Chests'
 import { TabBar } from './ui/TabBar'
 import { WheelPage } from './pages/Wheel'
 import { Summary } from './pages/workout/Summary'
@@ -78,6 +79,7 @@ export default function App() {
             <Route path="/meisterschaft" element={<MasteryPage />} />
             <Route path="/gluecksrad" element={<WheelPage settings={settings} />} />
             <Route path="/held" element={<HeroPage />} />
+            <Route path="/truhen" element={<ChestsPage settings={settings} />} />
             <Route path="/workout" element={<WorkoutRoute settings={settings} />} />
             <Route path="/workout/fertig/:id" element={<Summary settings={settings} />} />
             <Route path="*" element={<Navigate to="/" replace />} />

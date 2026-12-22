@@ -13,7 +13,7 @@ import { db } from '../../db/db'
 import type { PrType, Settings, SetRecord, WorkoutRecord, XpSource } from '../../db/types'
 import { useStreak } from '../../db/workouts'
 import { levelFromXp } from '../../game/level'
-import { SPIN_SOURCES } from '../../config/engagement'
+import { CHESTS, SPIN_SOURCES } from '../../config/engagement'
 import { compareLoad } from '../../game/compare'
 import { bestWeight, goalState } from '../../game/goals'
 import { masteryOf } from '../../game/mastery'
@@ -85,6 +85,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
       w,
       sets: mine,
       spins: await db.spins.where('workoutId').equals(id).toArray(),
+      chest: (await db.chests.where('workoutId').equals(id).first()) ?? null,
       levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier), to: masteryOf(e, upto) })).filter((m) => m.to.level > m.from.level),
       goalHits: (await db.goals.toArray())
         .filter((g) => g.createdAt <= (w.endedAt ?? Infinity))
@@ -101,7 +102,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }, [id])
   if (!data) return null
 
-  const { w, sets, log, prev, profile, quests, badges, finds, gains, spins, levelUps, goalHits } = data
+  const { w, sets, log, prev, profile, quests, badges, finds, gains, spins, chest, levelUps, goalHits } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -216,6 +217,15 @@ export function Summary({ settings: s }: { settings: Settings }) {
             <button className="btn-ghost small" style={{ marginTop: 12 }} onClick={() => nav('/belohnungen')}>Ausprobieren</button>
           )}
         </section>
+      )}
+
+      {chest && (
+        <motion.section className="card spin-note" aria-label="Rekord-Truhe" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
+          <div className="eyebrow" style={{ color: 'var(--orange)' }}>Rekord-Truhe</div>
+          <strong>{CHESTS.tiers[chest.tier].name} verdient</strong>
+          <div className="muted" style={{ fontSize: 13 }}>Neue Bestleistung bei {getExercise(chest.exerciseId).name}</div>
+          <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/truhen')}>Zu den Truhen</button>
+        </motion.section>
       )}
 
       {spins.length > 0 && (

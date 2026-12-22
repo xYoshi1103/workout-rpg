@@ -146,6 +146,26 @@ export interface SpinRecord {
   spunAt?: number
   /** Sammelstück, 'freeze' oder 'talent' */
   prize?: string
+  /** Erster Wurf, der noch nicht entschieden ist (behalten oder nochmal drehen) */
+  rolled?: { prize: string; kind: 'c' | 't' | 'f'; segment: number }
+  /** Es wurde neu gedreht, der zweite Wurf gilt */
+  rerolled?: boolean
+  /** Verworfener erster Gewinn */
+  skipped?: string
+}
+
+/** Rekord-Truhe. Ohne openedAt wartet sie noch. */
+export interface ChestRecord {
+  id: string
+  tier: 'wood' | 'silver' | 'gold'
+  earnedAt: number
+  workoutId: number
+  exerciseId: string
+  /** Anteil, um den die Bestleistung stieg */
+  improvement: number
+  openedAt?: number
+  /** Funde: 'shine:<Übung>', Sammelstück oder 'freeze' */
+  loot?: string[]
 }
 
 /** Eigene Übungsliste einer Einheit (ersetzt die Vorlage aus config/exercises.ts). */

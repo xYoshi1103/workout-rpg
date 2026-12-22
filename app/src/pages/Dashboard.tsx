@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { BACKUP_REMINDER_DAYS, DELOAD, SEASON, STATS, type StatId } from '../config/balance'
 import { backupDue } from '../db/backup'
 import { db } from '../db/db'
-import { useSpins } from '../db/engagement'
+import { useChests, useSpins } from '../db/engagement'
 import { useQuestSnapshot, useStatPoints } from '../db/history'
 import { snoozeDeload, useDeload } from '../db/insights'
 import { useSeason } from '../db/seasons'
@@ -86,6 +86,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const seasonOpen = featureOpen('seasons', lv.level, profile.prestige)
   const review = useFreshReview(dayNo, profile, lv.level)
   const spinsOpen = useSpins()?.open ?? 0
+  const chestsOpen = useChests()?.waiting.length ?? 0
   const dailyShare = daily ? Math.min(1, daily.target > 0 ? daily.progress / daily.target : 0) : 0
 
   /** Nur ein Hinweis auf einmal, der wichtigste zuerst. */
@@ -140,6 +141,11 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
             </motion.span>
             {streakText}
           </div>
+          {chestsOpen > 0 && (
+            <button className="spin-pill chest" onClick={() => nav('/truhen')}>
+              {chestsOpen === 1 ? 'Truhe wartet' : `${chestsOpen} Truhen warten`}
+            </button>
+          )}
           {spinsOpen > 0 && (
             <button className="spin-pill" onClick={() => nav('/gluecksrad')}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

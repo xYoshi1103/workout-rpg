@@ -2,7 +2,9 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
-import { addGoal, buyTalent, heroState, resetTalents, settleEngagement, spinWheelNow } from './engagement'
+import {
+  addGoal, buyTalent, heroState, keepSpin, openChestNow, rerollSpin, resetTalents, rollSpin, settleEngagement, spinWheelNow,
+} from './engagement'
 import { addSet, completeWorkout, createWorkout, removeWorkout } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
@@ -121,6 +123,127 @@ describe('Ziele', () => {
     await train(d, T0, 60)
     for (let i = 0; i < 5; i++) await d.goals.add({ exerciseId: 'x' + i, startKg: 0, targetKg: 10, createdAt: 1 })
     expect(await addGoal(d, 'bankdruecken', 100)).toBe(false)
+  })
+})
+
+describe('Behalten oder nochmal drehen', () => {
+  it('erster Wurf wird gespeichert, aber nicht gebucht; derselbe kommt zurück', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    const a = await rollSpin(d, () => 0.1, T0 + DAY)
+    expect(a?.result.kind).toBe('c')
+    expect((await d.unlocks.toArray()).some((u) => u.item === a!.result.prize)).toBe(false)
+    // Seite verlassen und zurückkommen: kein neuer Wurf, selbes Ergebnis
+    const again = await rollSpin(d, () => 0.95, T0 + DAY)
+    expect(again?.result).toEqual(a?.result)
+  })
+
+  it('behalten bucht den ersten Wurf', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    const a = await rollSpin(d, () => 0.1, T0 + DAY)
+    const kept = await keepSpin(d, a!.spinId, T0 + DAY)
+    expect(kept).toEqual(a!.result)
+    expect((await d.unlocks.toArray()).some((u) => u.item === a!.result.prize)).toBe(true)
+    const spin = (await d.spins.toArray())[0]
+    expect(spin.prize).toBe(a!.result.prize)
+    expect(spin.rolled).toBeUndefined()
+    expect(await keepSpin(d, a!.spinId)).toBeNull() // nur einmal
+  })
+
+  it('nochmal drehen: der zweite Wurf gilt, der erste verfällt', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    const a = await rollSpin(d, () => 0.1, T0 + DAY) // Fund
+    const second = await rerollSpin(d, a!.spinId, () => 0.95, T0 + DAY) // Talentpunkt
+    expect(second?.kind).toBe('t')
+    const spin = (await d.spins.toArray())[0]
+    expect(spin.prize).toBe('talent')
+    expect(spin.rerolled).toBe(true)
+    expect(spin.skipped).toBe(a!.result.prize)
+    expect((await d.unlocks.toArray()).some((u) => u.item === a!.result.prize)).toBe(false)
+    expect(await rerollSpin(d, a!.spinId)).toBeNull() // kein dritter Wurf
+  })
+
+  it('ohne Wurf gibt es nichts zu behalten', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    const open = (await d.spins.toArray())[0]
+    expect(await keepSpin(d, open.id)).toBeNull()
+    expect(await rerollSpin(d, open.id)).toBeNull()
+  })
+})
+
+describe('Rekord-Truhen', () => {
+  it('Rekord im Plan-Workout gibt eine Truhe, der erste Satz nicht', async () => {
+    const d = await fresh()
+    const first = await train(d, T0, 60)
+    expect(await d.chests.count()).toBe(0) // keine Vorleistung, kein Rekord
+    const id = await train(d, T0 + DAY, 70)
+    const chests = await d.chests.toArray()
+    expect(chests).toHaveLength(1)
+    expect(chests[0]).toMatchObject({ id: `chest:${id}`, workoutId: id, exerciseId: 'bankdruecken', tier: 'gold' })
+    expect(first).not.toBe(id)
+  })
+
+  it('kein Rekord, keine Truhe', async () => {
+    const d = await fresh()
+    await train(d, T0, 70)
+    await train(d, T0 + DAY, 60)
+    expect(await d.chests.count()).toBe(0)
+  })
+
+  it('Mehrtraining gibt keine Truhe', async () => {
+    const d = await fresh()
+    for (const [i, x] of [0, 1, 3, 4].entries()) await train(d, T0 + x * DAY, 60 + i)
+    const before = await d.chests.count()
+    await train(d, T0 + 5 * DAY + 3600000, 120)
+    expect(await d.chests.count()).toBe(before)
+  })
+
+  it('öffnen bucht die Funde, nur einmal', async () => {
+    const d = await fresh()
+    await train(d, T0, 60)
+    const id = await train(d, T0 + DAY, 70)
+    const out = await openChestNow(d, `chest:${id}`, () => 0.1, T0 + 2 * DAY)
+    expect(out?.loot).toHaveLength(3)
+    const items = (await d.unlocks.toArray()).map((u) => u.item)
+    for (const l of out!.loot) expect(items).toContain(l)
+    expect((await d.chests.get(`chest:${id}`))?.openedAt).toBe(T0 + 2 * DAY)
+    expect(await openChestNow(d, `chest:${id}`)).toBeNull()
+  })
+
+  it('Glanz gilt nur für trainierte Übungen', async () => {
+    const d = await fresh()
+    await train(d, T0, 60)
+    await d.chests.add({ id: 'c', tier: 'wood', earnedAt: 1, workoutId: 1, exerciseId: 'bankdruecken', improvement: 0.01 })
+    const out = await openChestNow(d, 'c', () => 0, T0 + DAY)
+    expect(out?.loot).toEqual(['shine:bankdruecken'])
+  })
+
+  it('Workout löschen: wartende Truhe verfällt, geöffnete bleibt samt Funden', async () => {
+    const d = await fresh()
+    await train(d, T0, 60)
+    const a = await train(d, T0 + DAY, 70)
+    const b = await train(d, T0 + 3 * DAY, 80)
+    await openChestNow(d, `chest:${a}`, () => 0.1, T0 + 4 * DAY)
+    await removeWorkout(d, a)
+    await removeWorkout(d, b)
+    const left = await d.chests.toArray()
+    expect(left.map((c) => c.id)).toEqual([`chest:${a}`])
+    expect(left[0].openedAt).toBeDefined()
+  })
+
+  it('Backup und Zurücksetzen enthalten Truhen', async () => {
+    const d = await fresh()
+    await train(d, T0, 60)
+    await train(d, T0 + DAY, 70)
+    const file = parseBackup(JSON.stringify(await buildBackup(d)))
+    expect(file.tables.chests).toHaveLength(1)
+    await resetData(d, 'progress')
+    expect(await d.chests.count()).toBe(0)
+    await restoreBackup(d, file)
+    expect(await d.chests.count()).toBe(1)
   })
 })
 

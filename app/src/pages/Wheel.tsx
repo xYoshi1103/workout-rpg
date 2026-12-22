@@ -1,10 +1,10 @@
 import { animate, motion, useAnimationControls, useMotionValue } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { SPIN_SOURCES, WHEEL } from '../config/engagement'
 import { EMBLEMS } from '../config/rewards'
 import { db } from '../db/db'
-import { spinWheelNow, useHero, useSpins } from '../db/engagement'
+import { keepSpin, rerollSpin, rollSpin, useHero, useSpins } from '../db/engagement'
 import type { Settings } from '../db/types'
 import { talentEffects } from '../game/hero'
 import { describeItem } from '../game/rewards'
@@ -92,27 +92,33 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
   const pointer = useAnimationControls()
   const lastSeg = useRef(-1)
   const [busy, setBusy] = useState(false)
+  /** Endgültiges Ergebnis */
   const [win, setWin] = useState<SpinResult | null>(null)
+  /** Erster Wurf, über den noch entschieden wird */
+  const [decide, setDecide] = useState<{ spinId: string; result: SpinResult } | null>(null)
   const [burst, setBurst] = useState(0)
+  const restored = useRef(false)
 
   const open = spins?.open ?? 0
   const pity = talentEffects(hero?.talents ?? new Set()).pity
   const missed = missedSpins([...(spins?.spun ?? [])].reverse().map((x) => x.prize ?? 'talent'))
   const untilSure = Math.max(1, pity - missed)
 
-  const spin = async () => {
-    if (busy || open < 1) return
-    setBusy(true)
-    setWin(null)
-    const out = await spinWheelNow(db)
-    if (!out) {
-      setBusy(false)
-      return
-    }
+  // Wer mit einem offenen ersten Wurf zurückkommt, muss sich entscheiden. Neu würfeln geht so nicht.
+  const pend = spins?.pending
+  useEffect(() => {
+    if (spins === undefined || restored.current) return
+    restored.current = true // nur beim Öffnen der Seite prüfen, nie während eines Drehs
+    if (!pend?.rolled) return
+    rot.set(360 - (pend.rolled.segment + 0.5) * STEP)
+    setDecide({ spinId: pend.id, result: pend.rolled })
+  }, [spins, pend, rot])
+
+  const runTo = async (segment: number) => {
     const quick = s.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const from = rot.get()
     // Mitte des Gewinnfeldes landet unter dem Zeiger (oben, 0 Grad)
-    const target = Math.ceil(from / 360) * 360 + (quick ? 0 : 360 * 5) + 360 - (out.result.segment + 0.5) * STEP
+    const target = Math.ceil(from / 360) * 360 + (quick ? 0 : 360 * 5) + 360 - (segment + 0.5) * STEP
     lastSeg.current = -1
     if (!quick) buzz(s.haptics, [30, 60, 30])
     await animate(rot, target, {
@@ -130,15 +136,55 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
         }
       },
     })
-    setWin(out.result)
+  }
+
+  const celebrate = (r: SpinResult) => {
+    setWin(r)
     setBurst((b) => b + 1)
     buzz(s.haptics, [40, 40, 90])
-    playSound(s.sound, out.result.kind === 'c' ? 'record' : 'set')
+    playSound(s.sound, r.kind === 'c' ? 'record' : 'set')
+  }
+
+  const spin = async () => {
+    if (busy || decide || open < 1) return
+    setBusy(true)
+    setWin(null)
+    const out = await rollSpin(db)
+    if (!out) {
+      setBusy(false)
+      return
+    }
+    await runTo(out.result.segment)
+    setDecide({ spinId: out.spinId, result: out.result })
+    buzz(s.haptics, [20, 30, 20])
     setBusy(false)
   }
 
-  const prize = win ? prizeInfo(win.prize) : null
-  const tone = win ? TONE[win.kind] : null
+  const keep = async () => {
+    if (!decide || busy) return
+    setBusy(true)
+    const r = await keepSpin(db, decide.spinId)
+    setDecide(null)
+    if (r) celebrate(r)
+    setBusy(false)
+  }
+
+  const again = async () => {
+    if (!decide || busy) return
+    setBusy(true)
+    const id = decide.spinId
+    setDecide(null)
+    const r = await rerollSpin(db, id)
+    if (r) {
+      await runTo(r.segment)
+      celebrate(r)
+    }
+    setBusy(false)
+  }
+
+  const shown = decide?.result ?? win
+  const prize = shown ? prizeInfo(shown.prize) : null
+  const tone = shown ? TONE[shown.kind] : null
 
   return (
     <div className="app">
@@ -204,8 +250,8 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
           {burst > 0 && tone && <Burst key={burst} color={tone.glow} />}
         </div>
 
-        <button className="btn-primary wheel-btn" disabled={busy || open < 1} onClick={() => void spin()}>
-          {busy ? 'Es dreht sich …' : open > 0 ? `Drehen · ${open} ${open === 1 ? 'Dreh' : 'Drehs'} übrig` : 'Kein Dreh übrig'}
+        <button className="btn-primary wheel-btn" disabled={busy || !!decide || open < 1} onClick={() => void spin()}>
+          {busy ? 'Es dreht sich …' : decide ? 'Entscheide dich unten' : open > 0 ? `Drehen · ${open} ${open === 1 ? 'Dreh' : 'Drehs'} übrig` : 'Kein Dreh übrig'}
         </button>
         <p className="muted" style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>
           Das Rad zahlt immer etwas aus. Spätestens der {pity}. Dreh ohne Fund bringt garantiert ein Sammelstück
@@ -213,8 +259,9 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
         </p>
       </section>
 
-      {prize && tone && win && (
+      {prize && tone && shown && (
         <motion.section
+          key={decide ? 'decide' : 'win'}
           className="win-card"
           style={{ '--win': tone.glow } as React.CSSProperties}
           initial={{ scale: 0.85, opacity: 0, y: 12 }}
@@ -222,12 +269,28 @@ export function WheelPage({ settings: s }: { settings: Settings }) {
           transition={{ type: 'spring', stiffness: 260, damping: 20 }}
           role="status"
         >
-          <div className="eyebrow" style={{ color: tone.glow }}>{win.kind === 'c' ? 'Seltener Fund!' : NAME[win.kind]}</div>
+          <div className="eyebrow" style={{ color: tone.glow }}>
+            {decide ? 'Dein Wurf' : shown.kind === 'c' ? 'Seltener Fund!' : NAME[shown.kind]}
+          </div>
           <div className="win-icon"><Emblem path={prize.path ?? ICON.c} size={52} color={tone.glow} /></div>
           <h2 style={{ margin: 0 }}>{prize.title}</h2>
           <span className="muted">{prize.text}</span>
-          {win.prize === 'talent' && <button className="btn-ghost" onClick={() => nav('/held')}>Zu den Talenten</button>}
-          {win.kind === 'c' && <button className="btn-ghost" onClick={() => nav('/belohnungen')}>In der Sammlung ansehen</button>}
+          {decide ? (
+            <>
+              <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
+                Behalten oder noch einmal drehen? Beim zweiten Wurf verfällt dieser Gewinn, und der neue gilt auf jeden Fall.
+              </p>
+              <div className="decide">
+                <button className="btn-primary" disabled={busy} onClick={() => void keep()}>Behalten</button>
+                <button className="btn-ghost" disabled={busy} onClick={() => void again()}>Nochmal drehen</button>
+              </div>
+            </>
+          ) : (
+            <>
+              {shown.prize === 'talent' && <button className="btn-ghost" onClick={() => nav('/held')}>Zu den Talenten</button>}
+              {shown.kind === 'c' && <button className="btn-ghost" onClick={() => nav('/belohnungen')}>In der Sammlung ansehen</button>}
+            </>
+          )}
         </motion.section>
       )}
 
