@@ -4,7 +4,10 @@ import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
 import { evaluateSet } from '../../db/progress'
 import { DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
+import { CARD_BY_ID, RARITY } from '../../config/draft'
 import { db } from '../../db/db'
+import { ensureDraft, pickCard, setCardPlayed, skipDraft } from '../../db/draft'
+import { DraftCardFace } from '../../ui/DraftCardFace'
 import { lightWorkoutIds } from '../../db/insights'
 import { dayNumber } from '../../lib/date'
 import { deloadTarget, inDeload } from '../../game/deload'
@@ -108,6 +111,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const isRun = ex?.type === 'run'
   const history = useExerciseHistory(exId)
   const ghost = history && ex && !isRun ? ghostFor(history, ex.id, wid, workout.startedAt) : null
+  const draft = workout.draft
+  useEffect(() => {
+    if (!draft) void ensureDraft(db, wid)
+  }, [draft, wid])
+  const choosing = !!draft && !draft.picked && !draft.skipped && sets.length === 0
+  const myCard = draft?.picked ? CARD_BY_ID[draft.picked] : undefined
   const [lightIds, setLightIds] = useState<ReadonlySet<number>>(() => new Set())
   const lightNow = inDeload(profile?.deloads, dayNumber(workout.startedAt))
   const stall = history && ex && !isRun && !lightNow ? detectStall(history.filter((x) => !lightIds.has(x.workoutId)), wid) : null
@@ -312,6 +321,25 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         </nav>
       )}
 
+      {myCard && (
+        <section className="card draft-banner" style={{ '--rar': RARITY[myCard.rarity].color } as React.CSSProperties} aria-label="Deine Karte">
+          <div>
+            <div className="eyebrow" style={{ color: 'var(--rar)' }}>Deine Karte · {RARITY[myCard.rarity].name}</div>
+            <strong>{myCard.name}</strong>
+            <div className="muted" style={{ fontSize: 14 }}>{myCard.text}</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!!draft?.played}
+            className={`chip ${draft?.played ? 'on' : ''}`}
+            onClick={() => void setCardPlayed(db, wid, !draft?.played)}
+          >
+            {draft?.played ? 'Erfüllt ✓' : 'Erfüllt?'}
+          </button>
+        </section>
+      )}
+
       {workout.comebackMult && workout.comebackMult > 1 && sets.length === 0 && (
         <div className="preview">Schön, dass du wieder da bist! Du bekommst heute einen Wiederkehrer-Bonus auf alle XP. Steig ruhig leichter ein.</div>
       )}
@@ -510,6 +538,18 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           setRest(null)
         }}
       />
+
+      <Sheet open={choosing} title="Zieh deine Karte" onClose={() => void skipDraft(db, wid)}>
+        <p className="muted" style={{ margin: 0 }}>
+          Eine kleine Aufgabe für diese Einheit, ohne mehr Training. Wähle eine, du kannst es auch lassen.
+        </p>
+        <div className="dcards">
+          {(draft?.offer ?? []).map((id) => CARD_BY_ID[id] && (
+            <DraftCardFace key={id} card={CARD_BY_ID[id]} onClick={() => void pickCard(db, wid, id)} />
+          ))}
+        </div>
+        <button className="btn-ghost" onClick={() => void skipDraft(db, wid)}>Ohne Karte starten</button>
+      </Sheet>
 
       <Sheet open={confirmEnd} title="Workout beenden?" onClose={() => setConfirmEnd(false)}>
         <p className="muted" style={{ margin: 0 }}>

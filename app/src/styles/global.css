@@ -667,3 +667,29 @@ h2 { font-size: 22px; }
 .std-track { height: 8px; border-radius: 999px; background: var(--bg); overflow: hidden; }
 .std-fill { display: block; height: 100%; border-radius: 999px; background: var(--cyan); }
 .warm-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: rgba(167, 139, 250, 0.45); }
+
+/* Phase 11: Draft-Karten */
+.dcards { display: grid; gap: 10px; }
+.dcard {
+  display: grid; gap: 4px; text-align: left; width: 100%; min-height: 96px; padding: 14px 16px; color: var(--text);
+  border-radius: 18px; border: 1.5px solid var(--rar, var(--line));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--rar, var(--line)) 16%, var(--card)), var(--card));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--rar, var(--line)) 22%, transparent);
+}
+.dcard.static { min-height: 0; }
+.dcard-rarity { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rar); font-weight: 700; }
+.dcard-name { font-family: 'Space Grotesk', sans-serif; font-size: 20px; }
+.dcard-text { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.dcard-label { color: var(--lime); font-size: 13px; font-weight: 600; }
+.draft-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: color-mix(in srgb, var(--rar) 55%, transparent); }
+
+/* Phase 11: Fingerabdruck */
+.print-big { display: grid; gap: 10px; justify-items: center; }
+.print-big .eyebrow { justify-self: start; }
+.print-stage { width: 100%; display: grid; place-items: center; padding: 6px 0; background: radial-gradient(circle at center, rgba(167, 139, 250, 0.14), transparent 65%); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.legend-item i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.print-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.print-tile { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; min-height: 44px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); color: var(--text); font-size: 12px; }
+.print-tile.on { border-color: var(--lime); }

@@ -75,6 +75,17 @@ export interface WorkoutRecord {
   prestigeMult?: number
   /** Zählt für Streak und Wochenplan (genug Sätze bzw. Laufzeit) */
   counted?: boolean
+  /** Draft-Karten: das Angebot steht beim Start fest (kein Neuwürfeln durch Neuladen) */
+  draft?: DraftState
+}
+
+export interface DraftState {
+  offer: string[]
+  picked?: string
+  /** Bewusst ohne Karte gestartet */
+  skipped?: boolean
+  /** Von dir bestätigt: Karte erfüllt */
+  played?: boolean
 }
 
 /** Ein Satz (Gym) oder ein Lauf (Distanz + Zeit). Gewicht immer in kg gespeichert. */

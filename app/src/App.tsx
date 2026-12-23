@@ -21,6 +21,7 @@ import { ChestsPage } from './pages/Chests'
 import { TabBar } from './ui/TabBar'
 import { WheelPage } from './pages/Wheel'
 import { Summary } from './pages/workout/Summary'
+import { FingerprintPage } from './pages/Fingerprint'
 import { WorkoutRoute } from './pages/workout/WorkoutRoute'
 
 /** Neue Seiten beginnen oben, nicht an der Scroll-Position der vorigen. */
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="/meisterschaft" element={<MasteryPage />} />
             <Route path="/gluecksrad" element={<WheelPage settings={settings} />} />
             <Route path="/held" element={<HeroPage />} />
+            <Route path="/fingerabdruck" element={<FingerprintPage settings={settings} />} />
             <Route path="/truhen" element={<ChestsPage settings={settings} />} />
             <Route path="/workout" element={<WorkoutRoute settings={settings} />} />
             <Route path="/workout/fertig/:id" element={<Summary settings={settings} />} />

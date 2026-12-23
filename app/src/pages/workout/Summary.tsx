@@ -8,7 +8,11 @@ import { describeItem } from '../../game/rewards'
 import { loadStatPoints } from '../../db/history'
 import { STAT_IDS, statValueExact } from '../../game/stats'
 import { KIND_LABEL, questTitle } from '../../lib/questText'
+import { CARD_BY_ID } from '../../config/draft'
 import { getExercise } from '../../config/exercises'
+import { DraftCardFace } from '../../ui/DraftCardFace'
+import { bestByExercise, buildPrint } from '../../game/fingerprint'
+import { PrintImage } from '../../ui/PrintGlyph'
 import { db } from '../../db/db'
 import type { PrType, Settings, SetRecord, WorkoutRecord, XpSource } from '../../db/types'
 import { useStreak } from '../../db/workouts'
@@ -84,6 +88,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
     return {
       w,
       sets: mine,
+      best: bestByExercise(upto),
       spins: await db.spins.where('workoutId').equals(id).toArray(),
       chests: await db.chests.where('workoutId').equals(id).toArray(),
       levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier), to: masteryOf(e, upto) })).filter((m) => m.to.level > m.from.level),
@@ -102,7 +107,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }, [id])
   if (!data) return null
 
-  const { w, sets, log, prev, profile, quests, badges, finds, gains, spins, chests, levelUps, goalHits } = data
+  const { w, sets, best, log, prev, profile, quests, badges, finds, gains, spins, chests, levelUps, goalHits } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -229,6 +234,28 @@ export function Summary({ settings: s }: { settings: Settings }) {
           <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/truhen')}>Zu den Truhen</button>
         </motion.section>
       ))}
+
+      {sets.some((x) => !x.warmup) && (
+        <motion.section className="card print-big" aria-label="Fingerabdruck dieser Einheit" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
+          <div className="eyebrow">Dein Fingerabdruck</div>
+          <PrintImage
+            print={buildPrint(id, sets, best, (e) => getExercise(e).group)}
+            size={240}
+            animate={!s.reduceMotion}
+            label="Fingerabdruck dieser Einheit: ein Ring je Übung, ein Bogen je Satz"
+          />
+          <button className="btn-ghost small" onClick={() => nav('/fingerabdruck')}>Alle ansehen</button>
+        </motion.section>
+      )}
+
+      {w.draft?.picked && CARD_BY_ID[w.draft.picked] && (
+        <motion.section className="section" aria-label="Deine Karte" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.42 }}>
+          <DraftCardFace
+            card={CARD_BY_ID[w.draft.picked]}
+            label={w.draft.played ? (spins.some((x) => x.source === 'workout') ? 'Gespielt · füllt die Glücksleiste' : 'Gespielt') : 'Diesmal nicht gespielt, völlig okay'}
+          />
+        </motion.section>
+      )}
 
       {spins.length > 0 && (
         <motion.section className="card spin-note" aria-label="Glücksrad" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>

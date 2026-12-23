@@ -112,6 +112,8 @@ export const LUCK = {
   perPlannedWorkout: 1,
   /** Zusatzpunkte für eine Rekord-Truhe */
   perChest: { wood: 1, silver: 2, gold: 3 },
+  /** Zusatzpunkt, wenn die gewählte Draft-Karte in einem Plan-Workout erfüllt wurde */
+  perCard: 1,
 } as const
 
 /** Jackpot-Rad: bei diesen Leveln gibt es einmalig ein Sammelstück und eine Goldtruhe. */
