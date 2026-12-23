@@ -145,6 +145,6 @@ und Belohnungen gibt es nur für Plan-Einheiten.
 | Deck: Start mit 6 Karten, nach jedem Plan-Workout 1 aus 3 (neue Karte oder Verbesserung), verzichten erlaubt | Summary, `/run` | `config/draft.ts`, RUN |
 | Kartentypen Technik, Kraft, Fokus. Kombo: 3 erfüllte Karten eines Typs je Run-Woche (2 bei 2 Trainingstagen) = Truhe | `/run` | RUN.comboSize |
 | 7 Relikte, Auswahl zum Start und ab Woche 3 | `/run` | RELICS, RELIC_FX |
-| 9 Karten werden durch die ersten 4 geschafften Runs freigeschaltet | überall | `unlockAfter` |
+| 8 Karten werden durch die ersten 4 geschafften Runs freigeschaltet | überall | `unlockAfter` |
 
 Tabelle `runs` ab Datenbank-Version 9, im Backup enthalten. Später möglich: Wochenkarte mit Wegen wie bei Slay the Spire.
