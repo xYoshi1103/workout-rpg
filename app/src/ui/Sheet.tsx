@@ -2,14 +2,14 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, type ReactNode } from 'react'
 
 /** Einfaches Bottom-Sheet. Schliesst mit Escape oder Tipp auf den Hintergrund. */
-export function Sheet(props: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
-  const { open, onClose } = props
+export function Sheet(props: { open: boolean; title: string; onClose: () => void; children: ReactNode; /** Nur über die eigenen Knöpfe schließbar, nicht per Tipp daneben oder Escape */ locked?: boolean }) {
+  const { open, onClose, locked } = props
   useEffect(() => {
-    if (!open) return
+    if (!open || locked) return
     const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [open, onClose])
+  }, [open, onClose, locked])
 
   return (
     <AnimatePresence>
@@ -19,7 +19,7 @@ export function Sheet(props: { open: boolean; title: string; onClose: () => void
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onClose}
+          onClick={locked ? undefined : onClose}
         >
           <motion.div
             className="sheet"

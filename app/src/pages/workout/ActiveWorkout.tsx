@@ -539,7 +539,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         }}
       />
 
-      <Sheet open={choosing} title="Zieh deine Karte" onClose={() => void skipDraft(db, wid)}>
+      <Sheet open={choosing} locked title="Zieh deine Karte" onClose={() => void skipDraft(db, wid)}>
         <p className="muted" style={{ margin: 0 }}>
           Eine kleine Aufgabe für diese Einheit, ohne mehr Training. Wähle eine, du kannst es auch lassen.
         </p>
