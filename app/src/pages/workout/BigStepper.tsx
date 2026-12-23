@@ -16,14 +16,16 @@ export function BigStepper(props: {
   }
   return (
     <div className="card big-stepper">
-      <div className="eyebrow" style={{ textAlign: 'center' }}>{props.label}</div>
       <div className="big-row">
         <button type="button" className="big-btn" aria-label={`${props.label} verringern`} onClick={tap(props.onMinus)}>
           −
         </button>
         <div className="big-value" aria-live="polite" aria-label={`${props.label}: ${props.value} ${props.unit ?? ''}`}>
-          <span className="num" style={{ fontSize: props.big ? 56 : 44 }}>{props.value}</span>
-          {props.unit && <span className="muted unit">{props.unit}</span>}
+          <span className="eyebrow">{props.label}</span>
+          <span className="big-num">
+            <span className="num" style={{ fontSize: props.big ? 48 : 40 }}>{props.value}</span>
+            {props.unit && <span className="muted unit">{props.unit}</span>}
+          </span>
         </div>
         <button type="button" className="big-btn" aria-label={`${props.label} erhöhen`} onClick={tap(props.onPlus)}>
           +

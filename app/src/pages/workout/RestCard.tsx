@@ -17,7 +17,6 @@ export function RestCard(props: {
   onAdd: () => void
   haptics: boolean
   sound: boolean
-  oneRm?: string
 }) {
   const { rest, haptics, sound } = props
   const [now, setNow] = useState(() => Date.now())
@@ -43,20 +42,19 @@ export function RestCard(props: {
   const active = !!rest && !finished
   return (
     <div className="card rest-card">
-      <Ring progress={rest ? remaining / rest.total : 0} size={84} stroke={9} color="var(--cyan)" fontSize={26}>
+      <Ring progress={rest ? remaining / rest.total : 0} size={52} stroke={6} color="var(--cyan)" fontSize={16}>
         {active ? remaining : finished ? '✓' : '–'}
       </Ring>
       <div className="rest-info">
-        <div className="eyebrow">{active ? 'Pause' : finished ? 'Weiter geht\u2019s' : 'Bereit'}</div>
-        {active && rest?.note && <div className="muted">Empfohlen: {rest.note}</div>}
-        {props.oneRm && <div className="muted">Geschätztes 1RM: {props.oneRm}</div>}
-        {active && (
-          <div className="rest-actions">
-            <button type="button" className="btn-ghost small" onClick={props.onAdd}>+15 s</button>
-            <button type="button" className="btn-ghost small" onClick={props.onSkip}>Überspringen</button>
-          </div>
-        )}
+        <strong>{active ? 'Pause' : 'Weiter geht\u2019s'}</strong>
+        {active && rest?.note && <span className="muted">{rest.note}</span>}
       </div>
+      {active && (
+        <div className="rest-actions">
+          <button type="button" className="btn-ghost small" onClick={props.onAdd}>+15 s</button>
+          <button type="button" className="btn-ghost small" aria-label="Pause überspringen" onClick={props.onSkip}>Los</button>
+        </div>
+      )}
     </div>
   )
 }

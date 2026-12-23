@@ -146,6 +146,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [hint, setHint] = useState<string | null>(null)
   const [rest, setRest] = useState<RestState | null>(null)
   const [picker, setPicker] = useState(false)
+  const [panel, setPanel] = useState<'status' | 'sets' | null>(null)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [flash, setFlash] = useState(0)
@@ -231,6 +232,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exId, lightNow])
 
+  const lastTime = history && exId ? lastSessionSets(history, wid) : []
+  const setLine = (x: SetRecord) => {
+    if (x.distanceKm) return `${fmt(kmToDisplay(x.distanceKm, s.distanceUnit))} ${s.distanceUnit} · ${formatClock(x.durationSec ?? 0)} · ${formatPace(paceSecPerKm(x.durationSec ?? 0, x.distanceKm), s.distanceUnit)}`
+    return `${setText(x, x.exerciseId)}${typeof x.rir === 'number' ? ` · ${x.rir >= PROGRESSION.maxRir ? '4+' : x.rir} im Tank` : ''}`
+  }
   const exSets = sets.filter((x) => x.exerciseId === exId)
   const working = sets.filter((x) => !x.warmup)
   const totalVolume = working.reduce((a, x) => a + setVolume(x.weightKg, x.reps), 0)
@@ -331,8 +337,76 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
 
   const runBoss = run?.moment.phase === 'boss' && ex && run.run.bossExerciseId === ex.id ? bossTarget(run.run.startBest, stepInKg(ex.stepKg, s.weightUnit)) : null
 
+  const bossSet = runBoss && workTarget?.weightKg === runBoss.weightKg && workTarget.reps === runBoss.reps
+  const tip = bossSet && runBoss ? `Boss-Satz eingestellt: ${formatWeight(runBoss.weightKg, s.weightUnit)} × ${runBoss.reps}` : hint
+  const noWork = exSets.every((x) => x.warmup)
+  const adjustText = adjust === 'ask'
+    ? 'Tippe vor dem Abschließen auf „Noch im Tank“, dann passt sich der nächste Satz an.'
+    : adjust && ex ? `Nächster Satz: ${setText(adjust, ex.id)} · ${ADJUST_NOTE[adjust.kind]}` : null
+
+  /** Genau eine Hinweiszeile, das Wichtigste zuerst. */
+  const coach: { title: string; small?: string | null; action?: { label: string; run: () => void } } | null =
+    !ex || isRun
+      ? null
+      : runBoss && run?.outcome === 'won'
+        ? { title: 'Boss besiegt!', small: 'Beende dein Workout und schließe danach den Run ab.' }
+        : runBoss && !bossSet
+          ? {
+              title: `Boss: ${formatWeight(runBoss.weightKg, s.weightUnit)} × ${runBoss.reps} schlägt dein altes Ich`,
+              small: (!noWork && adjustText) || 'Nur sauber und gut aufgewärmt. Fühlt es sich heute nicht gut an, lass es.',
+              action: {
+                label: 'Einstellen',
+                run: () => {
+                  setWarmup(false)
+                  setWeightKg(runBoss.weightKg)
+                  setReps(runBoss.reps)
+                  setWorkTarget(runBoss)
+                },
+              },
+            }
+          : warmup
+            ? workTarget && { title: `Danach weiter mit ${setText(workTarget, ex.id)}` }
+            : warmNext
+              ? {
+                  title: `Aufwärmen ${warmDone + 1} von ${warmSteps.length}: ${formatWeight(warmNext.weightKg, s.weightUnit)} × ${warmNext.reps}`,
+                  small: tip,
+                  action: {
+                    label: 'Laden',
+                    run: () => {
+                      setWarmup(true)
+                      setWeightKg(warmNext.weightKg)
+                      setReps(warmNext.reps)
+                    },
+                  },
+                }
+              : !noWork
+                ? adjustText ? { title: adjustText } : null
+                : tip
+                  ? { title: tip, action: stall ? { label: 'Tipps', run: () => setPanel('sets') } : undefined }
+                  : null
+
+  const cardBanner = myCard && (
+    <section className="card draft-banner" style={{ '--rar': RARITY[myCard.rarity].color } as React.CSSProperties} aria-label="Deine Karte">
+      <div>
+        <div className="eyebrow" style={{ color: 'var(--rar)' }}>Deine Karte</div>
+        <strong>{myCard.name}</strong>
+        <div className="muted" style={{ fontSize: 14 }}>{myCard.text}</div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={!!draft?.played}
+        className={`chip ${draft?.played ? 'on' : ''}`}
+        onClick={() => void setCardPlayed(db, wid, !draft?.played)}
+      >
+        {draft?.played ? 'Erfüllt ✓' : 'Erfüllt?'}
+      </button>
+    </section>
+  )
+  const lv = levelFromXp(profile?.xp ?? 0)
+
   return (
-    <div className="app">
+    <div className="app wk">
       <div className="workout-top">
         <header className="header">
           <div>
@@ -345,93 +419,60 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             {ex && (
               <button className="icon-btn small" aria-label="Übung ersetzen" onClick={() => setSwap(true)}>⇄</button>
             )}
-            <span className="num" style={{ color: 'var(--cyan)', fontSize: 24 }} aria-label="Trainingsdauer">
+            <span className="num" style={{ color: 'var(--cyan)', fontSize: 22 }} aria-label="Trainingsdauer">
               {formatClock(elapsed)}
             </span>
           </div>
         </header>
-        {profile && <XpBar xp={profile.xp} />}
-        {boss && <BossBar boss={boss} hit={hit} />}
+
+        {count > 0 && (
+          <nav className="segments" aria-label="Übungen">
+            {workout.exerciseIds.map((id, k) => {
+              const done = sets.some((x) => x.exerciseId === id && !x.warmup)
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={`${getExercise(id).name}${done ? ' (erledigt)' : ''}`}
+                  aria-current={k === i}
+                  className={`seg ${k === i ? 'now' : done ? 'done' : ''}`}
+                  onClick={() => { setIdx(k); setRest(null) }}
+                />
+              )
+            })}
+          </nav>
+        )}
+
+        <button type="button" className="wk-status" aria-label="Level, Boss und Karte ansehen" onClick={() => setPanel('status')}>
+          <span className="num">Lv {lv.level}</span>
+          <span className="bar xp"><motion.div initial={false} animate={{ width: `${lv.progress * 100}%` }} transition={{ duration: 0.6 }} /></span>
+          {boss && (
+            <>
+              <span className="num" style={{ color: 'var(--pink)' }}>Boss</span>
+              <span className="bar boss"><motion.div initial={false} animate={{ width: `${boss.hpPercent}%` }} transition={{ duration: 0.5 }} /></span>
+            </>
+          )}
+          {myCard && <span className={`wk-card ${draft?.played ? 'on' : ''}`}>{draft?.played ? '✓ ' : ''}{myCard.name}</span>}
+          <span aria-hidden="true" className="muted">›</span>
+          <AnimatePresence>
+            {hit && (
+              <motion.span
+                key={hit.id}
+                className="boss-hit"
+                aria-hidden="true"
+                initial={{ opacity: 0, y: 4, scale: 0.8 }}
+                animate={{ opacity: [0, 1, 1, 0], y: -12, scale: 1 }}
+                transition={{ duration: 1.1 }}
+              >
+                −{hit.text}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </button>
       </div>
 
-      {count > 0 && (
-        <nav className="segments" aria-label="Übungen">
-          {workout.exerciseIds.map((id, k) => {
-            const done = sets.some((x) => x.exerciseId === id && !x.warmup)
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-label={`${getExercise(id).name}${done ? ' (erledigt)' : ''}`}
-                aria-current={k === i}
-                className={`seg ${k === i ? 'now' : done ? 'done' : ''}`}
-                onClick={() => { setIdx(k); setRest(null) }}
-              />
-            )
-          })}
-        </nav>
-      )}
-
-      {run && !isRun && (
-        <div className="run-line">
-          <strong>Run · Woche {run.moment.week}</strong> {run.moment.text}
-        </div>
-      )}
-
-      {run && runBoss && ex && (
-        <section className="card run-boss" aria-label="Run-Boss">
-          <div className="card-row">
-            <span className="eyebrow" style={{ color: 'var(--pink)' }}>Boss · Dein altes Ich</span>
-            <span className="num">{run.outcome === 'won' ? 'Besiegt!' : `${bossHp(run.score, run.run.startBest)} LP`}</span>
-          </div>
-          <div className="bar boss slim" role="progressbar" aria-valuenow={bossHp(run.score, run.run.startBest)} aria-valuemin={0} aria-valuemax={100} aria-label="Lebenspunkte des Run-Bosses">
-            <motion.div initial={false} animate={{ width: `${bossHp(run.score, run.run.startBest)}%` }} transition={{ duration: 0.6 }} />
-          </div>
-          {run.outcome === 'won' ? (
-            <div className="muted" style={{ fontSize: 14 }}>Du bist stärker als beim Start. Beende dein Workout und schließe den Run ab.</div>
-          ) : (
-            <div className="card-row">
-              <span className="muted" style={{ fontSize: 14 }}>
-                Siegsatz: <strong style={{ color: 'var(--text)' }}>{formatWeight(runBoss.weightKg, s.weightUnit)} × {runBoss.reps}</strong>. Nur sauber und gut aufgewärmt. Fühlt es sich heute nicht gut an, lass es.
-              </span>
-              <button
-                type="button"
-                className="btn-ghost small"
-                onClick={() => {
-                  setWarmup(false)
-                  setWeightKg(runBoss.weightKg)
-                  setReps(runBoss.reps)
-                  setWorkTarget(runBoss)
-                }}
-              >
-                Einstellen
-              </button>
-            </div>
-          )}
-        </section>
-      )}
-
-      {myCard && (
-        <section className="card draft-banner" style={{ '--rar': RARITY[myCard.rarity].color } as React.CSSProperties} aria-label="Deine Karte">
-          <div>
-            <div className="eyebrow" style={{ color: 'var(--rar)' }}>Deine Karte · {RARITY[myCard.rarity].name}</div>
-            <strong>{myCard.name}</strong>
-            <div className="muted" style={{ fontSize: 14 }}>{myCard.text}</div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={!!draft?.played}
-            className={`chip ${draft?.played ? 'on' : ''}`}
-            onClick={() => void setCardPlayed(db, wid, !draft?.played)}
-          >
-            {draft?.played ? 'Erfüllt ✓' : 'Erfüllt?'}
-          </button>
-        </section>
-      )}
-
       {workout.comebackMult && workout.comebackMult > 1 && sets.length === 0 && (
-        <div className="preview">Schön, dass du wieder da bist! Du bekommst heute einen Wiederkehrer-Bonus auf alle XP. Steig ruhig leichter ein.</div>
+        <div className="preview">Schön, dass du wieder da bist! Heute gibt es einen Bonus auf alle XP. Steig ruhig leichter ein.</div>
       )}
 
       {!ex ? (
@@ -441,40 +482,24 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         </div>
       ) : (
         <>
-          <section key={exId} className="card sets-card" aria-label="Sätze dieser Übung">
-            <AnimatePresence initial={false}>
-              {exSets.map((x, k) => (
-                <motion.div
-                  key={x.id}
-                  className="set-row"
-                  initial={{ opacity: 0, x: -16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, height: 0 }}
-                  layout
-                >
-                  <span className={x.warmup ? 'muted' : 'logged'}>
-                    {x.warmup ? 'Aufwärmen' : `${isRun ? 'Lauf' : 'Satz'} ${exSets.slice(0, k + 1).filter((y) => !y.warmup).length}`} ·{' '}
-                    {isRun
-                      ? `${fmt(kmToDisplay(x.distanceKm ?? 0, s.distanceUnit))} ${s.distanceUnit} · ${formatClock(x.durationSec ?? 0)} · ${formatPace(paceSecPerKm(x.durationSec ?? 0, x.distanceKm ?? 0), s.distanceUnit)}`
-                      : setText(x, x.exerciseId)}
-                    {typeof x.rir === 'number' && !isRun && <span className="muted"> · {x.rir >= PROGRESSION.maxRir ? '4+' : x.rir} im Tank</span>}
-                    {!!x.prs?.length && <span className="pr-tag">PR</span>}
-                  </span>
-                  <button type="button" className="del" aria-label="Satz löschen" onClick={() => void deleteSet(x.id!)}>✕</button>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-            <div className="set-row current">
-              <span style={{ color: 'var(--violet)', fontWeight: 700 }}>
-                {isRun ? `Lauf ${nextSetNo}` : warmup ? 'Aufwärmsatz' : `Satz ${nextSetNo}`} · läuft
+          <div className="wk-sets">
+            <button type="button" className="wk-setsbtn" onClick={() => setPanel('sets')} aria-label="Sätze dieser Übung ansehen">
+              <strong>{isRun ? `Lauf ${nextSetNo}` : warmup ? 'Aufwärmsatz' : `Satz ${nextSetNo}`}</strong>
+              <span className="muted">
+                {exSets.length === 0
+                  ? 'Letztes Mal ansehen'
+                  : isRun
+                    ? `${exSets.length} gespeichert`
+                    : exSets.slice(-2).map((x) => `${x.warmup ? 'A ' : ''}${setText(x, x.exerciseId)}`).join(' · ')}
               </span>
-              {!isRun && (
-                <button type="button" role="switch" aria-checked={warmup} className={`chip ${warmup ? 'on' : ''}`} onClick={() => setWarmup(!warmup)}>
-                  Aufwärmen
-                </button>
-              )}
-            </div>
-          </section>
+              <span aria-hidden="true" className="muted">›</span>
+            </button>
+            {!isRun && (
+              <button type="button" role="switch" aria-checked={warmup} className={`chip ${warmup ? 'on' : ''}`} onClick={() => setWarmup(!warmup)}>
+                Aufwärmen
+              </button>
+            )}
+          </div>
 
           {isRun ? (
             <>
@@ -500,12 +525,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             </>
           ) : (
             <>
-              {hint && exSets.every((x) => x.warmup) && <div className="preview">{hint}</div>}
-              {adjust && exSets.some((x) => !x.warmup) && (
-                <div className="preview" role="status">
-                  {adjust === 'ask'
-                    ? 'Tippe vor dem Abschließen auf „Noch im Tank“, dann stellt die App den nächsten Satz passend ein.'
-                    : `Nächster Satz: ${setText(adjust, ex.id)} · ${ADJUST_NOTE[adjust.kind]}`}
+              {coach && (
+                <div className="preview wk-coach" role="status">
+                  <span>
+                    {coach.title}
+                    {coach.small && <small>{coach.small}</small>}
+                  </span>
+                  {coach.action && <button type="button" className="btn-ghost small" onClick={coach.action.run}>{coach.action.label}</button>}
                 </div>
               )}
               {(ex.stepKg > 0 || weightKg > 0) && (
@@ -527,42 +553,18 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                 onMinus={() => setReps(Math.max(repStep, reps - repStep))}
                 onPlus={() => setReps(Math.min(ex.timed ? 600 : 99, reps + repStep))}
               />
-              {warmNext && !warmup && (
-                <div className="card warm-card">
-                  <div>
-                    <div className="eyebrow">Aufwärmen {warmDone + 1} von {warmSteps.length}</div>
-                    <strong>{formatWeight(warmNext.weightKg, s.weightUnit)} × {warmNext.reps}</strong>
-                    <div className="muted" style={{ fontSize: 13 }}>Leichte Sätze vor dem Arbeitsgewicht schützen die Gelenke.</div>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-ghost small"
-                    onClick={() => {
-                      setWarmup(true)
-                      setWeightKg(warmNext.weightKg)
-                      setReps(warmNext.reps)
-                    }}
-                  >
-                    Laden
-                  </button>
-                </div>
-              )}
               {!warmup && <EffortPicker value={rir} onChange={setRir} />}
-              {stall && exSets.length === 0 && (
-                <div className="preview stall" role="status">
-                  <strong>{stall.sessions} Einheiten ohne neue Bestleistung.</strong> Das ist normal. Probier: eine Minute länger Pause, eine leichte Woche (Deload),
-                  oder tausche die Übung mit ⇄ gegen eine Variante. Guter Schlaf und genug Essen zählen genauso.
-                </div>
+              {rest ? (
+                <RestCard
+                  rest={rest}
+                  haptics={s.haptics}
+                  sound={s.sound}
+                  onSkip={() => setRest(null)}
+                  onAdd={() => setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 })}
+                />
+              ) : (
+                ghost && !warmup && !lightNow && <GhostChip ghost={ghost} weightKg={weightKg} reps={reps} s={s} timed={!!ex.timed} />
               )}
-              {ghost && !warmup && !lightNow && <GhostChip ghost={ghost} weightKg={weightKg} reps={reps} s={s} timed={!!ex.timed} />}
-              <RestCard
-                rest={rest}
-                haptics={s.haptics}
-                sound={s.sound}
-                oneRm={oneRm}
-                onSkip={() => setRest(null)}
-                onAdd={() => rest && setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 })}
-              />
             </>
           )}
         </>
@@ -651,12 +653,58 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         <button className="btn-ghost" onClick={() => void skipDraft(db, wid)}>Ohne Karte starten</button>
       </Sheet>
 
+      <Sheet open={panel === 'status'} title="Stand" onClose={() => setPanel(null)}>
+        {profile && <XpBar xp={profile.xp} />}
+        {boss && <BossBar boss={boss} hit={null} />}
+        {run && (
+          <div className="run-line" style={{ padding: 0 }}>
+            <strong>Run · Woche {run.moment.week}</strong> {run.moment.text}
+            {runBoss && ` Der Boss hat noch ${bossHp(run.score, run.run.startBest)} LP.`}
+          </div>
+        )}
+        {cardBanner}
+        <button className="btn-ghost" onClick={() => setPanel(null)}>Schließen</button>
+      </Sheet>
+
+      <Sheet open={panel === 'sets' && !!ex} title={ex?.name ?? ''} onClose={() => setPanel(null)}>
+        <section aria-label="Sätze dieser Übung">
+          <div className="eyebrow">Heute</div>
+          {exSets.length === 0 && <div className="muted" style={{ marginTop: 6 }}>Noch kein Satz.</div>}
+          {exSets.map((x, k) => (
+            <div key={x.id} className="set-row">
+              <span className={x.warmup ? 'muted' : 'logged'}>
+                {x.warmup ? 'Aufwärmen' : `${isRun ? 'Lauf' : 'Satz'} ${exSets.slice(0, k + 1).filter((y) => !y.warmup).length}`} · {setLine(x)}
+                {!!x.prs?.length && <span className="pr-tag">PR</span>}
+              </span>
+              <button type="button" className="del" aria-label="Satz löschen" onClick={() => void deleteSet(x.id!)}>✕</button>
+            </div>
+          ))}
+        </section>
+        {lastTime.length > 0 && (
+          <section aria-label="Letztes Mal">
+            <div className="eyebrow">Letztes Mal</div>
+            {lastTime.map((x, k) => (
+              <div key={x.id} className="set-row"><span className="muted">{isRun ? 'Lauf' : 'Satz'} {k + 1} · {setLine(x)}</span></div>
+            ))}
+          </section>
+        )}
+        {oneRm && <div className="muted">Geschätztes 1RM mit der aktuellen Einstellung: {oneRm}</div>}
+        {stall && (
+          <div className="preview stall">
+            <strong>{stall.sessions} Einheiten ohne neue Bestleistung.</strong> Das ist normal. Probier: eine Minute länger Pause, eine leichte Woche (Deload),
+            oder tausche die Übung mit ⇄ gegen eine Variante. Guter Schlaf und genug Essen zählen genauso.
+          </div>
+        )}
+        <button className="btn-ghost" onClick={() => setPanel(null)}>Schließen</button>
+      </Sheet>
+
       <Sheet open={confirmEnd} title="Workout beenden?" onClose={() => setConfirmEnd(false)}>
         <p className="muted" style={{ margin: 0 }}>
           {sets.length === 0
             ? 'Du hast noch keinen Satz geloggt. Das Workout wird verworfen.'
-            : `${working.length} Arbeitssätze · ${formatVolume(totalVolume, s.weightUnit)} Volumen · ${formatClock(elapsed)}`}
+            : `${working.length} ${working.length === 1 ? 'Arbeitssatz' : 'Arbeitssätze'} · ${formatVolume(totalVolume, s.weightUnit)} Volumen · ${formatClock(elapsed)}`}
         </p>
+        {sets.length > 0 && cardBanner}
         <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => void onFinish()}>
           {sets.length === 0 ? 'Verwerfen' : 'Workout beenden'}
         </button>

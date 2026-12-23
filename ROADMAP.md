@@ -156,3 +156,13 @@ Tabelle `runs` ab Datenbank-Version 9, im Backup enthalten. Später möglich: Wo
 | Nach jedem Arbeitssatz wird der nächste eingestellt (Wiederholungen + "Noch im Tank"). Höchstens 10 % je Satz, mindestens eine Stufe. Nicht in leichten Wochen und bei Zeitübungen | Workout, `game/autoreg.ts` | AUTOREG |
 | Aufbauwochen im Run: Startvorschlag passt zum Tank-Ziel der Woche | Workout | RUN.weeks |
 | "Noch im Tank" wird nach jedem Satz neu abgefragt. Ohne Angabe bleibt das Gewicht, außer bei zu wenigen Wiederholungen | Workout | |
+
+## Phase 15: Workout auf einem Bildschirm
+
+| Neu | Wo |
+|---|---|
+| Gewicht, Wiederholungen, Tank und Pause ohne Scrollen (geprüft ab 360 × 640) | Workout |
+| Level, Boss und Karte als schmale Zeile, Antippen zeigt alles | Workout |
+| Genau eine Hinweiszeile (Boss, Aufwärmen, nächster Satz, Vorschlag) | Workout |
+| Sätze von heute und vom letzten Mal per Antippen der Satz-Zeile, dort auch löschen | Workout |
+| Karte bestätigen auch beim Beenden | Workout |

@@ -223,19 +223,21 @@ h2 { font-size: 22px; }
   border: 1.5px solid var(--line); color: var(--muted); font-weight: 600; font-size: 14px;
 }
 .chip.on { border-color: var(--cyan); color: var(--cyan); background: rgba(34, 211, 238, 0.1); }
-.big-stepper { padding: 10px 14px 12px; }
-.big-row { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 6px; margin-top: 4px; }
+.big-stepper { padding: 8px 12px; }
+.big-row { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 6px; }
 .big-btn {
   height: 64px; border-radius: 20px; background: var(--bg); border: 1.5px solid var(--line);
   font-size: 40px; font-weight: 700; font-family: var(--font-head); line-height: 1;
 }
 .big-btn:active { transform: scale(0.94); border-color: var(--lime); }
-.big-value { text-align: center; display: flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 0; }
+.big-value { text-align: center; display: grid; justify-items: center; min-width: 0; }
+.big-value .eyebrow { font-size: 11px; }
+.big-num { display: inline-flex; align-items: baseline; gap: 6px; }
 .big-value .num { font-weight: 500; line-height: 1.1; }
 .big-value .unit { font-size: 16px; }
-.rest-card { display: flex; align-items: center; gap: 18px; padding: 14px 18px; }
-.rest-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.rest-actions { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.rest-card { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 18px; }
+.rest-info { flex: 1; display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+.rest-actions { display: flex; gap: 6px; flex: none; }
 .btn-ghost.small { min-height: 44px; padding: 0 14px; font-size: 14px; border-radius: 14px; }
 .two-btns { display: flex; gap: 8px; }
 .two-btns .btn-ghost { flex: 1; padding: 0 8px; }
@@ -719,3 +721,46 @@ h2 { font-size: 22px; }
 .deck-row { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
 .deck-row:first-of-type { border-top: 0; }
 .draft-banner .chip { flex: none; white-space: nowrap; }
+
+/* Phase 15: Workout auf einem Bildschirm */
+.app.wk { gap: 10px; min-height: 100vh; min-height: 100dvh; padding-top: calc(14px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.wk .workout-top { margin-top: calc(-14px - env(safe-area-inset-top)); padding: calc(14px + env(safe-area-inset-top)) 20px 4px; }
+.wk .header h1 { font-size: 23px; }
+.wk .header .eyebrow { font-size: 12px; letter-spacing: 0.1em; }
+.wk-status { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--text); font-size: 13px; font-weight: 700; text-align: left; }
+.wk-status .bar { flex: 1 1 0; min-width: 24px; height: 7px; }
+.wk-status .bar > div { height: 100%; }
+.wk-card { max-width: 42%; padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--cyan); color: var(--cyan); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-card.on { border-color: var(--lime); color: var(--lime); }
+.wk-sets { display: flex; align-items: center; gap: 8px; }
+.wk-setsbtn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; background: transparent; border: 0; color: var(--text); text-align: left; }
+.wk-setsbtn strong { color: var(--violet); white-space: nowrap; }
+.wk-setsbtn .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-sets .chip { flex: none; }
+.wk-coach { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; min-height: 44px; }
+.wk-coach small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.wk-coach .btn-ghost { flex: none; }
+.wk .effort .eyebrow { font-size: 11px; letter-spacing: 0.06em; }
+.wk .ghost-chip { padding: 8px 12px; font-size: 13px; }
+.wk .footer-actions { padding-top: 8px; gap: 8px; }
+.wk .btn-primary { min-height: 58px; font-size: 18px; }
+.wk .two-btns .btn-ghost { min-height: 44px; }
+@media (max-height: 780px) {
+  .app.wk { gap: 7px; }
+  .wk .big-btn { height: 48px; border-radius: 16px; font-size: 32px; }
+  .wk .big-stepper { padding: 5px 12px; }
+  .wk .segments { margin: -9px 0; }
+  .wk .wk-status { margin-bottom: -6px; }
+  .wk .btn-primary { min-height: 52px; }
+  .wk .rest-card { padding: 4px 12px; }
+  .wk .footer-actions { padding-top: 4px; gap: 6px; }
+  .app.wk, .app.wk .workout-top { padding-top: calc(8px + env(safe-area-inset-top)); }
+  .app.wk .workout-top { margin-top: calc(-8px - env(safe-area-inset-top)); }
+  .app.wk { padding-bottom: env(safe-area-inset-bottom); }
+  .wk .big-num .num { font-size: 38px !important; }
+}
+@media (min-height: 880px) {
+  .wk .big-row { grid-template-columns: 76px 1fr 76px; }
+  .wk .big-btn { height: 76px; }
+  .wk .big-num .num { font-size: 58px !important; }
+}
