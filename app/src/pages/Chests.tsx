@@ -191,7 +191,7 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
             Mehrtraining füllt sie nicht und nichts davon verfällt.
           </span>
           <span className="muted" style={{ fontSize: 13 }}>
-            Dazu gibt es eine Holztruhe für jede Ziel-Etappe und für jeden besiegten Mini-Boss, und eine Goldtruhe bei Level 25, 50, 75 und 100.
+            Dazu gibt es eine Holztruhe für jede Ziel-Etappe und für jeden besiegten Mini-Boss, und eine Goldtruhe bei Level 25, 50, 75 und 100. Im Run bringen Kombos und der Abschluss weitere Truhen.
           </span>
           <span className="muted" style={{ fontSize: 13 }}>
             Es gibt höchstens eine Rekord-Truhe je geplantem Workout. Der erste Satz einer Übung zählt nicht als Rekord.

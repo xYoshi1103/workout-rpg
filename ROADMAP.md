@@ -131,3 +131,20 @@ Das Rad brachte dem Training nichts, die Talente drehten sich fast nur ums Rad. 
 | Ziel-Etappen und besiegter Mini-Boss geben je eine Holztruhe | `CHEST_ORIGIN` |
 | Meilenstein-Jackpot (Level 25, 50, 75, 100) ist eine Goldtruhe | MILESTONES |
 | Planeinheiten tragen `planned` selbst, alte Dreh-Einträge zählen für die Glücksleiste weiter | `luckState` |
+
+## Phase 13: Runs
+
+Ein Run ist ein Trainingsblock von 5 Wochen: 3 Aufbau, 1 leicht, 1 Boss. Er endet nie mit einer Strafe, gibt keine XP,
+und Belohnungen gibt es nur für Plan-Einheiten.
+
+| Neu | Wo | Zahlen in |
+|---|---|---|
+| Run starten mit Boss-Übung. Boss = eigene Bestleistung (1RM, letzte 12 Wochen) zum Start | `/run` | RUN |
+| Woche 4 ist automatisch eine leichte Woche (`profile.deloads` mit `run`) | Workout, Dashboard | RUN.weeks, DELOAD |
+| Boss-Woche: Siegsatz mit 5 Wiederholungen, kein Einzelversuch. Truhe: besiegt Gold, herausgefordert Silber, sonst Holz (ab 5 Einheiten) | Workout, `/run` | RUN |
+| Deck: Start mit 6 Karten, nach jedem Plan-Workout 1 aus 3 (neue Karte oder Verbesserung), verzichten erlaubt | Summary, `/run` | `config/draft.ts`, RUN |
+| Kartentypen Technik, Kraft, Fokus. Kombo: 3 erfüllte Karten eines Typs je Run-Woche (2 bei 2 Trainingstagen) = Truhe | `/run` | RUN.comboSize |
+| 7 Relikte, Auswahl zum Start und ab Woche 3 | `/run` | RELICS, RELIC_FX |
+| 9 Karten werden durch die ersten 4 geschafften Runs freigeschaltet | überall | `unlockAfter` |
+
+Tabelle `runs` ab Datenbank-Version 9, im Backup enthalten. Später möglich: Wochenkarte mit Wegen wie bei Slay the Spire.

@@ -46,7 +46,7 @@ export interface Profile {
   /** Deload-Hinweis ist bis zu diesem Tag (Tageszahl) ausgeblendet */
   deloadSnoozeDay?: number
   /** Leichte Wochen (Tageszahlen, inklusive). Ihre Einheiten zählen nicht für Vorschläge. */
-  deloads?: Array<{ from: number; to: number }>
+  deloads?: Array<{ from: number; to: number; run?: number }>
   /** Höchstes je erreichtes Level (bleibt nach Prestige) */
   maxLevel?: number
 }
@@ -86,6 +86,44 @@ export interface DraftState {
   skipped?: boolean
   /** Von dir bestätigt: Karte erfüllt */
   played?: boolean
+  /** Punkte für die Glücksleiste, beim Wählen festgelegt (fehlt = 1) */
+  points?: number
+  /** Relikt Zweiter Blick: schon neu gezogen */
+  redrawn?: boolean
+}
+
+export interface DeckCard {
+  id: string
+  /** Verbessert: füllt die Glücksleiste stärker */
+  plus?: boolean
+}
+
+export interface RunResult {
+  workouts: number
+  cards: number
+  combos: number
+  bossScore: number
+  outcome: 'none' | 'stood' | 'won'
+  /** Neu freigeschaltete Karten */
+  unlocked: string[]
+}
+
+/** Ein Run: 5 Wochen Trainingsblock ab startDay. Ohne endedDay läuft er noch. */
+export interface RunRecord {
+  id?: number
+  startDay: number
+  /** Übung des Bosses und deine Bestleistung (geschätztes 1RM) beim Start */
+  bossExerciseId: string
+  startBest: number
+  deck: DeckCard[]
+  relics: string[]
+  /** Ein Eintrag je Relikt-Woche */
+  relicOffers: Array<{ offer: string[]; picked?: string }>
+  /** Belohnungen nach Plan-Workouts. done = gewählte Möglichkeit, '' = verzichtet */
+  rewards: Array<{ workoutId: number; offer: string[]; done?: string }>
+  endedDay?: number
+  abandoned?: boolean
+  result?: RunResult
 }
 
 /** Ein Satz (Gym) oder ein Lauf (Distanz + Zeit). Gewicht immer in kg gespeichert. */
@@ -182,7 +220,7 @@ export interface ChestRecord {
   /** Anteil, um den die Bestleistung stieg */
   improvement: number
   /** Woher die Truhe kommt (fehlt = Rekord) */
-  origin?: 'luck' | 'milestone' | 'goal' | 'mini' | 'spin'
+  origin?: 'luck' | 'milestone' | 'goal' | 'mini' | 'spin' | 'run' | 'combo'
   openedAt?: number
   /** Funde: 'shine:<Übung>', Sammelstück oder 'freeze' */
   loot?: string[]

@@ -11,6 +11,7 @@ import { KIND_LABEL, questTitle } from '../../lib/questText'
 import { CARD_BY_ID } from '../../config/draft'
 import { getExercise } from '../../config/exercises'
 import { DraftCardFace } from '../../ui/DraftCardFace'
+import { RunReward } from '../../ui/RunReward'
 import { bestByExercise, buildPrint } from '../../game/fingerprint'
 import { PrintImage } from '../../ui/PrintGlyph'
 import { db } from '../../db/db'
@@ -102,12 +103,13 @@ export function Summary({ settings: s }: { settings: Settings }) {
       finds: await db.unlocks.where('workoutId').equals(id).toArray(),
       gains: await statGains(db, id),
       profile: await db.profile.get('main'),
+      run: (await db.runs.toArray()).find((r) => r.endedDay == null && r.rewards.some((x) => x.workoutId === id)),
       prev: prev ? totals(prev, await setsOf(prev.id!)) : null,
     }
   }, [id])
   if (!data) return null
 
-  const { w, sets, best, log, prev, profile, quests, badges, finds, gains, spins, chests, levelUps, goalHits } = data
+  const { w, sets, best, log, prev, profile, quests, badges, finds, gains, spins, chests, levelUps, goalHits, run } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -223,6 +225,8 @@ export function Summary({ settings: s }: { settings: Settings }) {
           )}
         </section>
       )}
+
+      {run && <RunReward run={run} workoutId={id} />}
 
       {chests.map((chest) => (
         <motion.section key={chest.id} className="card spin-note" aria-label="Truhe" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>

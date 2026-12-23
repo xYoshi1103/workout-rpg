@@ -6,7 +6,10 @@ import { evaluateSet } from '../../db/progress'
 import { DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
 import { CARD_BY_ID, RARITY } from '../../config/draft'
 import { db } from '../../db/db'
-import { ensureDraft, pickCard, setCardPlayed, skipDraft } from '../../db/draft'
+import { ensureDraft, pickCard, redrawOffer, setCardPlayed, skipDraft } from '../../db/draft'
+import { activeRun, useRun } from '../../db/run'
+import { RELIC_FX } from '../../config/run'
+import { bossHp, bossTarget, withPatience } from '../../game/run'
 import { DraftCardFace } from '../../ui/DraftCardFace'
 import { lightWorkoutIds } from '../../db/insights'
 import { dayNumber } from '../../lib/date'
@@ -26,7 +29,7 @@ import { epley1RM, paceSecPerKm, setVolume } from '../../game/strength'
 import { detectStall, suggestNext } from '../../game/suggest'
 import {
   displayToKm, formatClock, formatPace, formatVolume, formatWeight, fromDisplayWeight, fmt, kmToDisplay,
-  toDisplayWeight, weightStepDisplay,
+  stepInKg, toDisplayWeight, weightStepDisplay,
 } from '../../lib/format'
 import { buzz } from '../../lib/haptics'
 import { playSound } from '../../lib/sound'
@@ -117,6 +120,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   }, [draft, wid])
   const choosing = !!draft && !draft.picked && !draft.skipped && sets.length === 0
   const myCard = draft?.picked ? CARD_BY_ID[draft.picked] : undefined
+  const run = useRun(dayNumber(workout.startedAt))
+  const relic = (id: string) => !!run?.run.relics.includes(id)
   const [lightIds, setLightIds] = useState<ReadonlySet<number>>(() => new Set())
   const lightNow = inDeload(profile?.deloads, dayNumber(workout.startedAt))
   const stall = history && ex && !isRun && !lightNow ? detectStall(history.filter((x) => !lightIds.has(x.workoutId)), wid) : null
@@ -155,7 +160,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (!exId) return
     const e = getExercise(exId)
     let alive = true
-    void Promise.all([getExerciseHistory(exId), lightWorkoutIds(db)]).then(([all, light]) => {
+    void Promise.all([getExerciseHistory(exId), lightWorkoutIds(db), activeRun(db, dayNumber(workout.startedAt))]).then(([all, light, r]) => {
       if (!alive) return
       setLightIds(light)
       const current = all.filter((x) => x.workoutId === wid && !x.warmup)
@@ -170,15 +175,19 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         setDurationSec(latest?.durationSec ?? 1800)
         return
       }
-      const step = e.stepKg > 0 ? fromDisplayWeight(weightStepDisplay(e.stepKg, s.weightUnit), s.weightUnit) : 0
-      const next = suggestNext(previous, e.type, s.goal, step, e.timed)
+      const step = stepInKg(e.stepKg, s.weightUnit)
+      let next = suggestNext(previous, e.type, s.goal, step, e.timed)
+      if (next && r?.relics.includes('geduld')) {
+        const older = lastSessionSets(all.filter((x) => !light.has(x.workoutId) && x.workoutId !== previous[0].workoutId), wid)
+        next = withPatience(next, suggestNext(older, e.type, s.goal, step, e.timed), previous)
+      }
       const lightGoal = lightNow ? deloadTarget(previous, e.stepKg, DELOAD.suggestedLoad) : null
       const start = current.length ? latest : (lightGoal ?? next ?? latest)
       setHint(
         lightGoal
           ? `Leichte Woche: ${setText(lightGoal, exId)} · etwa ${Math.round(DELOAD.suggestedLoad * 100)} % deines letzten Gewichts, saubere Technik`
           : next
-            ? `Vorschlag: ${setText(next, exId)} · ${SUGGEST_NOTE[next.kind]}`
+            ? `Vorschlag: ${setText(next, exId)} · ${next.kind === 'hold' && r?.relics.includes('geduld') ? 'Halte das Niveau, bis es sicher sitzt' : SUGGEST_NOTE[next.kind]}`
             : null,
       )
       const w0 = start?.weightKg ?? e.startKg
@@ -225,7 +234,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     // Sofortige Rückmeldung, ohne auf die Datenbank zu warten: Blitz, Pausentimer, Aufwärm-Schalter.
     setFlash((f) => f + 1)
     if (ex.type !== 'run') {
-      const adv = recommendedRest({ baseSec: s.restSeconds[ex.type], reps, rir: warmup ? null : rir, warmup, timed: ex.timed })
+      const factor = ex.type === 'compound' && relic('sanduhr') ? RELIC_FX.sanduhr : ex.type === 'isolation' && relic('taktgeber') ? RELIC_FX.taktgeber : 1
+      const adv = recommendedRest({ baseSec: s.restSeconds[ex.type], reps, rir: warmup ? null : rir, warmup, timed: ex.timed, factor })
       setRest({ endsAt: Date.now() + adv.sec * 1000, total: adv.sec, note: `${adv.note} (${formatClock(adv.sec)})` })
     }
     const damage = isRun ? distanceKm * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
@@ -276,9 +286,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     !isRun && !ex?.bodyKg && weightKg > 0 ? formatWeight(Math.round(epley1RM(weightKg, reps)), s.weightUnit) : undefined
   const nextSetNo = exSets.filter((x) => !x.warmup).length + 1
   const warmSteps =
-    ex && !isRun && ex.type === 'compound' && !ex.bodyKg && !ex.timed && workTarget ? warmupPlan(workTarget.weightKg, ex.stepKg) : []
+    ex && !isRun && ex.type === 'compound' && !ex.bodyKg && !ex.timed && workTarget ? warmupPlan(workTarget.weightKg, ex.stepKg, relic('anlauf') ? RELIC_FX.anlauf : undefined) : []
   const warmDone = exSets.filter((x) => x.warmup).length
   const warmNext = exSets.every((x) => x.warmup) && warmDone < warmSteps.length ? warmSteps[warmDone] : null
+
+  const runBoss = run?.moment.phase === 'boss' && ex && run.run.bossExerciseId === ex.id ? bossTarget(run.run.startBest, stepInKg(ex.stepKg, s.weightUnit)) : null
 
   return (
     <div className="app">
@@ -319,6 +331,45 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             )
           })}
         </nav>
+      )}
+
+      {run && !isRun && (
+        <div className="run-line">
+          <strong>Run · Woche {run.moment.week}</strong> {run.moment.text}
+        </div>
+      )}
+
+      {run && runBoss && ex && (
+        <section className="card run-boss" aria-label="Run-Boss">
+          <div className="card-row">
+            <span className="eyebrow" style={{ color: 'var(--pink)' }}>Boss · Dein altes Ich</span>
+            <span className="num">{run.outcome === 'won' ? 'Besiegt!' : `${bossHp(run.score, run.run.startBest)} LP`}</span>
+          </div>
+          <div className="bar boss slim" role="progressbar" aria-valuenow={bossHp(run.score, run.run.startBest)} aria-valuemin={0} aria-valuemax={100} aria-label="Lebenspunkte des Run-Bosses">
+            <motion.div initial={false} animate={{ width: `${bossHp(run.score, run.run.startBest)}%` }} transition={{ duration: 0.6 }} />
+          </div>
+          {run.outcome === 'won' ? (
+            <div className="muted" style={{ fontSize: 14 }}>Du bist stärker als beim Start. Beende dein Workout und schließe den Run ab.</div>
+          ) : (
+            <div className="card-row">
+              <span className="muted" style={{ fontSize: 14 }}>
+                Siegsatz: <strong style={{ color: 'var(--text)' }}>{formatWeight(runBoss.weightKg, s.weightUnit)} × {runBoss.reps}</strong>. Nur sauber und gut aufgewärmt. Fühlt es sich heute nicht gut an, lass es.
+              </span>
+              <button
+                type="button"
+                className="btn-ghost small"
+                onClick={() => {
+                  setWarmup(false)
+                  setWeightKg(runBoss.weightKg)
+                  setReps(runBoss.reps)
+                  setWorkTarget(runBoss)
+                }}
+              >
+                Einstellen
+              </button>
+            </div>
+          )}
+        </section>
       )}
 
       {myCard && (
@@ -541,13 +592,16 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
 
       <Sheet open={choosing} locked title="Zieh deine Karte" onClose={() => void skipDraft(db, wid)}>
         <p className="muted" style={{ margin: 0 }}>
-          Eine kleine Aufgabe für diese Einheit, ohne mehr Training. Wähle eine, du kannst es auch lassen.
+          {run ? 'Aus deinem Run-Deck. Eine kleine Aufgabe, ohne mehr Training.' : 'Eine kleine Aufgabe für diese Einheit, ohne mehr Training. Wähle eine, du kannst es auch lassen.'}
         </p>
         <div className="dcards">
           {(draft?.offer ?? []).map((id) => CARD_BY_ID[id] && (
-            <DraftCardFace key={id} card={CARD_BY_ID[id]} onClick={() => void pickCard(db, wid, id)} />
+            <DraftCardFace key={id} card={CARD_BY_ID[id]} label={run?.run.deck.some((c) => c.id === id && c.plus) ? 'Verbessert: zählt doppelt für die Glücksleiste' : undefined} onClick={() => void pickCard(db, wid, id)} />
           ))}
         </div>
+        {relic('zweiter-blick') && !draft?.redrawn && (
+          <button className="btn-ghost" onClick={() => void redrawOffer(db, wid)}>Neue Karten ziehen (1×)</button>
+        )}
         <button className="btn-ghost" onClick={() => void skipDraft(db, wid)}>Ohne Karte starten</button>
       </Sheet>
 

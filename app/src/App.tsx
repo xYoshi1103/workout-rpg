@@ -17,6 +17,7 @@ import { GoalsPage } from './pages/Goals'
 import { HeroPage } from './pages/Hero'
 import { MasteryPage } from './pages/Mastery'
 import { MorePage } from './pages/More'
+import { RunPage } from './pages/Run'
 import { ChestsPage } from './pages/Chests'
 import { TabBar } from './ui/TabBar'
 import { Summary } from './pages/workout/Summary'
@@ -80,6 +81,7 @@ export default function App() {
             <Route path="/held" element={<HeroPage />} />
             <Route path="/fingerabdruck" element={<FingerprintPage settings={settings} />} />
             <Route path="/truhen" element={<ChestsPage settings={settings} />} />
+            <Route path="/run" element={<RunPage settings={settings} />} />
             <Route path="/workout" element={<WorkoutRoute settings={settings} />} />
             <Route path="/workout/fertig/:id" element={<Summary settings={settings} />} />
             <Route path="*" element={<Navigate to="/" replace />} />

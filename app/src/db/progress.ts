@@ -10,6 +10,7 @@ import { dayNumber, weekStart } from '../lib/date'
 import type { AppDB } from './db'
 import { loadMetrics, loadStreak, questContext } from './history'
 import { settleCollectibles } from './seasons'
+import { dropReward } from './run'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { SetRecord, WorkoutRecord, XpEntry, XpSource } from './types'
 
@@ -130,6 +131,7 @@ export async function removeWorkout(db: AppDB, id: number): Promise<void> {
     // Schon gedrehte Drehs und ihre Gewinne bleiben, offene verfallen mit dem Workout
     await db.spins.where('workoutId').equals(id).filter((s) => s.spunAt == null).delete()
     await db.chests.where('workoutId').equals(id).filter((c) => c.openedAt == null).delete()
+    await dropReward(db, id)
     await db.sets.where('workoutId').equals(id).delete()
     await db.workouts.delete(id)
   })

@@ -106,7 +106,7 @@ export async function luckState(db: AppDB): Promise<Luck & { points: number }> {
   const planned = plannedIds.size
   const chests = await db.chests.toArray()
   const bonus = chests.filter((c) => !c.origin).reduce((a, c) => a + LUCK.perChest[c.tier], 0)
-  const cards = (await db.workouts.toArray()).filter((w) => w.draft?.played && plannedIds.has(w.id)).length
+  const cards = (await db.workouts.toArray()).filter((w) => w.draft?.played && plannedIds.has(w.id)).reduce((a, w) => a + (w.draft?.points ?? 1), 0)
   const points = planned * LUCK.perPlannedWorkout + bonus + cards * LUCK.perCard
   const granted = chests.filter((c) => c.origin === 'luck').length
   return { points, goal: LUCK.goal, granted, filled: Math.max(0, Math.min(LUCK.goal, points - granted * LUCK.goal)) }

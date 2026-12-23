@@ -11,10 +11,10 @@ export interface RestAdvice {
  * Schwere Sätze und Sätze nah am Versagen brauchen mehr Erholung, leichte Sätze mit
  * vielen Wiederholungen weniger. Aufwärmsätze bleiben kurz.
  */
-export function recommendedRest(i: { baseSec: number; reps: number; rir?: number | null; warmup: boolean; timed?: boolean }): RestAdvice {
+export function recommendedRest(i: { baseSec: number; reps: number; rir?: number | null; warmup: boolean; timed?: boolean; factor?: number }): RestAdvice {
   const round = (x: number) => Math.min(R.maxSec, Math.max(R.minSec, Math.round(x / R.roundSec) * R.roundSec))
   if (i.warmup) return { sec: Math.min(i.baseSec, R.warmupMaxSec), note: 'kurz, nur Aufwärmen' }
-  let f = 1
+  let f = i.factor ?? 1
   const why: string[] = []
   if (!i.timed && i.reps <= R.heavyMaxReps) {
     f *= R.heavyFactor

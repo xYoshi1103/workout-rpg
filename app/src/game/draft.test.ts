@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARDS } from '../config/draft'
+import { CARDS, unlockedCards } from '../config/draft'
 import { drawOffer } from './draft'
 
 const seeded = (seed: number) => () => {
@@ -20,11 +20,19 @@ describe('Draft-Angebot', () => {
     const recent = ['tempo', 'halt']
     for (let s = 1; s < 60; s++) expect(drawOffer(seeded(s), recent).some((id) => recent.includes(id))).toBe(false)
   })
-  it('seltene Karten kommen seltener als gewöhnliche', () => {
+  it('seltene Karten kommen je Karte seltener als gewöhnliche', () => {
     const count = { common: 0, rare: 0, epic: 0 }
-    for (let s = 1; s <= 600; s++) for (const id of drawOffer(seeded(s * 7))) count[CARDS.find((c) => c.id === id)!.rarity]++
-    expect(count.common / 5).toBeGreaterThan(count.rare / 5) // je Karte gerechnet
-    expect(count.rare).toBeGreaterThan(count.epic)
+    for (let s = 1; s <= 900; s++) for (const id of drawOffer(seeded(s * 7))) count[CARDS.find((c) => c.id === id)!.rarity]++
+    const per = (r: keyof typeof count) => count[r] / unlockedCards(0).filter((c) => c.rarity === r).length
+    expect(per('common')).toBeGreaterThan(per('rare'))
+    expect(per('rare')).toBeGreaterThan(per('epic'))
+  })
+  it('zieht nur aus dem übergebenen Deck und nie gesperrte Karten', () => {
+    const deck = CARDS.filter((c) => ['tempo', 'halt', 'atem', 'griff'].includes(c.id))
+    for (let s = 1; s < 40; s++) {
+      expect(drawOffer(seeded(s), [], 3, deck).every((id) => deck.some((c) => c.id === id))).toBe(true)
+      expect(drawOffer(seeded(s)).every((id) => !CARDS.find((c) => c.id === id)!.unlockAfter)).toBe(true)
+    }
   })
   it('ist bei gleichem Zufall gleich', () => {
     expect(drawOffer(seeded(5))).toEqual(drawOffer(seeded(5)))

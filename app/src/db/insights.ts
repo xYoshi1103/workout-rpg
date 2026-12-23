@@ -13,6 +13,7 @@ import type { AppDB } from './db'
 import type { Goal } from './types'
 import { db as appDb } from './db'
 import { loadHistory } from './history'
+import { activeRun } from './run'
 
 export async function loadWeeks(db: AppDB, today: number, weeks: number): Promise<WeekPoint[]> {
   return weeklySeries(await loadHistory(db), today, weeks)
@@ -39,7 +40,8 @@ export async function loadDeload(db: AppDB, today: number): Promise<DeloadAdvice
   let stalledLifts = 0
   for (const [id, list] of byEx) if (getExercise(id).type === 'compound' && detectStall(list)) stalledLifts++
   // Während einer leichten Woche und direkt danach gibt es keinen neuen Hinweis.
-  if (inDeload(profile?.deloads, today)) return { suggest: false, reasons: [] }
+  // Ein laufender Run bringt seine leichte Woche selbst mit
+  if (inDeload(profile?.deloads, today) || (await activeRun(db, today))) return { suggest: false, reasons: [] }
   return deloadAdvice({
     weeks, lifts, today, snoozedUntil: profile?.deloadSnoozeDay, stalledLifts,
     effort: { rated: rated.length, failed: rated.filter((s) => s.rir === 0).length },

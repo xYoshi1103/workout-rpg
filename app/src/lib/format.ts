@@ -60,3 +60,7 @@ export function daysLeftInMonth(d = new Date()): number {
   const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
   return last - d.getDate()
 }
+
+/** Gewichtsstufe einer Übung in kg, passend zur angezeigten Einheit (lb hat eigene Stufen). */
+export const stepInKg = (stepKg: number, unit: WeightUnit) =>
+  stepKg > 0 ? fromDisplayWeight(weightStepDisplay(stepKg, unit), unit) : 0

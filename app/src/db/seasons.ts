@@ -9,6 +9,7 @@ import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
 import { db as appDb } from './db'
 import { settleEngagement } from './engagement'
+import { settleRunWorkout } from './run'
 import { loadStreak } from './history'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { SetRecord, WorkoutRecord } from './types'
@@ -94,7 +95,9 @@ export async function settleCollectibles(db: AppDB, w: WorkoutRecord, at: number
   })
   if (item) await give(`drop:${w.id}`, item)
 
-  await settleEngagement(db, w, at, planShare(w) > 0)
+  const planned = planShare(w) > 0
+  await settleEngagement(db, w, at, planned)
+  if (planned) await settleRunWorkout(db, w, at, rnd)
 }
 
 export function useSeason(today: number): SeasonState | undefined {
