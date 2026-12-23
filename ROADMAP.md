@@ -148,3 +148,11 @@ und Belohnungen gibt es nur für Plan-Einheiten.
 | 8 Karten werden durch die ersten 4 geschafften Runs freigeschaltet | überall | `unlockAfter` |
 
 Tabelle `runs` ab Datenbank-Version 9, im Backup enthalten. Später möglich: Wochenkarte mit Wegen wie bei Slay the Spire.
+
+## Phase 14: Gewicht passt sich direkt an
+
+| Neu | Wo | Zahlen in |
+|---|---|---|
+| Nach jedem Arbeitssatz wird der nächste eingestellt (Wiederholungen + "Noch im Tank"). Höchstens 10 % je Satz, mindestens eine Stufe. Nicht in leichten Wochen und bei Zeitübungen | Workout, `game/autoreg.ts` | AUTOREG |
+| Aufbauwochen im Run: Startvorschlag passt zum Tank-Ziel der Woche | Workout | RUN.weeks |
+| "Noch im Tank" wird nach jedem Satz neu abgefragt. Ohne Angabe bleibt das Gewicht, außer bei zu wenigen Wiederholungen | Workout | |

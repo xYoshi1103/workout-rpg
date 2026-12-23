@@ -106,6 +106,16 @@ export const PROGRESSION = {
   stallTolerance: 0.005,
 }
 
+/** Anpassung nach jedem Satz */
+export const AUTOREG = {
+  /** Angepeilte Wiederholungen im Tank außerhalb eines Runs */
+  targetRir: 1,
+  /** Größter Sprung von Satz zu Satz (mindestens aber eine Gewichtsstufe) */
+  maxShift: 0.1,
+  /** So viele Wiederholungen mehr im Tank als geplant: gleich mehr Gewicht statt mehr Wiederholungen */
+  tooEasy: 2,
+}
+
 /**
  * Wochen-Volumen je Muskelgruppe: harte Sätze pro Woche. Richtwerte aus der Trainingsforschung,
  * keine Vorschrift. Mehr ist nicht besser: über dem Bereich steigt vor allem die Müdigkeit.

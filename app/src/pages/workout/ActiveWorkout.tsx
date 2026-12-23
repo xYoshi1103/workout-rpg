@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
 import { evaluateSet } from '../../db/progress'
-import { DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
+import { AUTOREG, DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
 import { CARD_BY_ID, RARITY } from '../../config/draft'
 import { db } from '../../db/db'
 import { ensureDraft, pickCard, redrawOffer, setCardPlayed, skipDraft } from '../../db/draft'
 import { activeRun, useRun } from '../../db/run'
 import { RELIC_FX } from '../../config/run'
-import { bossHp, bossTarget, withPatience } from '../../game/run'
+import { adjustNext, fitToTank, type Adjustment } from '../../game/autoreg'
+import { bossHp, bossTarget, runMoment, withPatience } from '../../game/run'
 import { DraftCardFace } from '../../ui/DraftCardFace'
 import { lightWorkoutIds } from '../../db/insights'
 import { dayNumber } from '../../lib/date'
@@ -26,7 +27,7 @@ import {
 import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
 import { levelFromXp } from '../../game/level'
 import { epley1RM, paceSecPerKm, setVolume } from '../../game/strength'
-import { detectStall, suggestNext } from '../../game/suggest'
+import { detectStall, suggestNext, type SuggestionKind } from '../../game/suggest'
 import {
   displayToKm, formatClock, formatPace, formatVolume, formatWeight, fromDisplayWeight, fmt, kmToDisplay,
   stepInKg, toDisplayWeight, weightStepDisplay,
@@ -49,6 +50,13 @@ const SUGGEST_NOTE = {
   'more-reps': 'Ziel für heute',
   hold: 'Letztes Mal war es am Limit, halte das Niveau',
   'less-weight': 'Etwas leichter, saubere Wiederholungen zuerst',
+  tank: 'passend zum Tank-Ziel dieser Run-Woche',
+} as const
+
+const ADJUST_NOTE = {
+  up: 'war leicht, da geht mehr',
+  down: 'war zu schwer, so bleibt es sauber',
+  same: 'Gewicht passt',
 } as const
 
 const RIR_LABEL = ['0', '1', '2', '3', '4+']
@@ -133,6 +141,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [warmup, setWarmup] = useState(false)
   const [rir, setRir] = useState<number | null>(null)
   const [workTarget, setWorkTarget] = useState<{ weightKg: number; reps: number } | null>(null)
+  /** Anpassung nach dem letzten Arbeitssatz, 'ask' = Tank-Angabe fehlt */
+  const [adjust, setAdjust] = useState<Adjustment | 'ask' | null>(null)
   const [hint, setHint] = useState<string | null>(null)
   const [rest, setRest] = useState<RestState | null>(null)
   const [picker, setPicker] = useState(false)
@@ -155,6 +165,15 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     return `${e.bodyKg ? '+' : ''}${formatWeight(x.weightKg, s.weightUnit)} × ${amount}`
   }
 
+  /** Nächster Satz nach `set`. In leichten Wochen wird nicht angepasst. */
+  const nextAfter = (id: string, set: Pick<SetRecord, 'weightKg' | 'reps' | 'rir'>, targetRir: number, patient: boolean): Adjustment | 'ask' | null => {
+    const e = getExercise(id)
+    if (lightNow || e.timed || e.type === 'run') return null
+    const a = adjustNext({ set, type: e.type, goal: s.goal, stepKg: stepInKg(e.stepKg, s.weightUnit), targetRir, bodyKg: e.bodyKg }) ?? 'ask'
+    // Relikt Geduld: mehr Gewicht erst in der nächsten Einheit
+    return patient && a !== 'ask' && a.kind === 'up' ? { weightKg: set.weightKg, reps: set.reps, kind: 'same' } : a
+  }
+
   // Startwerte: Werte aus diesem Workout, sonst Vorschlag aus der letzten Einheit, sonst Standard.
   useEffect(() => {
     if (!exId) return
@@ -168,7 +187,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       const previous = lastSessionSets(all.filter((x) => !light.has(x.workoutId) || x.workoutId === wid), wid)
       const latest: SetRecord | undefined = current[current.length - 1] ?? previous[previous.length - 1]
       setWarmup(false)
-      setRir(current.length ? (latest?.rir ?? null) : null)
+      setRir(null)
+      setAdjust(null)
       if (e.type === 'run') {
         setHint(null)
         setDistanceKm(latest?.distanceKm ?? 5)
@@ -176,13 +196,21 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         return
       }
       const step = stepInKg(e.stepKg, s.weightUnit)
-      let next = suggestNext(previous, e.type, s.goal, step, e.timed)
+      let next: { weightKg: number; reps: number; kind: SuggestionKind | 'tank' } | null = suggestNext(previous, e.type, s.goal, step, e.timed)
       if (next && r?.relics.includes('geduld')) {
         const older = lastSessionSets(all.filter((x) => !light.has(x.workoutId) && x.workoutId !== previous[0].workoutId), wid)
-        next = withPatience(next, suggestNext(older, e.type, s.goal, step, e.timed), previous)
+        next = withPatience(suggestNext(previous, e.type, s.goal, step, e.timed), suggestNext(older, e.type, s.goal, step, e.timed), previous)
       }
+      const m = r && runMoment(r.startDay, dayNumber(workout.startedAt))
+      const targetRir = m ? m.rir : AUTOREG.targetRir
+      if (next && m?.phase === 'build' && !e.timed) {
+        const fit = fitToTank(next, previous, { type: e.type, goal: s.goal, stepKg: step, targetRir, bodyKg: e.bodyKg })
+        if (fit.weightKg !== next.weightKg || fit.reps !== next.reps) next = { ...fit, kind: 'tank' }
+      }
+      const adj = current.length && latest ? nextAfter(exId, latest, targetRir, !!r?.relics.includes('geduld')) : null
+      setAdjust(adj)
       const lightGoal = lightNow ? deloadTarget(previous, e.stepKg, DELOAD.suggestedLoad) : null
-      const start = current.length ? latest : (lightGoal ?? next ?? latest)
+      const start = current.length ? (adj && adj !== 'ask' ? adj : latest) : (lightGoal ?? next ?? latest)
       setHint(
         lightGoal
           ? `Leichte Woche: ${setText(lightGoal, exId)} · etwa ${Math.round(DELOAD.suggestedLoad * 100)} % deines letzten Gewichts, saubere Technik`
@@ -243,6 +271,17 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (warmup && workTarget) {
       setWeightKg(workTarget.weightKg)
       setReps(workTarget.reps)
+    }
+    if (!isRun && !warmup) {
+      // Direkt den nächsten Satz einstellen. Der Tank wird je Satz neu abgefragt, ein alter Wert würde falsch rechnen.
+      const adj = nextAfter(ex.id, { weightKg, reps, ...(rir !== null ? { rir } : {}) }, run ? run.moment.rir : AUTOREG.targetRir, relic('geduld'))
+      setAdjust(adj)
+      setRir(null)
+      if (adj && adj !== 'ask') {
+        setWeightKg(adj.weightKg)
+        setReps(adj.reps)
+        setWorkTarget({ weightKg: adj.weightKg, reps: adj.reps })
+      } else setWorkTarget({ weightKg, reps })
     }
     setWarmup(false)
     const r = await logSet(entry)
@@ -462,6 +501,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           ) : (
             <>
               {hint && exSets.every((x) => x.warmup) && <div className="preview">{hint}</div>}
+              {adjust && exSets.some((x) => !x.warmup) && (
+                <div className="preview" role="status">
+                  {adjust === 'ask'
+                    ? 'Tippe vor dem Abschließen auf „Noch im Tank“, dann stellt die App den nächsten Satz passend ein.'
+                    : `Nächster Satz: ${setText(adjust, ex.id)} · ${ADJUST_NOTE[adjust.kind]}`}
+                </div>
+              )}
               {(ex.stepKg > 0 || weightKg > 0) && (
                 <BigStepper
                   label={ex.bodyKg ? 'Zusatzgewicht' : 'Gewicht'}
