@@ -17,7 +17,7 @@ import { db } from '../../db/db'
 import type { PrType, Settings, SetRecord, WorkoutRecord, XpSource } from '../../db/types'
 import { useStreak } from '../../db/workouts'
 import { levelFromXp } from '../../game/level'
-import { CHESTS, SPIN_SOURCES } from '../../config/engagement'
+import { CHEST_ORIGIN, CHESTS } from '../../config/engagement'
 import { compareLoad } from '../../game/compare'
 import { bestWeight, goalState } from '../../game/goals'
 import { masteryOf } from '../../game/mastery'
@@ -226,10 +226,10 @@ export function Summary({ settings: s }: { settings: Settings }) {
 
       {chests.map((chest) => (
         <motion.section key={chest.id} className="card spin-note" aria-label="Truhe" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
-          <div className="eyebrow" style={{ color: 'var(--orange)' }}>{chest.origin === 'luck' ? 'Glücksleiste voll' : chest.origin === 'milestone' ? 'Meilenstein' : 'Rekord-Truhe'}</div>
+          <div className="eyebrow" style={{ color: 'var(--orange)' }}>{chest.origin ? CHEST_ORIGIN[chest.origin].label : 'Rekord-Truhe'}</div>
           <strong>{CHESTS.tiers[chest.tier].name} verdient</strong>
           <div className="muted" style={{ fontSize: 13 }}>
-            {chest.origin === 'luck' ? 'Deine Glücksleiste war voll: garantierter Fund' : chest.origin === 'milestone' ? 'Jackpot für dein neues Level' : `Neue Bestleistung bei ${getExercise(chest.exerciseId).name}`}
+            {chest.origin ? CHEST_ORIGIN[chest.origin].text : `Neue Bestleistung bei ${getExercise(chest.exerciseId).name}`}
           </div>
           <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/truhen')}>Zu den Truhen</button>
         </motion.section>
@@ -252,19 +252,11 @@ export function Summary({ settings: s }: { settings: Settings }) {
         <motion.section className="section" aria-label="Deine Karte" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.42 }}>
           <DraftCardFace
             card={CARD_BY_ID[w.draft.picked]}
-            label={w.draft.played ? (spins.some((x) => x.source === 'workout') ? 'Gespielt · füllt die Glücksleiste' : 'Gespielt') : 'Diesmal nicht gespielt, völlig okay'}
+            label={w.draft.played ? ((w.planned || spins.some((x) => x.source === 'workout')) ? 'Gespielt · füllt die Glücksleiste' : 'Gespielt') : 'Diesmal nicht gespielt, völlig okay'}
           />
         </motion.section>
       )}
 
-      {spins.length > 0 && (
-        <motion.section className="card spin-note" aria-label="Glücksrad" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-          <div className="eyebrow" style={{ color: 'var(--violet)' }}>Glücksrad</div>
-          <strong>{spins.length === 1 ? 'Du hast einen Dreh verdient' : `Du hast ${spins.length} Drehs verdient`}</strong>
-          <div className="muted" style={{ fontSize: 13 }}>{[...new Set(spins.map((x) => SPIN_SOURCES[x.source]))].join(' · ')}</div>
-          <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/gluecksrad')}>Zum Glücksrad</button>
-        </motion.section>
-      )}
 
       {goalHits.length > 0 && (
         <section className="card" aria-label="Ziel-Etappen">

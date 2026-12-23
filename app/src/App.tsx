@@ -19,7 +19,6 @@ import { MasteryPage } from './pages/Mastery'
 import { MorePage } from './pages/More'
 import { ChestsPage } from './pages/Chests'
 import { TabBar } from './ui/TabBar'
-import { WheelPage } from './pages/Wheel'
 import { Summary } from './pages/workout/Summary'
 import { FingerprintPage } from './pages/Fingerprint'
 import { WorkoutRoute } from './pages/workout/WorkoutRoute'
@@ -78,7 +77,6 @@ export default function App() {
             <Route path="/mehr" element={<MorePage settings={settings} profile={profile} />} />
             <Route path="/ziele" element={<GoalsPage settings={settings} />} />
             <Route path="/meisterschaft" element={<MasteryPage />} />
-            <Route path="/gluecksrad" element={<WheelPage settings={settings} />} />
             <Route path="/held" element={<HeroPage />} />
             <Route path="/fingerabdruck" element={<FingerprintPage settings={settings} />} />
             <Route path="/truhen" element={<ChestsPage settings={settings} />} />

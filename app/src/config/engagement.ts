@@ -1,5 +1,5 @@
 /**
- * MOTIVATION: Ziele, Meisterschaft, Glücksrad, Talente, Vergleiche.
+ * MOTIVATION: Ziele, Meisterschaft, Truhen, Glücksleiste, Vergleiche.
  * Nichts davon gibt XP, die Level-Kurve bleibt unberührt. Alles gibt es nur für den Plan
  * (nie für Mehrtraining) und nie als Strafe.
  */
@@ -37,35 +37,6 @@ export const GHOST = {
   /** So alt muss ein Satz mindestens sein, um "Vormonat" zu heißen (Tage) */
   monthDays: 21,
 }
-
-/**
- * Glücksrad. Es zahlt immer etwas aus. Kein Dreh kostet etwas, und es gibt nur Drehs
- * für Planerfüllung, Ziel-Etappen, Mini-Boss und Rekorde.
- */
-export const WHEEL = {
-  /** Chance auf ein Sammelstück (Rest: Freeze, dann Talentpunkt) */
-  cosmeticShare: 0.35,
-  freezeShare: 0.2,
-  /** Spätestens der so-vielte Dreh ohne Sammelstück gibt eines */
-  pity: 5,
-  /** Felder des Rades im Uhrzeigersinn. c = Sammelstück, f = Freeze, t = Talentpunkt */
-  segments: ['c', 't', 'f', 't', 'c', 't', 'f', 't', 'c', 't'] as const,
-}
-
-/** Wofür es einen Dreh gibt. Jeder Anlass nur einmal. */
-export const SPIN_SOURCES = {
-  workout: 'Geplantes Workout',
-  mini: 'Mini-Boss besiegt',
-  goal: 'Ziel-Etappe',
-  /** Nur noch für alte Einträge (die Reise gibt es nicht mehr) */
-  region: 'Früherer Dreh',
-  pr: 'Rekord (Talent Doppel-Dreh)',
-  milestone: 'Meilenstein-Jackpot',
-} as const
-export type SpinSource = keyof typeof SPIN_SOURCES
-
-/** Talentpunkte: 1 je so viele Level, dazu Treffer vom Glücksrad. */
-export const TALENT_POINTS = { levelsPerPoint: 5 }
 
 /** Anschauliche Vergleiche für bewegte Last. Aufsteigend nach Gewicht. */
 export interface CompareItem {
@@ -118,3 +89,14 @@ export const LUCK = {
 
 /** Jackpot-Rad: bei diesen Leveln gibt es einmalig ein Sammelstück und eine Goldtruhe. */
 export const MILESTONES: readonly number[] = [25, 50, 75, 100]
+
+
+/** Woher eine Truhe kommt (ohne Eintrag: Rekord). Anzeigetexte für Truhen-Seite und Zusammenfassung. */
+export const CHEST_ORIGIN = {
+  luck: { label: 'Glücksleiste voll', short: 'Glücksleiste', text: 'Deine Glücksleiste war voll: garantierter Fund' },
+  milestone: { label: 'Meilenstein', short: 'Meilenstein', text: 'Jackpot für dein neues Level' },
+  goal: { label: 'Ziel-Etappe', short: 'Ziel-Etappe', text: 'Etappe auf dem Weg zu deinem Ziel geschafft' },
+  mini: { label: 'Mini-Boss besiegt', short: 'Mini-Boss', text: 'Die Wochenlast ist geschafft' },
+  spin: { label: 'Früherer Dreh', short: 'Früherer Dreh', text: 'Ein offener Dreh vom Glücksrad, jetzt als Truhe' },
+} as const
+export type ChestOrigin = keyof typeof CHEST_ORIGIN

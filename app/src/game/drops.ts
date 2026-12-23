@@ -11,9 +11,9 @@ export interface DropInput {
   hadDrop: boolean
   freezes: number
   rnd: () => number
-  /** Talent Sammler: Faktor auf die Fundchance (Standard 1) */
+  /** Faktor auf die Fundchance (Standard 1) */
   chanceMult?: number
-  /** Talent Vorratskammer: Höchstzahl Freezes */
+  /** Höchstzahl Freezes */
   maxStock?: number
 }
 

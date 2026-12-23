@@ -4,6 +4,7 @@ import { levelFromXp } from '../game/level'
 import { rewardState, type RewardState } from '../game/rewards'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
+import { convertOpenSpins } from './engagement'
 import { syncCustomExercises } from './library'
 import { backfillXp, ensurePlanHistory, unlockAchievements } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
@@ -22,6 +23,7 @@ export async function ensureDefaults(): Promise<void> {
   await syncCustomExercises(db)
   await ensurePlanHistory(db)
   await backfillXp(db)
+  await convertOpenSpins(db) // Das Glücksrad gibt es nicht mehr: offene Drehs werden Truhen
   // Abzeichen für schon vorhandene Daten still nachtragen (ohne Feier)
   if ((await db.workouts.count()) > 0) await unlockAchievements(db, Date.now())
 }

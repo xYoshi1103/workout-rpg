@@ -56,7 +56,7 @@ export function GoalsPage({ settings: s }: { settings: Settings }) {
         <button className="icon-btn" aria-label="Zurück" onClick={() => nav(-1)}>✕</button>
       </header>
       <p className="muted" style={{ margin: 0 }}>
-        Wähle ein Gewicht, das du einmal bewegen willst. Jede Etappe auf dem Weg gibt einen Dreh am Glücksrad.
+        Wähle ein Gewicht, das du einmal bewegen willst. Jede Etappe auf dem Weg gibt eine Truhe.
       </p>
 
       {active.length === 0 && goals && (

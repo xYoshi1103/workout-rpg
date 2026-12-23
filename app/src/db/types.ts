@@ -47,9 +47,7 @@ export interface Profile {
   deloadSnoozeDay?: number
   /** Leichte Wochen (Tageszahlen, inklusive). Ihre Einheiten zählen nicht für Vorschläge. */
   deloads?: Array<{ from: number; to: number }>
-  /** Gewählte Talente (siehe config/talents.ts) */
-  talents?: string[]
-  /** Höchstes je erreichtes Level (für Talentpunkte, bleibt nach Prestige) */
+  /** Höchstes je erreichtes Level (bleibt nach Prestige) */
   maxLevel?: number
 }
 
@@ -75,6 +73,8 @@ export interface WorkoutRecord {
   prestigeMult?: number
   /** Zählt für Streak und Wochenplan (genug Sätze bzw. Laufzeit) */
   counted?: boolean
+  /** Zählte als geplantes Workout (Plan-Einheit, kein Mehrtraining). Grundlage der Glücksleiste. */
+  planned?: boolean
   /** Draft-Karten: das Angebot steht beim Start fest (kein Neuwürfeln durch Neuladen) */
   draft?: DraftState
 }
@@ -152,7 +152,10 @@ export interface GoalRecord {
   reachedAt?: number
 }
 
-/** Ein Dreh am Glücksrad. `id` ist der Anlass (jeder nur einmal). Gewinn gesetzt = schon gedreht. */
+/**
+ * Früherer Dreh am Glücksrad. Das Rad gibt es nicht mehr, die Einträge bleiben als Verlauf:
+ * Offene werden zu Truhen, Einträge mit Quelle 'workout' zählen weiter für die Glücksleiste.
+ */
 export interface SpinRecord {
   id: string
   source: 'workout' | 'mini' | 'goal' | 'region' | 'pr' | 'milestone'
@@ -178,8 +181,8 @@ export interface ChestRecord {
   exerciseId: string
   /** Anteil, um den die Bestleistung stieg */
   improvement: number
-  /** Woher: Glücksleiste oder Meilenstein (sonst Rekord) */
-  origin?: 'luck' | 'milestone'
+  /** Woher die Truhe kommt (fehlt = Rekord) */
+  origin?: 'luck' | 'milestone' | 'goal' | 'mini' | 'spin'
   openedAt?: number
   /** Funde: 'shine:<Übung>', Sammelstück oder 'freeze' */
   loot?: string[]

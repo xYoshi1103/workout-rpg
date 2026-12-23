@@ -2,9 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
-import {
-  addGoal, buyTalent, heroState, keepSpin, openChestNow, rerollSpin, resetTalents, rollSpin, settleEngagement, spinWheelNow,
-} from './engagement'
+import { addGoal, convertOpenSpins, luckState, openChestNow, settleEngagement } from './engagement'
 import { totalXpForLevel } from '../game/level'
 import { addSet, completeWorkout, createWorkout, removeWorkout } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
@@ -27,70 +25,61 @@ async function train(d: AppDB, at: number, kg = 80) {
   return id
 }
 
-describe('Glücksrad-Drehs', () => {
-  it('ein geplantes Workout gibt genau einen Dreh', async () => {
+describe('Plan-Workouts', () => {
+  it('ein geplantes Workout wird vermerkt, es gibt keinen Dreh mehr', async () => {
     const d = await fresh()
     const id = await train(d, T0)
-    const spins = await d.spins.toArray()
-    expect(spins.filter((s) => s.source === 'workout')).toHaveLength(1)
-    expect(spins[0].id).toBe(`workout:${id}`)
+    expect((await d.workouts.get(id))!.planned).toBe(true)
+    expect(await d.spins.count()).toBe(0)
   })
 
-  it('Mehrtraining (über dem Plan) gibt keinen Dreh', async () => {
+  it('Mehrtraining (über dem Plan) wird nicht als geplant vermerkt', async () => {
     const d = await fresh()
     for (const x of [0, 1, 3, 4]) await train(d, T0 + x * DAY)
-    const before = await d.spins.count()
-    await train(d, T0 + 5 * DAY + 3600000)
-    expect(await d.spins.count()).toBe(before)
+    const extra = await train(d, T0 + 5 * DAY + 3600000)
+    expect((await d.workouts.get(extra))!.planned).toBeFalsy()
   })
 
-  it('Drehen: Gewinn wird gebucht, Dreh ist verbraucht', async () => {
+  it('Workouts geben keine XP für die Truhen', async () => {
     const d = await fresh()
-    await train(d, T0)
-    const out = await spinWheelNow(d, () => 0.1, T0 + DAY)
-    expect(out?.result.kind).toBe('c')
-    const prize = out!.result.prize
-    expect((await d.unlocks.toArray()).some((u) => u.item === prize)).toBe(true)
-    expect((await d.spins.toArray()).every((s) => s.spunAt != null)).toBe(true)
-    expect(await spinWheelNow(d, () => 0.1, T0 + DAY)).toBeNull()
+    const id = await train(d, T0, 60)
+    const before = (await d.profile.get('main'))!.xp
+    await settleEngagement(d, (await d.workouts.get(id))!, T0 + DAY, true)
+    expect((await d.profile.get('main'))!.xp).toBe(before)
+  })
+})
+
+describe('Früheres Glücksrad', () => {
+  it('offene Drehs werden einmalig zu Holztruhen', async () => {
+    const d = await fresh()
+    await d.spins.add({ id: 'goal:9:0', source: 'goal', earnedAt: 5 })
+    await d.spins.add({ id: 'workout:7', source: 'workout', earnedAt: 6, workoutId: 7, rolled: { prize: 'freeze', kind: 'f', segment: 2 } })
+    await d.spins.add({ id: 'workout:8', source: 'workout', earnedAt: 7, workoutId: 8, spunAt: 8, prize: 'freeze' })
+    expect(await convertOpenSpins(d, 100)).toBe(2)
+    const chests = await d.chests.toArray()
+    expect(chests.map((c) => c.id).sort()).toEqual(['spin:goal:9:0', 'spin:workout:7'])
+    expect(chests.every((c) => c.tier === 'wood' && c.origin === 'spin')).toBe(true)
+    expect((await d.spins.get('workout:7'))).toMatchObject({ spunAt: 100, prize: 'chest' })
+    expect((await d.spins.get('workout:7'))!.rolled).toBeUndefined()
+    expect(await convertOpenSpins(d, 200)).toBe(0) // zweiter Lauf ändert nichts
+    expect(await d.chests.count()).toBe(2)
   })
 
-  it('Talentpunkt-Treffer erhöht die Punkte', async () => {
+  it('alte Plan-Drehs zählen weiter für die Glücksleiste, ohne doppelt zu zählen', async () => {
     const d = await fresh()
-    await train(d, T0)
-    await spinWheelNow(d, () => 0.95, T0 + DAY)
-    const hits = (await d.spins.toArray()).filter((s) => s.prize === 'talent').length
-    expect(hits).toBe(1)
-    expect(heroState(1, hits, []).left).toBe(1)
+    await d.spins.add({ id: 'workout:7', source: 'workout', earnedAt: 6, workoutId: 7, spunAt: 8, prize: 'talent' })
+    await d.workouts.add({ id: 7, startedAt: T0, session: 'Push', exerciseIds: [], planned: true })
+    await d.workouts.add({ id: 8, startedAt: T0 + DAY, session: 'Push', exerciseIds: [], planned: true })
+    expect((await luckState(d)).points).toBe(2) // Workout 7 nur einmal, dazu Workout 8
   })
 
-  it('Garantie: nach vier Nieten ein Sammelstück', async () => {
+  it('eine Etappe, für die es früher schon einen Dreh gab, bringt keine zweite Belohnung', async () => {
     const d = await fresh()
-    for (let i = 0; i < 5; i++) await d.spins.add({ id: `t${i}`, source: 'workout', earnedAt: i })
-    const kinds: string[] = []
-    for (let i = 0; i < 5; i++) kinds.push((await spinWheelNow(d, () => 0.95, 100 + i))!.result.kind)
-    expect(kinds).toEqual(['t', 't', 't', 't', 'c'])
-  })
-
-  it('Workout löschen: offener Dreh verfällt, gedrehter bleibt samt Gewinn', async () => {
-    const d = await fresh()
-    const a = await train(d, T0)
-    const b = await train(d, T0 + DAY)
-    await spinWheelNow(d, () => 0.1, T0 + 2 * DAY) // ältester = Workout a
-    await removeWorkout(d, a)
-    await removeWorkout(d, b)
-    const left = await d.spins.toArray()
-    expect(left).toHaveLength(1)
-    expect(left[0].prize).toBeDefined()
-    expect(await d.unlocks.count()).toBeGreaterThan(0)
-  })
-
-  it('Spins geben keine XP', async () => {
-    const d = await fresh()
-    await train(d, T0)
-    const xp = (await d.profile.get('main'))!.xp
-    await spinWheelNow(d, () => 0.1, T0 + DAY)
-    expect((await d.profile.get('main'))!.xp).toBe(xp)
+    await train(d, T0, 60)
+    await addGoal(d, 'bankdruecken', 80)
+    await d.spins.add({ id: 'goal:1:0', source: 'goal', earnedAt: 1, spunAt: 2, prize: 'freeze' })
+    await train(d, T0 + DAY, 65) // Etappe 0 erreicht
+    expect(await d.chests.get('goal:1:0')).toBeUndefined()
   })
 })
 
@@ -104,19 +93,18 @@ describe('Ziele', () => {
     expect(g.startKg).toBe(60)
   })
 
-  it('Etappen geben je einen Dreh, jeder nur einmal; Ziel erreicht wird vermerkt', async () => {
+  it('Etappen geben je eine Truhe, jede nur einmal; Ziel erreicht wird vermerkt', async () => {
     const d = await fresh()
     await train(d, T0, 60)
     await addGoal(d, 'bankdruecken', 80)
     await train(d, T0 + DAY, 70) // Etappen 65 und 70
-    let goalSpins = (await d.spins.toArray()).filter((s) => s.source === 'goal')
-    expect(goalSpins.map((s) => s.id).sort()).toEqual([`goal:1:0`, `goal:1:1`])
+    const goalChests = async () => (await d.chests.toArray()).filter((c) => c.origin === 'goal')
+    expect((await goalChests()).map((c) => c.id).sort()).toEqual([`goal:1:0`, `goal:1:1`])
     await train(d, T0 + 3 * DAY, 80)
-    goalSpins = (await d.spins.toArray()).filter((s) => s.source === 'goal')
-    expect(goalSpins).toHaveLength(4)
+    expect(await goalChests()).toHaveLength(4)
     expect((await d.goals.toArray())[0].reachedAt).toBeDefined()
     await settleEngagement(d, (await d.workouts.toArray())[0], T0 + 9 * DAY, false)
-    expect((await d.spins.toArray()).filter((s) => s.source === 'goal')).toHaveLength(4)
+    expect(await goalChests()).toHaveLength(4)
   })
 
   it('höchstens fünf aktive Ziele', async () => {
@@ -124,54 +112,6 @@ describe('Ziele', () => {
     await train(d, T0, 60)
     for (let i = 0; i < 5; i++) await d.goals.add({ exerciseId: 'x' + i, startKg: 0, targetKg: 10, createdAt: 1 })
     expect(await addGoal(d, 'bankdruecken', 100)).toBe(false)
-  })
-})
-
-describe('Behalten oder nochmal drehen', () => {
-  it('erster Wurf wird gespeichert, aber nicht gebucht; derselbe kommt zurück', async () => {
-    const d = await fresh()
-    await train(d, T0)
-    const a = await rollSpin(d, () => 0.1, T0 + DAY)
-    expect(a?.result.kind).toBe('c')
-    expect((await d.unlocks.toArray()).some((u) => u.item === a!.result.prize)).toBe(false)
-    // Seite verlassen und zurückkommen: kein neuer Wurf, selbes Ergebnis
-    const again = await rollSpin(d, () => 0.95, T0 + DAY)
-    expect(again?.result).toEqual(a?.result)
-  })
-
-  it('behalten bucht den ersten Wurf', async () => {
-    const d = await fresh()
-    await train(d, T0)
-    const a = await rollSpin(d, () => 0.1, T0 + DAY)
-    const kept = await keepSpin(d, a!.spinId, T0 + DAY)
-    expect(kept).toEqual(a!.result)
-    expect((await d.unlocks.toArray()).some((u) => u.item === a!.result.prize)).toBe(true)
-    const spin = (await d.spins.toArray())[0]
-    expect(spin.prize).toBe(a!.result.prize)
-    expect(spin.rolled).toBeUndefined()
-    expect(await keepSpin(d, a!.spinId)).toBeNull() // nur einmal
-  })
-
-  it('nochmal drehen: der zweite Wurf gilt, der erste verfällt', async () => {
-    const d = await fresh()
-    await train(d, T0)
-    const a = await rollSpin(d, () => 0.1, T0 + DAY) // Fund
-    const second = await rerollSpin(d, a!.spinId, () => 0.95, T0 + DAY) // Talentpunkt
-    expect(second?.kind).toBe('t')
-    const spin = (await d.spins.toArray())[0]
-    expect(spin.prize).toBe('talent')
-    expect(spin.rerolled).toBe(true)
-    expect(spin.skipped).toBe(a!.result.prize)
-    expect((await d.unlocks.toArray()).some((u) => u.item === a!.result.prize)).toBe(false)
-    expect(await rerollSpin(d, a!.spinId)).toBeNull() // kein dritter Wurf
-  })
-
-  it('ohne Wurf gibt es nichts zu behalten', async () => {
-    const d = await fresh()
-    await train(d, T0)
-    const open = (await d.spins.toArray())[0]
-    expect(await keepSpin(d, open.id)).toBeNull()
-    expect(await rerollSpin(d, open.id)).toBeNull()
   })
 })
 
@@ -280,68 +220,35 @@ describe('Glücksleiste', () => {
 })
 
 describe('Meilenstein-Jackpot', () => {
-  it('Level 25 gibt einmalig einen Jackpot-Dreh und eine Goldtruhe', async () => {
+  it('Level 25 gibt einmalig eine Jackpot-Goldtruhe, keinen Dreh', async () => {
     const d = await fresh(totalXpForLevel(25) + 10)
     await train(d, T0, 80)
     await train(d, T0 + DAY, 80)
-    const spins = (await d.spins.toArray()).filter((s) => s.source === 'milestone')
-    expect(spins).toHaveLength(1)
-    expect(spins[0].id).toBe('milestone:0:25')
-    const chest = await d.chests.get('milestone:0:25')
-    expect(chest).toMatchObject({ tier: 'gold', origin: 'milestone' })
-  })
-
-  it('der Jackpot-Dreh zahlt immer ein Sammelstück', async () => {
-    const d = await fresh(totalXpForLevel(25) + 10)
-    await train(d, T0, 80)
-    await d.spins.filter((s) => s.source !== 'milestone').delete() // nur der Jackpot bleibt offen
-    const out = await spinWheelNow(d, () => 0.99) // 0.99 würde sonst Talent treffen
-    expect(out?.result.kind).toBe('c')
+    expect((await d.chests.toArray()).filter((c) => c.origin === 'milestone')).toHaveLength(1)
+    expect(await d.chests.get('milestone:0:25')).toMatchObject({ tier: 'gold', origin: 'milestone' })
+    expect(await d.spins.count()).toBe(0)
   })
 
   it('unter Level 25 gibt es keinen Jackpot', async () => {
     const d = await fresh(0)
     await train(d, T0, 80)
-    expect((await d.spins.toArray()).some((s) => s.source === 'milestone')).toBe(false)
-  })
-})
-
-describe('Talente', () => {
-  it('Kauf braucht Punkte und Voraussetzung, Neuverteilung ist gratis', async () => {
-    const d = await fresh(0)
-    await d.profile.update('main', { maxLevel: 10 }) // 2 Punkte
-    expect(await buyTalent(d, 'luck2')).toBe(false) // Voraussetzung fehlt
-    expect(await buyTalent(d, 'luck1')).toBe(true)
-    expect(await buyTalent(d, 'luck1')).toBe(false) // schon vorhanden
-    expect(await buyTalent(d, 'collector1')).toBe(true)
-    expect(await buyTalent(d, 'collector2')).toBe(false) // keine Punkte mehr
-    await resetTalents(d)
-    expect((await d.profile.get('main'))!.talents).toEqual([])
-    expect(await buyTalent(d, 'collector1')).toBe(true)
+    expect((await d.chests.toArray()).some((c) => c.origin === 'milestone')).toBe(false)
   })
 
-  it('Doppel-Dreh: Rekord im Plan-Workout gibt einen Extra-Dreh', async () => {
-    const d = await fresh()
-    await d.profile.update('main', { talents: ['luck1', 'double'] })
-    await train(d, T0, 60)
-    const id = await train(d, T0 + DAY, 70) // schwerer als je zuvor = Rekord
-    expect((await d.spins.get(`pr:${id}`))?.source).toBe('pr')
+  it('der Jackpot lässt sich öffnen und zahlt drei Funde', async () => {
+    const d = await fresh(totalXpForLevel(25) + 10)
+    await train(d, T0, 80)
+    const out = await openChestNow(d, 'milestone:0:25', () => 0.5, T0 + DAY)
+    expect(out!.loot).toHaveLength(3)
   })
-
-  it('Ohne Talent kein Extra-Dreh', async () => {
-    const d = await fresh()
-    await train(d, T0, 60)
-    const id = await train(d, T0 + DAY, 70)
-    expect(await d.spins.get(`pr:${id}`)).toBeUndefined()
-  })
-
 })
 
 describe('Sicherung und Zurücksetzen', () => {
-  it('Backup enthält Ziele und Drehs', async () => {
+  it('Backup enthält Ziele, Truhen und alte Drehs', async () => {
     const d = await fresh()
     await train(d, T0, 60)
     await addGoal(d, 'bankdruecken', 100)
+    await d.spins.add({ id: 'workout:99', source: 'workout', earnedAt: 1, spunAt: 2, prize: 'freeze' })
     const file = parseBackup(JSON.stringify(await buildBackup(d)))
     const d2 = createDb(`eng-restore-${n++}`)
     await restoreBackup(d2, file)
@@ -349,13 +256,13 @@ describe('Sicherung und Zurücksetzen', () => {
     expect(await d2.spins.count()).toBe(await d.spins.count())
   })
 
-  it('Fortschritt zurücksetzen leert Ziele und Drehs, Talente weg', async () => {
+  it('Fortschritt zurücksetzen leert Ziele, Truhen und alte Drehs', async () => {
     const d = await fresh()
     await train(d, T0, 60)
-    await d.profile.update('main', { talents: ['luck1'] })
+    await d.spins.add({ id: 'workout:99', source: 'workout', earnedAt: 1, spunAt: 2, prize: 'freeze' })
     await resetData(d, 'progress')
     expect(await d.spins.count()).toBe(0)
     expect(await d.goals.count()).toBe(0)
-    expect((await d.profile.get('main'))!.talents).toBeUndefined()
+    expect(await d.chests.count()).toBe(0)
   })
 })

@@ -77,14 +77,12 @@ Alles hier gibt keine XP, die Level-Kurve bleibt unberührt. Drehs gibt es nur f
 |---|---|---|
 | Ziele mit 4 Etappen je Gewicht, jede Etappe gibt 1 Dreh | `/ziele` | `config/engagement.ts` (GOALS) |
 | Übungs-Karten (Meisterschaft), Stufe n braucht 5·n² Punkte, Ränge ab Stufe 5, Glanz aus Truhen | `/meisterschaft` | MASTERY, MASTERY_TIERS |
-| Glücksrad: zahlt immer aus, Garantie nach 5 Drehs, Drehs für Plan, Mini-Boss, Ziel-Etappe, Rekord (Talent); danach Behalten oder nochmal drehen | `/gluecksrad` | WHEEL, SPIN_SOURCES |
-| Talente (6, kosten Punkte: 1 je 5 Level plus Radtreffer) | `/held` | `config/talents.ts` |
 | Saison-Geschichten, 5 Kapitel je Saison | `/saison` | `config/story.ts` |
 | Mini-Boss = Wochenlast-Quest, Sieg gibt 1 Dreh | Dashboard | |
 | Geist-Rennen im Workout (Vormonat oder letztes Mal) | Workout | GHOST |
 | Vergleiche ("so viel wie 6 Elefanten") | Zusammenfassung | COMPARES |
 
-Ideen für später: mehr Talente, Saison-Geschichten für Runde 2, Ausrüstung am Level-Ring anzeigen.
+Ideen für später: Saison-Geschichten für Runde 2, Ausrüstung am Level-Ring anzeigen.
 
 ## Phase 9: Ernsthaftes Training und Rekord-Glück
 
@@ -97,7 +95,6 @@ Reise und Ausrüstung sind entfernt. Nichts davon gibt XP.
 | Stillstand-Hinweis nach 3 Einheiten ohne Bestleistung | Workout | PROGRESSION |
 | Harte Sätze pro Muskelgruppe und Woche mit Richtbereich | `/fortschritt` | VOLUME |
 | Rekord-Truhen (Holz, Silber, Gold nach Größe des Sprungs), höchstens eine je Plan-Workout | `/truhen` | CHESTS |
-| Behalten oder nochmal drehen am Glücksrad, erster Wurf wird gespeichert | `/gluecksrad` | `db/engagement.ts` |
 
 ## Phase 10: Mehr Erfolg und mehr Glück
 
@@ -122,3 +119,15 @@ Nichts davon gibt XP. Die Karten sind Trainingsvarianten ohne zusätzliches Volu
 | Karte bestätigen ("Erfüllt"), in Plan-Workouts +1 Punkt für die Glücksleiste | Workout, Summary | LUCK.perCard |
 | Fingerabdruck: je Einheit ein Bild (Ring = Übung, Bogen = Satz, Länge = Wdh., Dicke = Leistung, Leuchten = Anstrengung) | Summary, `/fingerabdruck` | `game/fingerprint.ts` |
 | Jahresposter mit allen Einheiten, als PNG speichern oder teilen | `/fingerabdruck` | |
+
+## Phase 12: Aufgeräumt, Glücksrad und Talente entfernt
+
+Das Rad brachte dem Training nichts, die Talente drehten sich fast nur ums Rad. Alles Glück läuft jetzt über Truhen.
+
+| Änderung | Wo |
+|---|---|
+| Rad, Talente und Dreh-Anzeigen entfernt | `/gluecksrad` gibt es nicht mehr |
+| Offene Drehs werden beim Start einmalig zu Holztruhen | `convertOpenSpins` |
+| Ziel-Etappen und besiegter Mini-Boss geben je eine Holztruhe | `CHEST_ORIGIN` |
+| Meilenstein-Jackpot (Level 25, 50, 75, 100) ist eine Goldtruhe | MILESTONES |
+| Planeinheiten tragen `planned` selbst, alte Dreh-Einträge zählen für die Glücksleiste weiter | `luckState` |
