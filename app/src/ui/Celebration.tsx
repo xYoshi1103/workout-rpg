@@ -13,6 +13,7 @@ import { MINE, ORE_BY_ID } from '../config/mine'
 import type { OreBag } from '../game/mine'
 import { formatMoney } from '../game/money'
 import { OreIcon } from './mine/OreIcon'
+import { RankBadge } from './RankBadge'
 
 export interface CelebrationData {
   /** Fehlt bei einem reinen Level-Up */
@@ -27,15 +28,8 @@ export interface CelebrationData {
   vein?: boolean
 }
 
-/** Stern mit n Zacken (Rangstufen bekommen mehr Zacken). */
-function starPath(cx: number, cy: number, outer: number, inner: number, n: number): string {
-  const pts = Array.from({ length: n * 2 }, (_, i) => {
-    const r = i % 2 === 0 ? outer : inner
-    const a = (Math.PI * i) / n - Math.PI / 2
-    return `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`
-  })
-  return `M${pts.join('L')}Z`
-}
+/** Fünfzackiger Stern für Rekorde und Level-Ups */
+const STAR = 'M52 34L59.1 49.3L75.8 51.3L63.4 62.7L66.7 79.2L52 71L37.3 79.2L40.6 62.7L28.2 51.3L44.9 49.3Z'
 const COUNT_DELAY = 0.45
 const COUNT_TIME = 0.9
 const IMPACT = COUNT_DELAY + COUNT_TIME
@@ -139,6 +133,11 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
               />
             ))}
           {!reduce && <Confetti colors={confetti} />}
+          {rankUp && !data.record ? (
+            <motion.div initial={reduce ? false : { y: -320, rotate: -200, scale: 0.4 }} animate={{ y: 0, rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 170, damping: 15 }}>
+              <RankBadge rank={rank.index} size={220} />
+            </motion.div>
+          ) : (
           <motion.svg
             width="104"
             height="118"
@@ -149,8 +148,9 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
             transition={{ type: 'spring', stiffness: 170, damping: 15 }}
           >
             <path d="M52 4 100 31v56L52 114 4 87V31z" fill="var(--hero)" stroke={color} strokeWidth="5" />
-            <path d={starPath(52, 59, 25, 12, rankUp && !data.record ? Math.min(14, 5 + rank.index) : 5)} fill={color} />
+            <path d={STAR} fill={color} />
           </motion.svg>
+          )}
         </div>
 
         <div className="eyebrow" style={{ color }}>

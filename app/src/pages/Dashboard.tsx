@@ -14,7 +14,7 @@ import { useSale } from '../ui/mine/useSale'
 import { useRewardState } from '../db/settings'
 import { useActiveWorkout, useStreak, useToday } from '../db/workouts'
 import type { Profile, Settings } from '../db/types'
-import { levelFromXp } from '../game/level'
+import { levelFromXp, rankForLevel } from '../game/level'
 import { bodyMap } from '../game/bodyMap'
 import { plannedSessionFor } from '../game/plan'
 import { periodOf, previousPeriod } from '../game/review'
@@ -28,7 +28,8 @@ import { fmtInt } from '../lib/format'
 import { fmtQuestProgress, fmtQuestValue } from '../lib/questText'
 import { REVIEW_NAME, periodLabel } from '../lib/reviewText'
 import { Emblem } from '../ui/Emblem'
-import { FlameIcon, Ring } from '../ui/Ring'
+import { RankBadge } from '../ui/RankBadge'
+import { FlameIcon } from '../ui/Ring'
 
 const rise = (i: number) => ({
   initial: { opacity: 0, y: 14 },
@@ -129,10 +130,10 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
     <div className="app today-page">
       <motion.header className="today-head" {...rise(0)}>
         <button className="today-rank" onClick={() => nav('/belohnungen')} aria-label={`Level ${lv.level}, ${titleText}. Belohnungen ansehen`}>
-          <Ring progress={lv.progress} size={46} stroke={4} color="var(--violet)" fontSize={18}>{lv.level}</Ring>
+          <RankBadge rank={rankForLevel(lv.level).index} size={66} />
           <span>
             <strong>{titleText}<Emblem path={emblem.path} size={16} color="var(--violet)" /></strong>
-            <small className="num">{profile.prestige ? `Prestige ${profile.prestige} · ` : ''}{lv.isMax ? `${fmtInt(profile.xp)} XP, höchstes Level` : `Noch ${fmtInt(lv.xpRemaining)} XP bis Level ${lv.level + 1}`}</small>
+            <small className="num">{profile.prestige ? `Prestige ${profile.prestige} · ` : ''}{lv.isMax ? `Level ${lv.level} · ${fmtInt(profile.xp)} XP` : `Level ${lv.level} · noch ${fmtInt(lv.xpRemaining)} XP`}</small>
           </span>
         </button>
         <span className="today-streak" aria-label={`Streak: ${streakText}`}>

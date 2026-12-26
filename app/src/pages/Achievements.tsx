@@ -9,6 +9,7 @@ import { achievementProgress } from '../game/achievements'
 import { levelFromXp, rankForLevel } from '../game/level'
 import type { Profile } from '../db/types'
 import { fmtInt } from '../lib/format'
+import { RankBadge } from '../ui/RankBadge'
 
 const ORDER: Rarity[] = ['legendary', 'epic', 'rare', 'common']
 const secret = (p: { def: { hidden?: boolean }; unlocked: boolean }) => !!p.def.hidden && !p.unlocked
@@ -39,7 +40,7 @@ export function AchievementsPage({ profile }: { profile: Profile }) {
             const state = i < current ? 'done' : i === current ? 'now' : 'locked'
             return (
               <div key={r.title} className={`rank ${state}`} style={{ '--rank': r.color } as React.CSSProperties}>
-                <span className="rank-dot" aria-hidden="true" />
+                <RankBadge rank={i} size={60} />
                 <div style={{ minWidth: 0 }}>
                   <strong>{r.title}</strong>
                   <div className="muted" style={{ fontSize: 13 }}>

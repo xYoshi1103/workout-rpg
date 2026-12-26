@@ -275,12 +275,10 @@ h2 { font-size: 22px; }
 .gains { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 12px; margin-top: 8px; }
 .ranks { display: flex; flex-direction: column; gap: 8px; }
 .rank {
-  display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px;
+  display: grid; grid-template-columns: 60px 1fr auto; align-items: center; gap: 12px; padding: 10px 14px 10px 10px;
   border: 1.5px solid var(--line); border-radius: 18px; background: var(--card);
 }
-.rank-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--rank); }
 .rank.locked { opacity: 0.55; }
-.rank.locked .rank-dot { background: transparent; border: 2px solid var(--rank); }
 .rank.now { border-color: var(--rank); box-shadow: 0 0 24px color-mix(in srgb, var(--rank) 30%, transparent); }
 .badges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .badge-card {
@@ -990,3 +988,7 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .feature-num { font: 600 44px/1.05 var(--font-head); margin-top: 6px; }
 
 .share-preview { align-self: center; max-height: 46vh; max-width: 100%; border-radius: 18px; box-shadow: 0 10px 30px #0008; }
+
+.rank-badge { flex: none; display: block; }
+.rank.locked .rank-badge { filter: grayscale(0.85); }
+.today-rank .rank-badge { margin: -8px -6px -8px -10px; }

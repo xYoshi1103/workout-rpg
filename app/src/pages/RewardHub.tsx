@@ -4,12 +4,12 @@ import { useMetrics } from '../db/history'
 import { useTreasures } from '../db/mine'
 import type { Profile } from '../db/types'
 import { almostThere } from '../game/achievements'
-import { levelFromXp } from '../game/level'
+import { levelFromXp, rankForLevel } from '../game/level'
 import { currentTitle } from '../game/rewards'
 import { useRewardState } from '../db/settings'
 import { fmtInt } from '../lib/format'
 import { HubLinks } from '../ui/HubLinks'
-import { Ring } from '../ui/Ring'
+import { RankBadge } from '../ui/RankBadge'
 
 /** Alles Freigespielte an einem Ort: Kisten, Schätze, Abzeichen, Karten und Sammlung. */
 export function RewardHubPage({ profile }: { profile: Profile }) {
@@ -32,10 +32,10 @@ export function RewardHubPage({ profile }: { profile: Profile }) {
       </header>
 
       <section className="card reward-level">
-        <Ring progress={lv.progress} size={64} stroke={6} color="var(--violet)" fontSize={22}>{lv.level}</Ring>
+        <RankBadge rank={rankForLevel(lv.level).index} size={88} />
         <div>
           <strong>{currentTitle(profile.title, lv.level, state)}</strong>
-          <div className="muted num">{lv.isMax ? 'Höchstes Level erreicht' : `Noch ${fmtInt(lv.xpRemaining)} XP bis Level ${lv.level + 1}`}</div>
+          <div className="muted num">{lv.isMax ? 'Höchstes Level erreicht' : `Level ${lv.level} · noch ${fmtInt(lv.xpRemaining)} XP`}</div>
         </div>
       </section>
 
