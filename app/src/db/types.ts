@@ -36,6 +36,8 @@ export interface Profile {
   createdAt: number
   /** Gewähltes Farbthema und Titel (siehe config/rewards.ts), fehlt = Standard */
   theme?: string
+  /** Gewählte Farbwelt (config/worlds.ts), fehlt = Neon */
+  world?: string
   title?: string
   emblem?: string
   /** Konfetti-Stil der Rekord-Animation */

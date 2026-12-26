@@ -42,7 +42,7 @@ export function useProfile(): Profile | undefined {
 }
 
 /** Wahl von Farbthema, Titel, Emblem und Konfetti (reine Anzeige, ändert keinen Fortschritt). */
-export async function updateLook(patch: Pick<Profile, 'theme' | 'title' | 'emblem' | 'effect'>): Promise<void> {
+export async function updateLook(patch: Pick<Profile, 'theme' | 'world' | 'title' | 'emblem' | 'effect'>): Promise<void> {
   await db.profile.update('main', patch)
 }
 

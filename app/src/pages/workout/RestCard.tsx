@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { formatClock } from '../../lib/format'
 import { buzz } from '../../lib/haptics'
 import { playSound } from '../../lib/sound'
-import { Ring } from '../../ui/Ring'
 
 export interface RestState {
   endsAt: number
@@ -10,7 +10,7 @@ export interface RestState {
   note?: string
 }
 
-/** Rest-Timer-Ring. Rechnet mit Zeitstempeln, bleibt also auch bei gedrosseltem Tab korrekt. */
+/** Pausentimer. Rechnet mit Zeitstempeln, bleibt also auch bei gedrosseltem Tab korrekt. */
 export function RestCard(props: {
   rest: RestState | null
   onSkip: () => void
@@ -40,21 +40,14 @@ export function RestCard(props: {
   }, [finished, rest, haptics, sound])
 
   const active = !!rest && !finished
+  if (!active) return finished ? <div className="rest-line" role="status"><strong>Pause vorbei, weiter geht{'\u2019'}s</strong></div> : null
   return (
-    <div className="card rest-card">
-      <Ring progress={rest ? remaining / rest.total : 0} size={52} stroke={6} color="var(--cyan)" fontSize={16}>
-        {active ? remaining : finished ? '✓' : '–'}
-      </Ring>
-      <div className="rest-info">
-        <strong>{active ? 'Pause' : 'Weiter geht\u2019s'}</strong>
-        {active && rest?.note && <span className="muted">{rest.note}</span>}
-      </div>
-      {active && (
-        <div className="rest-actions">
-          <button type="button" className="btn-ghost small" onClick={props.onAdd}>+15 s</button>
-          <button type="button" className="btn-ghost small" aria-label="Pause überspringen" onClick={props.onSkip}>Los</button>
-        </div>
-      )}
+    <div className="rest-line" title={rest?.note}>
+      <span className="muted">Pause</span>
+      <b>{formatClock(remaining)}</b>
+      <div className="bar"><div style={{ width: `${rest ? Math.min(100, (remaining / rest.total) * 100) : 0}%` }} /></div>
+      <button type="button" onClick={props.onAdd}>+15 s</button>
+      <button type="button" aria-label="Pause überspringen" onClick={props.onSkip}>Los</button>
     </div>
   )
 }

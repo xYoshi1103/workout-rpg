@@ -88,7 +88,7 @@ export const featureOpen = (id: FeatureId, level: number, prestige = 0) => prest
 export function rankRewards(rank: number): string[] {
   const at = (u: Unlock) => !!u && 'rank' in u && u.rank === rank
   return [
-    ...THEMES.filter((t) => at(t.unlock)).map((t) => `Farbthema ${t.name}`),
+    ...THEMES.filter((t) => at(t.unlock)).map((t) => `Knopffarbe ${t.name}`),
     ...EMBLEMS.filter((t) => at(t.unlock)).map((t) => `Emblem ${t.name}`),
     ...EFFECTS.filter((t) => at(t.unlock)).map((t) => `Konfetti ${t.name}`),
     ...FREEZE_REWARDS.filter((f) => f.rank === rank).map(() => '+1 Freeze-Platz'),
@@ -98,7 +98,7 @@ export function rankRewards(rank: number): string[] {
 /* ---------- Sammelstücke ---------- */
 
 const KINDS = [
-  { key: 'theme', label: 'Farbthema', list: THEMES },
+  { key: 'theme', label: 'Knopffarbe', list: THEMES },
   { key: 'title', label: 'Titel', list: EXTRA_TITLES },
   { key: 'emblem', label: 'Emblem', list: EMBLEMS },
   { key: 'effect', label: 'Konfetti', list: EFFECTS },

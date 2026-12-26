@@ -40,7 +40,7 @@ export function BarChart(props: { data: BarDatum[]; color: string; summary: stri
               <text x={x + bw / 2} y={H - 6} textAnchor="middle" className="chart-label">{d.label}</text>
             )}
             {d.value > 0 && (i === data.length - 1 || d.value === max) && (
-              <text x={x + bw / 2} y={base - h - 4} textAnchor="middle" className="chart-value">{format(d.value)}</text>
+              <text x={i === data.length - 1 && data.length > 4 ? W - 2 : x + bw / 2} y={base - h - 4} textAnchor={i === data.length - 1 && data.length > 4 ? 'end' : 'middle'} className="chart-value">{format(d.value)}</text>
             )}
           </g>
         )

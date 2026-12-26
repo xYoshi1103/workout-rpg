@@ -1,12 +1,14 @@
 import { MotionConfig, useReducedMotion } from 'framer-motion'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useProfile, useRewardState, useSettings } from './db/settings'
 import { useCustomExercises } from './db/library'
 import { ExercisesPage } from './pages/Exercises'
 import { PlanNewPage } from './pages/PlanNew'
 import { ProgressPage } from './pages/Progress'
+import { levelFromXp } from './game/level'
 import { activeTheme } from './game/rewards'
+import { activeWorld } from './game/worlds'
 import { ReviewStory, ReviewsPage } from './pages/Reviews'
 import { RewardsPage } from './pages/Rewards'
 import { SeasonPage } from './pages/Season'
@@ -52,6 +54,13 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.setProperty('--lime', accent)
   }, [accent])
+
+  const world = activeWorld(profile?.world, levelFromXp(profile?.xp ?? 0).level, profile?.prestige)
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    for (const [k, v] of Object.entries(world.colors)) root.style.setProperty(`--${k}`, v)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', world.colors.bg)
+  }, [world])
 
   // Nach "Alles zurücksetzen" muss die Einrichtung wieder erscheinen.
   const onboarded = settings?.onboarded

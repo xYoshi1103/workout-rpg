@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom'
 import type { Settings } from '../db/types'
 import { useDraftSettings } from '../ui/useDraftSettings'
+import { Section } from '../ui/controls'
+import { WorldPicker } from '../ui/WorldPicker'
 import { DataSection } from '../ui/DataSection'
 import { DaysSection, FeelSection, FocusSection, GoalSection, BodySection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
 
@@ -22,6 +24,7 @@ export function SettingsPage({ settings }: { settings: Settings }) {
         Änderungen gelten sofort. Level, XP, Streak und Achievements bleiben erhalten.
       </div>
       <div className="settings-group">
+        <Section title="Aussehen" hint="Farben der ganzen App. Weitere schaltest du mit deinem Level frei."><WorldPicker /></Section>
         <FocusSection {...p} />
         <GoalSection {...p} />
         <DaysSection {...p} />

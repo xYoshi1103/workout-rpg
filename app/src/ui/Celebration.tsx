@@ -148,7 +148,7 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
             animate={{ y: 0, rotate: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 170, damping: 15 }}
           >
-            <path d="M52 4 100 31v56L52 114 4 87V31z" fill="#1a1140" stroke={color} strokeWidth="5" />
+            <path d="M52 4 100 31v56L52 114 4 87V31z" fill="var(--hero)" stroke={color} strokeWidth="5" />
             <path d={starPath(52, 59, 25, 12, rankUp && !data.record ? Math.min(14, 5 + rank.index) : 5)} fill={color} />
           </motion.svg>
         </div>

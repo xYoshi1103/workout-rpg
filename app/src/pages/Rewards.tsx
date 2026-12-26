@@ -13,6 +13,7 @@ import {
 import { fmtInt } from '../lib/format'
 import { Emblem } from '../ui/Emblem'
 import { Sheet } from '../ui/Sheet'
+import { WorldPicker } from '../ui/WorldPicker'
 
 const percent = (prestige: number) => Math.round((prestigeMultiplier(prestige) - 1) * 100)
 
@@ -45,9 +46,15 @@ export function RewardsPage({ profile }: { profile: Profile }) {
       </header>
 
       <section className="section">
-        <h2>Farbthema</h2>
-        <p className="muted" style={{ marginTop: 0 }}>Färbt Buttons, Balken und Akzente. Neue Farben kommen mit Rängen, Saisons und Funden.</p>
-        <div className="themes" role="radiogroup" aria-label="Farbthema">
+        <h2>Farbwelt</h2>
+        <p className="muted" style={{ marginTop: 0 }}>Hintergrund, Karten und Figur in der ganzen App.</p>
+        <WorldPicker />
+      </section>
+
+      <section className="section">
+        <h2>Knopffarbe</h2>
+        <p className="muted" style={{ marginTop: 0 }}>Färbt Knöpfe, Balken und Akzente, in jeder Farbwelt. Neue Farben kommen mit Rängen, Saisons und Funden.</p>
+        <div className="themes" role="radiogroup" aria-label="Knopffarbe">
           {visible.map((t) => {
             const open = isUnlocked(t.unlock, state)
             return (

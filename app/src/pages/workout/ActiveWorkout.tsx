@@ -2,7 +2,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
-import { evaluateSet } from '../../db/progress'
+import { BodyFigure } from '../../ui/BodyFigure'
+import { bodyMap } from '../../game/bodyMap'
 import { AUTOREG, CARDIO_MIN_PER_KM, DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
 import { db } from '../../db/db'
 import { ORE_BY_ID } from '../../config/mine'
@@ -70,8 +71,8 @@ const RIR_LABEL = ['0', '1', '2', '3', '4+']
 /** Wie viele Wiederholungen wären noch gegangen? Das steuert den nächsten Vorschlag. */
 function EffortPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   return (
-    <div className="effort" role="radiogroup" aria-label="Wiederholungen im Tank">
-      <span className="eyebrow">Noch im Tank</span>
+    <div className="effort" role="radiogroup" aria-label="Wie viele Wiederholungen wären noch gegangen?">
+      <span>Wie viele wären noch gegangen?</span>
       <div className="effort-row">
         {RIR_LABEL.map((label, v) => (
           <button
@@ -80,7 +81,6 @@ function EffortPicker({ value, onChange }: { value: number | null; onChange: (v:
             role="radio"
             aria-checked={value === v}
             aria-label={v === 0 ? 'Keine mehr, bis ans Versagen' : v === PROGRESSION.maxRir ? 'Vier oder mehr' : `${v} ${v === 1 ? 'Wiederholung' : 'Wiederholungen'}`}
-            className={`chip ${value === v ? 'on' : ''}`}
             onClick={() => onChange(value === v ? null : v)}
           >
             {label}
@@ -154,7 +154,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [hint, setHint] = useState<string | null>(null)
   const [rest, setRest] = useState<RestState | null>(null)
   const [picker, setPicker] = useState(false)
-  const [panel, setPanel] = useState<'status' | 'sets' | null>(null)
+  const [panel, setPanel] = useState<'status' | 'sets' | 'list' | null>(null)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [flash, setFlash] = useState(0)
@@ -252,15 +252,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const setLine = (x: SetRecord) => {
     if (!x.distanceKm && x.durationSec) return `${formatClock(x.durationSec)} min`
     if (x.distanceKm) return `${fmt(kmToDisplay(x.distanceKm, s.distanceUnit))} ${s.distanceUnit} · ${formatClock(x.durationSec ?? 0)} · ${formatPace(paceSecPerKm(x.durationSec ?? 0, x.distanceKm), s.distanceUnit)}`
-    return `${setText(x, x.exerciseId)}${typeof x.rir === 'number' ? ` · ${x.rir >= PROGRESSION.maxRir ? '4+' : x.rir} im Tank` : ''}`
+    return `${setText(x, x.exerciseId)}${typeof x.rir === 'number' ? ` · ${x.rir >= PROGRESSION.maxRir ? '4+' : x.rir} übrig` : ''}`
   }
   const exSets = sets.filter((x) => x.exerciseId === exId)
   const chipText = (x: SetRecord) => {
     if (!x.distanceKm && x.durationSec) return `${Math.round(x.durationSec / 60)} min`
     if (x.distanceKm) return `${fmt(kmToDisplay(x.distanceKm, s.distanceUnit))} ${s.distanceUnit}`
-    const e = getExercise(x.exerciseId)
-    const n = e.timed ? `${x.reps} s` : `${x.reps}`
-    return x.weightKg > 0 && exSets.length <= 4 ? `${fmt(toDisplayWeight(x.weightKg, s.weightUnit))}×${n}` : n
+    return setText(x, x.exerciseId)
   }
   const goalText = (id: string) => {
     if (getExercise(id).type === 'run') return `${getExercise(id).minutesOnly ? '' : 'Lauf, '}${minutesOf({ id, min: workout.cardioMin?.[id] })} min`
@@ -288,7 +286,6 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     exerciseId: ex.id,
     ...(isRun ? { warmup: false, weightKg: 0, reps: 0, durationSec, ...(minutesOnly ? {} : { distanceKm }) } : { warmup, weightKg, reps, ...(!warmup && rir !== null ? { rir } : {}) }),
   }
-  const previewXp = entry && history ? evaluateSet(workout, { ...entry, loggedAt: now }, history, sets).xp.total : 0
 
   const onLog = async () => {
     if (!ex || !entry || busy.current) return
@@ -413,96 +410,56 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
 
   const noWork = exSets.every((x) => x.warmup)
   const adjustText = adjust === 'ask'
-    ? 'Tippe vor dem Abschließen auf „Noch im Tank“, dann passt sich der nächste Satz an.'
-    : adjust && ex ? `Nächster Satz: ${setText(adjust, ex.id)} · ${ADJUST_NOTE[adjust.kind]}` : null
+    ? 'Tippe unten an, wie viele noch gegangen wären, dann passt sich der nächste Satz an.'
+    : adjust && ex ? ADJUST_NOTE[adjust.kind].replace(/^./, (x) => x.toUpperCase()) : null
 
-  /** Genau eine Hinweiszeile, das Wichtigste zuerst. */
-  const coach: { title: string; small?: string | null; action?: { label: string; run: () => void } } | null =
-    !ex || isRun
-      ? null
-          : warmup
-            ? {
-                title: warmDone < warmSteps.length ? `Aufwärmen ${warmDone + 1} von ${warmSteps.length}` : 'Aufwärmen',
-                small: workTarget && `Danach: ${setText(workTarget, ex.id)}`,
-                action: { label: 'Überspringen', run: skipWarmup },
-              }
-              : !noWork
-                ? adjustText ? { title: adjustText } : null
-                : hint
-                  ? { title: hint, action: stall ? { label: 'Tipps', run: () => setPanel('sets') } : undefined }
-                  : null
+  /** Kurzer Hinweis beim Satz, der gerade dran ist */
+  const nowNote = isRun || warmup ? null : !noWork ? adjustText : hint
+  /** Höchstens vier Zeilen: ein geschaffter Satz, der aktuelle und was danach kommt */
+  const rowCount = Math.max(goal, doneHere + (finished ? 0 : 1))
+  const firstRow = Math.max(0, Math.min(doneHere - 1, rowCount - 4))
+  const doneRows = exSets.filter((x) => !x.warmup)
+  const figure = bodyMap(exId ? [exId] : [])
 
   const mined = saleLines(haul.ores, stock?.mult ?? 1, stock?.furnace).reverse()
   const minedValue = mined.reduce((a, l) => a + l.value, 0)
   const topOre = mined[0]
-  const lv = levelFromXp(profile?.xp ?? 0)
 
   return (
     <div className="app wk">
-      <div className="workout-top">
-        <header className="header">
-          <div>
-            <div className="eyebrow">
-              {workout.session}{count > 0 ? ` · Übung ${i + 1} von ${count}` : ''}{' · '}<span className="num" style={{ color: 'var(--cyan)' }} aria-label="Trainingsdauer">{formatClock(elapsed)}</span>
-            </div>
-            <h1>{ex ? ex.name : 'Noch keine Übung'}</h1>
-          </div>
-          <div className="header-right">
-            {ex && (
-              <button className="icon-btn small wk-menu" aria-label="Menü: tauschen, hinzufügen, beenden" onClick={() => setMenu(true)}>⋯</button>
-            )}
-          </div>
-        </header>
-
-        {count > 0 && (
-          <nav className="segments" aria-label="Übungen">
-            {workout.exerciseIds.map((id, k) => {
-              const done = !isOpen(id)
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-label={`${getExercise(id).name}${done ? ' (erledigt)' : ''}`}
-                  aria-current={k === i}
-                  className={`seg ${k === i ? 'now' : done ? 'done' : ''}`}
-                  onClick={() => { setIdx(k); setLater(null); setExtraFor(null) }}
-                />
-              )
-            })}
-          </nav>
-        )}
-
-        <button type="button" className="wk-status" aria-label="Level, Boss und Ausbeute ansehen" onClick={() => setPanel('status')}>
-          <span className="num">Lv {lv.level}</span>
-          <span className="bar xp"><motion.div initial={false} animate={{ width: `${lv.progress * 100}%` }} transition={{ duration: 0.6 }} /></span>
-          {boss && (
-            <>
-              <span className="num" style={{ color: 'var(--pink)' }}>Boss</span>
-              <span className="bar boss"><motion.div initial={false} animate={{ width: `${boss.hpPercent}%` }} transition={{ duration: 0.5 }} /></span>
-            </>
-          )}
-          {topOre && (
-            <motion.span key={mined.length + haul.bySet.size} className="wk-ore" initial={{ scale: 1.35 }} animate={{ scale: 1 }}>
-              <OreIcon id={topOre.ore.id} size={22} glow={false} /><b className="num">{formatMoney(minedValue)}</b>
-            </motion.span>
-          )}
-          <span aria-hidden="true" className="muted">›</span>
-          <AnimatePresence>
-            {hit && (
-              <motion.span
-                key={hit.id}
-                className="boss-hit"
-                aria-hidden="true"
-                initial={{ opacity: 0, y: 4, scale: 0.8 }}
-                animate={{ opacity: [0, 1, 1, 0], y: -12, scale: 1 }}
-                transition={{ duration: 1.1 }}
-              >
-                −{hit.text}
+      <header>
+        <div className="wk-top num">
+          <button type="button" className="wk-where" onClick={() => setPanel('list')} aria-label="Alle Übungen ansehen">
+            {count > 0 ? `Übung ${i + 1} von ${count}` : workout.session}, seit <span aria-label="Trainingsdauer">{formatClock(elapsed)}</span>
+          </button>
+          <button type="button" className="wk-status" aria-label="Level, Boss und Ausbeute ansehen" onClick={() => setPanel('status')}>
+            {topOre ? (
+              <motion.span key={mined.length + haul.bySet.size} className="wk-ore" initial={{ scale: 1.35 }} animate={{ scale: 1 }}>
+                <OreIcon id={topOre.ore.id} size={26} glow={false} /><b>{formatMoney(minedValue)}</b>
               </motion.span>
-            )}
-          </AnimatePresence>
-        </button>
-      </div>
+            ) : <span className="muted">Stand</span>}
+            <AnimatePresence>
+              {hit && (
+                <motion.span
+                  key={hit.id}
+                  className="boss-hit"
+                  aria-hidden="true"
+                  initial={{ opacity: 0, y: 4, scale: 0.8 }}
+                  animate={{ opacity: [0, 1, 1, 0], y: 26, scale: 1 }}
+                  transition={{ duration: 1.1 }}
+                >
+                  −{hit.text}
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </button>
+          {ex && <button type="button" className="wk-menu" aria-label="Menü: tauschen, hinzufügen, beenden" onClick={() => setMenu(true)}>⋯</button>}
+        </div>
+        <div className="wk-name">
+          <h1 lang="de" className={(ex?.name.length ?? 0) > 20 ? 'long' : ''}>{ex ? ex.name : 'Noch keine Übung'}</h1>
+          {ex && <BodyFigure map={figure} />}
+        </div>
+      </header>
 
       {workout.comebackMult && workout.comebackMult > 1 && sets.length === 0 && (
         <div className="preview">Schön, dass du wieder da bist! Heute gibt es einen Bonus auf alle XP. Steig ruhig leichter ein.</div>
@@ -515,13 +472,18 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         </div>
       ) : (
         <>
-          <button type="button" className="wk-chips" onClick={() => setPanel('sets')} aria-label={`${doneHere} von ${goal} Sätzen geschafft. Sätze ansehen`}>
-            {Array.from({ length: Math.max(goal, doneHere + (finished ? 0 : 1)) }, (_, k) => {
-              const x = exSets.filter((y) => !y.warmup)[k]
-              const now = k === doneHere && !finished && !warmup
+          <button type="button" className="wk-rows" onClick={() => setPanel('sets')} aria-label={`${doneHere} von ${goal} Sätzen geschafft. Sätze ansehen`}>
+            {Array.from({ length: Math.min(4, rowCount) }, (_, n) => firstRow + n).map((k) => {
+              const x = doneRows[k]
+              const now = k === doneHere && !finished
               return (
-                <span key={k} className={`setchip ${x ? 'ok' : now ? 'now' : ''}`}>
-                  {x ? chipText(x) : now && goal <= 4 ? `${isRun ? runWord : 'Satz'} ${k + 1}` : k + 1}
+                <span key={k} className={`wk-row ${x ? 'ok' : now && !warmup ? 'on' : ''}`}>
+                  <b>{k + 1}</b>
+                  <span>
+                    {x ? chipText(x) : now && !warmup ? 'Jetzt dran' : now && workTarget && !isRun ? `Danach ${setText(workTarget, ex.id)}` : 'Geplant'}
+                    {now && nowNote && <small className="pull">{nowNote}</small>}
+                  </span>
+                  {x && <motion.span className="wk-tick" initial={k === doneHere - 1 ? { scale: 0 } : false} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 18 }}>✓</motion.span>}
                 </span>
               )
             })}
@@ -546,69 +508,57 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                 <RestCard rest={rest} haptics={s.haptics} sound={s.sound} onSkip={() => setRest(null)} onAdd={() => setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 })} />
               )}
             </>
-          ) : isRun ? (
-            <>
-              {!minutesOnly && <BigStepper
-                label="Distanz"
-                value={fmt(kmToDisplay(distanceKm, s.distanceUnit))}
-                unit={s.distanceUnit}
-                haptics={s.haptics}
-                onMinus={() => changeDistance(-1)}
-                onPlus={() => changeDistance(1)}
-              />}
-              <BigStepper
-                label="Zeit"
-                value={formatClock(durationSec)}
-                unit="min"
-                haptics={s.haptics}
-                onMinus={() => setDurationSec(Math.max(60, durationSec - 60))}
-                onPlus={() => setDurationSec(durationSec + 60)}
-              />
-              {!minutesOnly && <div className="card muted">
-                Pace: <strong style={{ color: 'var(--text)' }}>{formatPace(paceSecPerKm(durationSec, distanceKm), s.distanceUnit)}</strong>
-              </div>}
-            </>
           ) : (
             <>
-              {coach && (
-                <div className="preview wk-coach" role="status">
-                  <span>
-                    {coach.title}
-                    {coach.small && <small>{coach.small}</small>}
-                  </span>
-                  {coach.action && <button type="button" className="btn-ghost small" onClick={coach.action.run}>{coach.action.label}</button>}
+              {warmup && !isRun && (
+                <div className="wk-warm" role="status">
+                  <span><strong>{warmDone < warmSteps.length ? `Aufwärmen ${warmDone + 1} von ${warmSteps.length}` : 'Aufwärmen'}</strong><small>Zählt nicht als Satz</small></span>
+                  <button type="button" className="btn-ghost small" onClick={skipWarmup}>Überspringen</button>
                 </div>
               )}
-              {(ex.stepKg > 0 || weightKg > 0) && (
-                <BigStepper
-                  label={ex.bodyKg ? 'Zusatzgewicht' : 'Gewicht'}
-                  value={fmt(toDisplayWeight(weightKg, s.weightUnit))}
-                  unit={s.weightUnit}
-                  haptics={s.haptics}
-                  big
-                  onMinus={() => changeWeight(-1)}
-                  onPlus={() => changeWeight(1)}
-                />
+              {stall && noWork && !warmup && (
+                <div className="wk-warm" role="status">
+                  <span>{stall.sessions} Einheiten ohne neue Bestleistung</span>
+                  <button type="button" className="btn-ghost small" onClick={() => setPanel('sets')}>Tipps</button>
+                </div>
               )}
-              <BigStepper
-                label={ex.timed ? 'Sekunden' : 'Wiederholungen'}
-                value={String(reps)}
-                haptics={s.haptics}
-                big
-                onMinus={() => setReps(Math.max(repStep, reps - repStep))}
-                onPlus={() => setReps(Math.min(ex.timed ? 600 : 99, reps + repStep))}
-              />
-              {!warmup && <EffortPicker value={rir} onChange={setRir} />}
+              <div className="dial">
+                <div className="dial-cols">
+                  {isRun ? (
+                    <>
+                      {!minutesOnly && (
+                        <BigStepper label={s.distanceUnit === 'km' ? 'Kilometer' : 'Meilen'} value={fmt(kmToDisplay(distanceKm, s.distanceUnit))} haptics={s.haptics} onMinus={() => changeDistance(-1)} onPlus={() => changeDistance(1)} />
+                      )}
+                      <BigStepper label="Zeit" value={formatClock(durationSec)} haptics={s.haptics} onMinus={() => setDurationSec(Math.max(60, durationSec - 60))} onPlus={() => setDurationSec(durationSec + 60)} />
+                    </>
+                  ) : (
+                    <>
+                      {(ex.stepKg > 0 || weightKg > 0) && (
+                        <BigStepper
+                          label={`${ex.bodyKg ? 'Extra-' : ''}${s.weightUnit === 'kg' ? 'Kilo' : 'Pfund'}`}
+                          value={fmt(toDisplayWeight(weightKg, s.weightUnit))}
+                          haptics={s.haptics}
+                          onMinus={() => changeWeight(-1)}
+                          onPlus={() => changeWeight(1)}
+                        />
+                      )}
+                      <BigStepper
+                        label={ex.timed ? 'Sekunden' : 'Wiederholungen'}
+                        value={String(reps)}
+                        haptics={s.haptics}
+                        onMinus={() => setReps(Math.max(repStep, reps - repStep))}
+                        onPlus={() => setReps(Math.min(ex.timed ? 600 : 99, reps + repStep))}
+                      />
+                    </>
+                  )}
+                </div>
+                {isRun && !minutesOnly && <div className="dial-foot muted">Pace: <strong style={{ color: 'var(--text)' }}>{formatPace(paceSecPerKm(durationSec, distanceKm), s.distanceUnit)}</strong></div>}
+                {!isRun && !warmup && <EffortPicker value={rir} onChange={setRir} />}
+              </div>
               {rest ? (
-                <RestCard
-                  rest={rest}
-                  haptics={s.haptics}
-                  sound={s.sound}
-                  onSkip={() => setRest(null)}
-                  onAdd={() => setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 })}
-                />
+                <RestCard rest={rest} haptics={s.haptics} sound={s.sound} onSkip={() => setRest(null)} onAdd={() => setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 })} />
               ) : (
-                ghost && !warmup && !lightNow && <GhostChip ghost={ghost} weightKg={weightKg} reps={reps} s={s} timed={!!ex.timed} />
+                !isRun && ghost && !warmup && !lightNow && <GhostChip ghost={ghost} weightKg={weightKg} reps={reps} s={s} timed={!!ex.timed} />
               )}
             </>
           )}
@@ -632,14 +582,14 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             {finished
               ? nextId ? `Weiter: ${getExercise(nextId).name}` : 'Workout beenden'
               : warmup && !isRun ? 'Aufwärmsatz fertig'
-              : isRun ? `${runWord} speichern · +${previewXp} XP`
-              : `${doneHere >= goal ? 'Extra-Satz' : `Satz ${nextSetNo}`} fertig · +${previewXp} XP`}
+              : isRun ? `${runWord} speichern`
+              : `${doneHere >= goal ? 'Extra-Satz' : `Satz ${nextSetNo}`} fertig`}
           </motion.button>
         )}
         {ex && (
-          finished ? <button className="btn-ghost" onClick={() => setExtraFor(ex.id)}>{isRun ? (minutesOnly ? 'Noch mal Cardio' : 'Noch ein Lauf') : 'Noch ein Satz'}</button>
-          : doneHere >= goal ? <button className="btn-ghost" onClick={() => { setWarmup(false); setExtraFor(null) }}>Doch kein Extra-Satz</button>
-          : nextId ? <button className="btn-ghost" onClick={doLater}>Gerät besetzt? Später machen</button>
+          finished ? <button className="wk-later-btn" onClick={() => setExtraFor(ex.id)}>{isRun ? (minutesOnly ? 'Noch mal Cardio' : 'Noch ein Lauf') : 'Noch ein Satz'}</button>
+          : doneHere >= goal ? <button className="wk-later-btn" onClick={() => { setWarmup(false); setExtraFor(null) }}>Doch kein Extra-Satz</button>
+          : nextId ? <button className="wk-later-btn" onClick={doLater}>Gerät besetzt? Später machen</button>
           : null
         )}
       </div>
@@ -719,6 +669,18 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           setRest(null)
         }}
       />
+
+      <Sheet open={panel === 'list'} title={workout.session} onClose={() => setPanel(null)}>
+        <div className="wk-list">
+          {workout.exerciseIds.map((id, k) => (
+            <button key={id} type="button" aria-current={k === i} onClick={() => { setIdx(k); setLater(null); setExtraFor(null); setPanel(null) }}>
+              <span>{getExercise(id).name}</span>
+              {isOpen(id) ? <span className="muted plan-sets">{goalText(id)}</span> : <span className="wk-tick" aria-label="erledigt">✓</span>}
+            </button>
+          ))}
+        </div>
+        <button className="btn-ghost" onClick={() => setPanel(null)}>Schließen</button>
+      </Sheet>
 
       <Sheet open={panel === 'status'} title="Stand" onClose={() => setPanel(null)}>
         {profile && <XpBar xp={profile.xp} />}
