@@ -14,8 +14,7 @@ import { nextDepth, trackCost, trackName } from '../game/mine'
 import { formatMoney, fullMoney } from '../game/money'
 import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
-import { mineSound, saleDemo, saleSound, SALE_SOUNDS } from '../lib/mineSound'
-import { Choice } from '../ui/controls'
+import { mineSound } from '../lib/mineSound'
 import { HubLinks } from '../ui/HubLinks'
 import { CartIcon, CoinIcon, PickIcon, ShaftIcon } from '../ui/mine/Icons'
 import { OreIcon } from '../ui/mine/OreIcon'
@@ -84,7 +83,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
     <div className="app mine-page">
       <header className="header">
         <div className="eyebrow">Deine Mine</div>
-        <button className="icon-btn small" aria-label={s.sound ? 'Ton ausschalten' : 'Ton einschalten'} aria-pressed={s.sound} onClick={() => { void updateSettings({ sound: !s.sound }); mineSound(!s.sound, 'clink0') }}>
+        <button className="icon-btn small" aria-label={s.sound ? 'Ton ausschalten' : 'Ton einschalten'} aria-pressed={s.sound} onClick={() => { void updateSettings({ sound: !s.sound }); mineSound(!s.sound, 'coin1') }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 9v6h4l5 4V5L8 9z" />{s.sound ? <path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12" /> : <path d="M17 9.500l5 5M22 9.500l-5 5" />}
           </svg>
@@ -166,18 +165,6 @@ export function MinePage({ settings: s }: { settings: Settings }) {
         <div className="card-row"><span className="muted">{stock.weeks} {stock.weeks === 1 ? 'erfüllte Planwoche' : 'erfüllte Planwochen'}</span><b className="num">+{pct(stock.weeks * MINE.weekBonus)}</b></div>
         <div className="card-row"><span className="muted">{kept} {kept === 1 ? 'behaltener Schatz' : 'behaltene Schätze'}</span><b className="num">+{pct(stock.treasureBonus)}</b></div>
         <p className="muted">Höherer Verkaufspreis, dauerhaft. Eine Bestleistung öffnet eine Goldader: Dieser Satz bringt {MINE.veinMult}-mal so viel Erz. Mehrtraining über den Plan bringt keins.</p>
-      </section>
-
-      <section className="card boni" aria-label="Klang beim Verkaufen">
-        <div className="eyebrow">Klang beim Verkaufen</div>
-        <Choice
-          label="Klang beim Verkaufen"
-          cols={2}
-          value={saleSound(s.saleSound).id}
-          options={SALE_SOUNDS.map((x) => ({ value: x.id, label: x.name }))}
-          onChange={(id) => { void updateSettings({ saleSound: id, sound: true }); saleDemo(id) }}
-        />
-        <p className="muted">Antippen spielt eine Hörprobe.</p>
       </section>
 
       <HubLinks

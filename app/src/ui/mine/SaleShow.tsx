@@ -37,16 +37,16 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
     cancelAnimationFrame(raf.current)
     odo.current?.set(sale.after)
     setDone(true)
-    saleEnd(s.sound, s.saleSound)
+    saleEnd(s.sound)
     buzz(s.haptics, [70, 50, 160])
     rain.current?.burst(70, 0.5, 0.42, 1.25)
-  }, [sale.after, s.sound, s.saleSound, s.haptics])
+  }, [sale.after, s.sound, s.haptics])
 
   useEffect(() => {
-    warmSounds(s.sound, s.saleSound)
+    warmSounds(s.sound)
     if (reduce) {
       odo.current?.set(sale.after)
-      saleEnd(s.sound, s.saleSound)
+      saleEnd(s.sound)
       return
     }
     const parts = Math.max(1, rows.length)
@@ -70,7 +70,7 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
         setActive(k)
         rain.current?.burst(8, 0.5, 0.42)
       }
-      if (t > 0 && now >= nextSound && all < 1) nextSound = now + saleTick(s.sound, s.saleSound, all)
+      if (t > 0 && now >= nextSound && all < 1) nextSound = now + saleTick(s.sound, all)
       if (t > 0 && now >= nextCoin && all < 1) {
         rain.current?.burst(1 + Math.round(all * 2), 0.5, 0.42, 0.75 + all * 0.4)
         nextCoin = now + 105 - all * 62

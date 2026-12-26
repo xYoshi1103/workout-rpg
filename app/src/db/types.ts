@@ -21,8 +21,6 @@ export interface Settings {
   reduceMotion: boolean
   haptics: boolean
   sound: boolean
-  /** Klang beim Verkaufen (siehe SALE_SOUNDS), fehlt = Standard */
-  saleSound?: string
   /** Zeitpunkt des letzten JSON-Backups (ms) */
   lastBackupAt: number | null
   /** Körpergewicht in kg für die Kraftstandards (optional) */

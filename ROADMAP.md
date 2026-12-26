@@ -185,4 +185,4 @@ Ersetzt Karten und Runs (Phasen 11 und 13). Trainingsverlauf und Gewichtsvorschl
 Richtwerte aus der Simulation (`game/mineSim.ts`): 1 Mio. nach rund 1 Monat, 1 Mrd. nach rund 4 Monaten, 1 Bio. nach rund 1 Jahr.
 Datenbank-Version 10 mit `mine`, `hauls`, `treasures`, alles im Backup enthalten. `runs` bleibt nur als Verlauf.
 
-Danach ergänzt: Ränge passen zur Mine (RANKS, Steinklopfer bis Minenlegende). Vier Verkaufs-Klänge zur Wahl (`SALE_SOUNDS`), Stollen heißt jetzt "Tiefer graben".
+Danach ergänzt: Ränge passen zur Mine (RANKS, Steinklopfer bis Minenlegende). Verkaufs-Klang mit echten Münz-Schwingungen (`lib/mineSound.ts`), Stollen heißt jetzt "Tiefer graben".
