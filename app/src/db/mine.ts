@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import { MINE, ORES, UPGRADES } from '../config/mine'
 import {
   START_LEVELS, addBags, bagValue, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure,
@@ -9,7 +10,7 @@ import { levelFromXp } from '../game/level'
 import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
 import { db as appDb } from './db'
-import type { ChestRecord, HaulRecord, MineRecord, TreasureRecord, WorkoutRecord } from './types'
+import type { ChestRecord, HaulRecord, MineRecord, TestSnapshot, TreasureRecord, WorkoutRecord } from './types'
 
 export type Mine = Omit<MineRecord, 'pick' | 'cart'> & { ups: Levels }
 
@@ -64,7 +65,7 @@ export async function loadStock(db: AppDB, today: number): Promise<Stock> {
   const { weeks, treasures } = await bonuses(db)
   const mult = priceMult(kindMult('preis', mine.ups), weeks, treasures)
   const furnace = hasFurnace(mine)
-  const mined = addBags(...hauls.filter((h) => h.soldFor == null).map((h) => h.ores))
+  const mined = addBags(mine.test?.ores ?? {}, ...hauls.filter((h) => h.soldFor == null).map((h) => h.ores))
   const trained = new Set((await db.workouts.toArray()).filter((w) => w.counted).map((w) => dayNumber(w.startedAt)))
   const last = hauls[hauls.length - 1]
   const days = last ? restDays(Math.max(mine.shiftDay, dayNumber(last.at)), today, trained) : 0
@@ -108,7 +109,8 @@ export async function sellAll(db: AppDB, today: number): Promise<Sale | null> {
     if (s.value <= 0) return null
     for (const h of s.hauls) if (h.soldFor == null) await db.hauls.update(h.workoutId, { soldFor: bagValue(h.ores, s.mult, s.furnace) })
     const after = cap(s.mine.money + s.value)
-    await db.mine.put({ ...s.mine, money: after, earned: cap(s.mine.earned + s.value), shiftDay: today - 1 })
+    const test = s.mine.test && { ...s.mine.test, ores: undefined }
+    await db.mine.put({ ...s.mine, ...(test && { test }), money: after, earned: cap(s.mine.earned + s.value), shiftDay: today - 1 })
     return { lines: s.lines, total: s.value, before: s.mine.money, after }
   })
 }
@@ -179,16 +181,33 @@ export async function dropHaul(db: AppDB, workoutId: number): Promise<void> {
 
 /* ---------- Geheimes Testmenü ---------- */
 
-/** Setzt das Geld zum Testen. Beim ersten Mal wird der echte Stand gemerkt. Zählt nicht als verdient. */
+const TEST_SETS = 20
+
+/** Der gemerkte echte Stand, beim ersten Mal neu angelegt. Nur innerhalb einer Transaktion. */
+async function snapshot(db: AppDB, m: Mine): Promise<TestSnapshot> {
+  return m.test ?? {
+    money: m.money, earned: m.earned, ups: m.ups, depth: m.depth, shiftDay: m.shiftDay,
+    sold: Object.fromEntries((await db.hauls.toArray()).filter((h) => h.soldFor != null).map((h) => [h.workoutId, h.soldFor!])),
+    treasures: Object.fromEntries((await db.treasures.toArray()).map((t) => [t.id, t.state])),
+  }
+}
+
+/** Setzt das Geld zum Testen. Zählt nicht als verdient. */
 export async function testMoney(db: AppDB, change: (money: number) => number, today: number): Promise<void> {
   await db.transaction('rw', db.mine, db.hauls, db.treasures, async () => {
     const m = await getMine(db, today)
-    const test = m.test ?? {
-      money: m.money, earned: m.earned, ups: m.ups, depth: m.depth, shiftDay: m.shiftDay,
-      sold: Object.fromEntries((await db.hauls.toArray()).filter((h) => h.soldFor != null).map((h) => [h.workoutId, h.soldFor!])),
-      treasures: Object.fromEntries((await db.treasures.toArray()).map((t) => [t.id, t.state])),
-    }
-    await db.mine.put({ ...m, test, money: cap(change(m.money)) })
+    await db.mine.put({ ...m, test: await snapshot(db, m), money: cap(change(m.money)) })
+  })
+}
+
+/** Legt so viel Erz ins Lager, wie ein volles Workout mit den jetzigen Ausbauten bringt. */
+export async function testOre(db: AppDB, today: number, seed = Date.now()): Promise<void> {
+  await db.transaction('rw', db.mine, db.hauls, db.treasures, async () => {
+    const m = await getMine(db, today)
+    const test = await snapshot(db, m)
+    const sets = Array.from({ length: TEST_SETS }, (_, i) => ({ id: i, loggedAt: seed + i, exerciseId: '', warmup: false }))
+    const { ores } = haulOf({ share: 1 / BASE_DAYS_PER_WEEK, xpFactor: 1 }, sets, kindMult('erz', m.ups), m.depth, hasFurnace(m))
+    await db.mine.put({ ...m, test: { ...test, ores: addBags(test.ores ?? {}, ores) } })
   })
 }
 
@@ -200,7 +219,7 @@ export async function endTest(db: AppDB, today: number): Promise<boolean> {
   return db.transaction('rw', db.mine, db.hauls, db.treasures, async () => {
     const { test, ...m } = await getMine(db, today)
     if (!test) return false
-    const { sold, treasures, ...real } = test
+    const { sold, treasures, ores: _ores, ...real } = test
     const hauls = await db.hauls.toArray()
     for (const h of hauls) {
       const { soldFor: _, ...rest } = h

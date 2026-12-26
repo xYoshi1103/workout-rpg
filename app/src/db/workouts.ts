@@ -5,7 +5,7 @@ import { dayNumber } from '../lib/date'
 import { db } from './db'
 import { loadStreak } from './history'
 import { getTemplate } from './library'
-import { addSet, completeWorkout, createWorkout, removeSet, removeWorkout } from './progress'
+import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeSet, removeWorkout } from './progress'
 import type { SetRecord, WorkoutRecord } from './types'
 
 export const FREE_SESSION = 'Freies Training'
@@ -84,6 +84,12 @@ export function useToday(): number {
     return () => document.removeEventListener('visibilitychange', h)
   }, [])
   return day
+}
+
+/** true, sobald der Wochenplan voll ist */
+export function useWeekFull(): boolean {
+  const today = useToday()
+  return useLiveQuery(() => isExtraWorkout(db), [today]) ?? false
 }
 
 export function useStreak(): StreakInfo | undefined {

@@ -8,7 +8,7 @@ import { useMetrics } from '../db/history'
 import { digDeeper, useStock, useTreasures } from '../db/mine'
 import { updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
-import { useToday } from '../db/workouts'
+import { useToday, useWeekFull } from '../db/workouts'
 import { almostThere } from '../game/achievements'
 import { heatShare, nextDepth } from '../game/mine'
 import { formatMoney, fullMoney } from '../game/money'
@@ -29,6 +29,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
   const nav = useNavigate()
   const today = useToday()
   const stock = useStock(today)
+  const weekFull = useWeekFull()
   const treasures = useTreasures()
   const waiting = useChests()?.waiting.length ?? 0
   const luck = useLuck()
@@ -89,7 +90,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
             ))}
           </div>
         ) : (
-          <p className="muted">Leer. Jeder Arbeitssatz und jeder Kilometer nach Plan bringt Erz.</p>
+          <p className="muted">{weekFull ? 'Leer. Dein Wochenplan ist geschafft, ab Montag bringt Training wieder Erz.' : 'Leer. Jeder Arbeitssatz und jeder Kilometer nach Plan bringt Erz.'}</p>
         )}
         {heat != null && (
           <p className="muted heat-note">

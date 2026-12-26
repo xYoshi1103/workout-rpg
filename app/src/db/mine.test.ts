@@ -5,8 +5,8 @@ import { dayNumber } from '../lib/date'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
 import { openChestNow } from './engagement'
-import { buyUpgrade, digDeeper, endTest, keepTreasure, loadStock, openMine, retireRuns, sellAll, sellTreasure, testMoney } from './mine'
-import { addSet, completeWorkout, createWorkout, removeWorkout } from './progress'
+import { buyUpgrade, digDeeper, endTest, keepTreasure, loadStock, openMine, retireRuns, sellAll, sellTreasure, testMoney, testOre } from './mine'
+import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeWorkout } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
 let n = 0
@@ -152,6 +152,35 @@ describe('Testmenü', () => {
     expect(after.hauls.map((h) => h.soldFor != null)).toEqual([true, false])
     expect((await d.treasures.get('a'))!.state).toBe('kept')
     expect(await endTest(d, D0 + 1)).toBe(false)
+  })
+
+  it('Test-Erz lässt sich einmal verkaufen und verschwindet am Ende', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    await sellAll(d, D0)
+    const real = (await loadStock(d, D0)).mine
+    await testOre(d, D0, 1)
+    await testOre(d, D0, 2)
+    const full = await loadStock(d, D0)
+    expect(full.mined.kohle).toBeGreaterThan(100)
+    expect((await sellAll(d, D0))!.total).toBe(full.value)
+    expect(await sellAll(d, D0)).toBeNull()
+    await testOre(d, D0, 3)
+    await endTest(d, D0)
+    const after = await loadStock(d, D0)
+    expect(after.mine).toEqual(real)
+    expect(after.value).toBe(0)
+  })
+})
+
+describe('Voller Wochenplan', () => {
+  it('meldet sich nach der letzten geplanten Einheit und endet am Montag', async () => {
+    const d = await fresh()
+    for (const x of [0, 1, 3]) await train(d, T0 + x * DAY)
+    expect(await isExtraWorkout(d, T0 + 4 * DAY)).toBe(false)
+    await train(d, T0 + 4 * DAY)
+    expect(await isExtraWorkout(d, T0 + 5 * DAY)).toBe(true)
+    expect(await isExtraWorkout(d, T0 + 7 * DAY)).toBe(false)
   })
 })
 

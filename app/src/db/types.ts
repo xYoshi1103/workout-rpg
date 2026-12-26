@@ -258,6 +258,8 @@ export interface TestSnapshot {
   sold: Record<string, number>
   /** Damaliger Zustand der Schätze */
   treasures: Record<string, TreasureRecord['state']>
+  /** Test-Erz im Lager */
+  ores?: Record<string, number>
 }
 
 /** Ausbeute eines Workouts. `soldFor` fehlt, solange das Erz im Lager liegt. */

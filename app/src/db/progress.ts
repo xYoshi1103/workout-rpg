@@ -2,6 +2,7 @@ import { COMEBACK, MAX_LEVEL, XP, prestigeMultiplier } from '../config/balance'
 import { getExercise } from '../config/exercises'
 import { newlyUnlocked } from '../game/achievements'
 import { levelFromXp, totalXpForLevel } from '../game/level'
+import { mineFactor } from '../game/mine'
 import { detectPRs, type PersonalRecord } from '../game/pr'
 import { completedQuests, type Quest } from '../game/quests'
 import { planOn } from '../game/streak'
@@ -53,6 +54,9 @@ async function workoutFactors(db: AppDB, startedAt: number) {
     prestigeMult: prestigeMultiplier((await db.profile.get('main'))?.prestige ?? 0),
   }
 }
+
+/** Wäre ein Workout jetzt Mehrtraining über den Wochenplan hinaus? Dann bringt es kein Erz. */
+export const isExtraWorkout = async (db: AppDB, at = Date.now()) => mineFactor(await workoutFactors(db, at)) === 0
 
 export async function createWorkout(db: AppDB, session: string, exerciseIds: string[], startedAt = Date.now()): Promise<number> {
   return db.transaction('rw', db.workouts, db.planHistory, db.profile, db.unlocks, async () =>

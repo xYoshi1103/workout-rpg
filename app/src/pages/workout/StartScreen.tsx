@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { plannedSessionFor, sessionRotation } from '../../game/plan'
-import { FREE_SESSION, startWorkout } from '../../db/workouts'
+import { FREE_SESSION, startWorkout, useWeekFull } from '../../db/workouts'
 import type { Settings } from '../../db/types'
 import { Choice } from '../../ui/controls'
 
@@ -11,6 +11,7 @@ export function StartScreen({ settings: s }: { settings: Settings }) {
   const rotation = sessionRotation(s)
   const options = [...new Set([...rotation, ...(s.focus === 'gym' ? [] : ['Lauf']), FREE_SESSION])]
   const [session, setSession] = useState(today.session ?? FREE_SESSION)
+  const weekFull = useWeekFull()
   const [busy, setBusy] = useState(false)
 
   return (
@@ -24,6 +25,9 @@ export function StartScreen({ settings: s }: { settings: Settings }) {
       </header>
       {!today.isTrainingDay && (
         <div className="preview">Kein geplanter Trainingstag. Du kannst trotzdem trainieren. Deine Streak bleibt davon unberührt.</div>
+      )}
+      {weekFull && (
+        <div className="preview stall" role="status"><strong>Wochenplan geschafft, heute kein Erz.</strong> Die Mine hat bis Sonntag Pause, ab Montag gibt es wieder Erz. XP bekommst du trotzdem, nur weniger.</div>
       )}
       <section className="section">
         <h2>Einheit</h2>
