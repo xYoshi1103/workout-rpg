@@ -144,10 +144,10 @@ export const RANKS: ReadonlyArray<{ fromLevel: number; title: string; color: str
   { fromLevel: 10, title: 'Redstone-Tüftler', color: '#ff6b6b', blurb: 'Die Gewohnheit sitzt. Jetzt läuft die Maschine.' },
   { fromLevel: 20, title: 'Diamantgräber', color: '#4de8ee', blurb: 'Du trainierst nicht mehr, weil du musst.' },
   { fromLevel: 30, title: 'Netherit-Schmied', color: '#ff8a3d', blurb: 'Du formst dich selbst.' },
-  { fromLevel: 40, title: 'Enderjäger', color: '#a78bfa', blurb: 'Plateaus sind für dich nur Wände, und Wände kann man abbauen.' },
+  { fromLevel: 40, title: 'Leerenwandler', color: '#a78bfa', blurb: 'Plateaus sind für dich nur Wände, und Wände kann man abbauen.' },
   { fromLevel: 50, title: 'Drachenbezwinger', color: '#ff7bff', blurb: 'Ein Jahr Disziplin. Der Drache hatte keine Chance.' },
-  { fromLevel: 60, title: 'Elytra-Flieger', color: '#8fb4ff', blurb: 'Andere sehen den Flug, du kennst den Weg nach oben.' },
-  { fromLevel: 70, title: 'Wither-Bezwinger', color: '#ffd84d', blurb: 'Kraft, die man spürt, bevor man sie sieht.' },
+  { fromLevel: 60, title: 'Mondschürfer', color: '#8fb4ff', blurb: 'Andere sehen den Mond, du gräbst ihn aus.' },
+  { fromLevel: 70, title: 'Schwarzlicht-Meister', color: '#ffd84d', blurb: 'Kraft, die man spürt, bevor man sie sieht.' },
   { fromLevel: 80, title: 'Sternengräber', color: '#4dffc3', blurb: 'Unter dir liegt kein Stein mehr, nur noch Sterne.' },
   { fromLevel: 90, title: 'Minenlegende', color: '#ffffff', blurb: 'Tiefer geht es kaum. Danach wartet Prestige.' },
 ]
