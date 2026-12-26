@@ -19,7 +19,6 @@ import { HubLinks } from '../ui/HubLinks'
 import { CoinIcon, ShaftIcon } from '../ui/mine/Icons'
 import { OreIcon } from '../ui/mine/OreIcon'
 import { OreZoom } from '../ui/mine/OreZoom'
-import { UpgradeDefs } from '../ui/mine/UpgradeIcon'
 import { UpgradeList } from '../ui/mine/UpgradeList'
 import { useSale } from '../ui/mine/useSale'
 
@@ -122,7 +121,6 @@ export function MinePage({ settings: s }: { settings: Settings }) {
         {zoom && <OreZoom id={zoom} price={(ORE_BY_ID[zoom]?.price ?? 0) * stock.mult} count={lines.find((l) => l.ore.id === zoom)?.count ?? 0} onClose={() => setZoom(null)} />}
       </AnimatePresence>
 
-      <UpgradeDefs />
       <UpgradeList stock={stock} settings={s} today={today} />
 
       <section className={`up2 dig ${deep.levelOk && deep.affordable ? 'ok' : ''}`} aria-label="Tiefer graben" style={{ '--mat': (deep.next ?? ORES[mine.depth]).colors[3] } as React.CSSProperties}>
