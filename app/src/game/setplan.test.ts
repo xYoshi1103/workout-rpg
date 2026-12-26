@@ -5,6 +5,7 @@ import { MUSCLES, SETPLAN, TRAINS, type MuscleId } from '../config/muscles'
 import { DEFAULT_SETTINGS } from '../db/settings-defaults'
 import { createDb } from '../db/db'
 import { loadPlans, resetTemplate, saveTemplate } from '../db/library'
+import { alreadyWarm } from './warmup'
 import { autoSets, generatePlan, muscleFrequency, muscleSets, nextOpen, planMinutes, planName, postpone } from './setplan'
 
 const rest = { compound: 150, isolation: 75, core: 60 }
@@ -45,6 +46,16 @@ describe('Sätze je Plan', () => {
   })
   it('ein Lauf bleibt ein Lauf', () => {
     expect(autoSets(['lauf'], 'muscle', () => 1)).toEqual({ lauf: 1 })
+  })
+})
+
+describe('Aufwärmen', () => {
+  it('nur bei der ersten schweren Übung für einen Muskel', () => {
+    expect(alreadyWarm('bankdruecken', [])).toBe(false)
+    expect(alreadyWarm('schraegbank', ['bankdruecken'])).toBe(true)
+    expect(alreadyWarm('schulterdruecken', ['bankdruecken'])).toBe(false)
+    expect(alreadyWarm('beinpresse', ['kniebeuge'])).toBe(true)
+    expect(alreadyWarm('rdl', ['kniebeuge'])).toBe(false) // Oberschenkel hinten ist noch kalt
   })
 })
 

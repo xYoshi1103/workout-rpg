@@ -16,9 +16,10 @@ import { lightWorkoutIds } from '../../db/insights'
 import { dayNumber } from '../../lib/date'
 import { deloadTarget, inDeload } from '../../game/deload'
 import { recommendedRest } from '../../game/rest'
-import { warmupPlan } from '../../game/warmup'
+import { alreadyWarm, warmupPlan } from '../../game/warmup'
 import { useQuestSnapshot } from '../../db/history'
 import { useProfile } from '../../db/settings'
+import type { Exercise } from '../../config/exercises'
 import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
 import {
   addExerciseToWorkout, dropExercise, reorderWorkout, setGoalOf, setWorkoutGoal, swapExerciseInWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
@@ -59,6 +60,10 @@ const ADJUST_NOTE = {
   down: 'war zu schwer, so bleibt es sauber',
   same: 'Gewicht passt',
 } as const
+
+/** Aufwärmsätze gibt es nur bei Grundübungen mit Gewicht. */
+const warmStepsFor = (e: Exercise, workKg: number) =>
+  e.type === 'compound' && !e.bodyKg && !e.timed ? warmupPlan(workKg, e.stepKg) : []
 
 const RIR_LABEL = ['0', '1', '2', '3', '4+']
 
@@ -153,6 +158,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [fly, setFly] = useState<{ id: number; text: string; ores?: OreBag; vein?: boolean } | null>(null)
   const [party, setParty] = useState<CelebrationData | null>(null)
   const busy = useRef(false)
+  /** Übungen, bei denen das Aufwärmen übersprungen wurde */
+  const noWarm = useRef(new Set<string>())
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -188,7 +195,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (!exId) return
     const e = getExercise(exId)
     let alive = true
-    void Promise.all([getExerciseHistory(exId), lightWorkoutIds(db)]).then(([all, light]) => {
+    void Promise.all([getExerciseHistory(exId), lightWorkoutIds(db), db.sets.where('workoutId').equals(wid).toArray()]).then(([all, light, here]) => {
       if (!alive) return
       setLightIds(light)
       const current = all.filter((x) => x.workoutId === wid && !x.warmup)
@@ -219,9 +226,15 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       )
       const w0 = start?.weightKg ?? e.startKg
       const r0 = start?.reps ?? (e.timed ? 30 : 8)
-      setWeightKg(w0)
-      setReps(r0)
       setWorkTarget({ weightKg: w0, reps: r0 })
+      // Erste schwere Übung für einen Muskel: der nächste Aufwärmsatz ist gleich eingestellt
+      const trained = here.filter((x) => !x.warmup && x.exerciseId !== exId).map((x) => x.exerciseId)
+      const step1 = current.length || noWarm.current.has(exId) || alreadyWarm(exId, trained)
+        ? undefined
+        : warmStepsFor(e, w0)[here.filter((x) => x.warmup && x.exerciseId === exId).length]
+      setWarmup(!!step1)
+      setWeightKg(step1?.weightKg ?? w0)
+      setReps(step1?.reps ?? r0)
     })
     return () => {
       alive = false
@@ -282,10 +295,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       setRest({ endsAt: Date.now() + adv.sec * 1000, total: adv.sec, note: `${adv.note} (${formatClock(adv.sec)})` })
     }
     const damage = isRun ? distanceKm * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
-    // Nach einem Aufwärmsatz wieder das Arbeitsgewicht einstellen
-    if (warmup && workTarget) {
-      setWeightKg(workTarget.weightKg)
-      setReps(workTarget.reps)
+    // Nach einem Aufwärmsatz der nächste, nach dem letzten das Arbeitsgewicht
+    const nextWarm = warmup ? warmSteps[warmDone + 1] : undefined
+    const upcoming = nextWarm ?? (warmup ? workTarget : null)
+    if (upcoming) {
+      setWeightKg(upcoming.weightKg)
+      setReps(upcoming.reps)
     }
     if (!isRun && !warmup) {
       // Direkt den nächsten Satz einstellen. Der Tank wird je Satz neu abgefragt, ein alter Wert würde falsch rechnen.
@@ -298,7 +313,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         setWorkTarget({ weightKg: adj.weightKg, reps: adj.reps })
       } else setWorkTarget({ weightKg, reps })
     }
-    setWarmup(false)
+    setWarmup(!!nextWarm)
     setExtraFor(null)
     setLater(null)
     const r = await logSet(entry)
@@ -364,10 +379,24 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const oneRm =
     !isRun && !ex?.bodyKg && weightKg > 0 ? formatWeight(Math.round(epley1RM(weightKg, reps)), s.weightUnit) : undefined
   const nextSetNo = doneHere + 1
-  const warmSteps =
-    ex && !isRun && ex.type === 'compound' && !ex.bodyKg && !ex.timed && workTarget ? warmupPlan(workTarget.weightKg, ex.stepKg) : []
+  const warmSteps = ex && workTarget ? warmStepsFor(ex, workTarget.weightKg) : []
   const warmDone = exSets.filter((x) => x.warmup).length
-  const warmNext = exSets.every((x) => x.warmup) && warmDone < warmSteps.length ? warmSteps[warmDone] : null
+  const startWarmup = () => {
+    const step = warmSteps[warmDone]
+    setWarmup(true)
+    if (step) {
+      setWeightKg(step.weightKg)
+      setReps(step.reps)
+    }
+  }
+  const skipWarmup = () => {
+    if (exId) noWarm.current.add(exId)
+    setWarmup(false)
+    if (workTarget) {
+      setWeightKg(workTarget.weightKg)
+      setReps(workTarget.reps)
+    }
+  }
 
   const noWork = exSets.every((x) => x.warmup)
   const adjustText = adjust === 'ask'
@@ -379,20 +408,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     !ex || isRun
       ? null
           : warmup
-            ? workTarget && { title: `Danach weiter mit ${setText(workTarget, ex.id)}` }
-            : warmNext
-              ? {
-                  title: `Aufwärmen ${warmDone + 1} von ${warmSteps.length}: ${formatWeight(warmNext.weightKg, s.weightUnit)} × ${warmNext.reps}`,
-                  small: hint,
-                  action: {
-                    label: 'Laden',
-                    run: () => {
-                      setWarmup(true)
-                      setWeightKg(warmNext.weightKg)
-                      setReps(warmNext.reps)
-                    },
-                  },
-                }
+            ? {
+                title: warmDone < warmSteps.length ? `Aufwärmen ${warmDone + 1} von ${warmSteps.length}` : 'Aufwärmen',
+                small: workTarget && `Danach: ${setText(workTarget, ex.id)}`,
+                action: { label: 'Überspringen', run: skipWarmup },
+              }
               : !noWork
                 ? adjustText ? { title: adjustText } : null
                 : hint
@@ -485,10 +505,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           <button type="button" className="wk-chips" onClick={() => setPanel('sets')} aria-label={`${doneHere} von ${goal} Sätzen geschafft. Sätze ansehen`}>
             {Array.from({ length: Math.max(goal, doneHere + (finished ? 0 : 1)) }, (_, k) => {
               const x = exSets.filter((y) => !y.warmup)[k]
-              const now = k === doneHere && !finished
+              const now = k === doneHere && !finished && !warmup
               return (
                 <span key={k} className={`setchip ${x ? 'ok' : now ? 'now' : ''}`}>
-                  {x ? chipText(x) : now && goal <= 4 ? (warmup ? 'Aufwärmen' : `${isRun ? 'Lauf' : 'Satz'} ${k + 1}`) : k + 1}
+                  {x ? chipText(x) : now && goal <= 4 ? `${isRun ? 'Lauf' : 'Satz'} ${k + 1}` : k + 1}
                 </span>
               )
             })}
@@ -598,15 +618,14 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           >
             {finished
               ? nextId ? `Weiter: ${getExercise(nextId).name}` : 'Workout beenden'
-              : warmup && !isRun ? 'Aufwärmsatz speichern'
+              : warmup && !isRun ? 'Aufwärmsatz fertig'
               : isRun ? `Lauf speichern · +${previewXp} XP`
               : `${doneHere >= goal ? 'Extra-Satz' : `Satz ${nextSetNo}`} fertig · +${previewXp} XP`}
           </motion.button>
         )}
         {ex && (
           finished ? <button className="btn-ghost" onClick={() => setExtraFor(ex.id)}>{isRun ? 'Noch ein Lauf' : 'Noch ein Satz'}</button>
-          : warmup ? <button className="btn-ghost" onClick={() => { setWarmup(false); if (workTarget) { setWeightKg(workTarget.weightKg); setReps(workTarget.reps) } }}>Doch kein Aufwärmsatz</button>
-          : doneHere >= goal ? <button className="btn-ghost" onClick={() => setExtraFor(null)}>Doch kein Extra-Satz</button>
+          : doneHere >= goal ? <button className="btn-ghost" onClick={() => { setWarmup(false); setExtraFor(null) }}>Doch kein Extra-Satz</button>
           : nextId ? <button className="btn-ghost" onClick={doLater}>Gerät besetzt? Später machen</button>
           : null
         )}
@@ -655,7 +674,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           <Stepper label="Sätze heute" value={goal} step={1} min={1} max={SETPLAN.handMax} format={String} onChange={(n) => void setWorkoutGoal(wid, ex.id, n)} />
         )}
         <button className="btn-ghost" onClick={() => { setMenu(false); setSwap(true) }}>Andere Übung nehmen</button>
-        {!isRun && !finished && !warmup && <button className="btn-ghost" onClick={() => { setMenu(false); setWarmup(true) }}>Aufwärmsatz eintragen</button>}
+        {!isRun && !finished && !warmup && <button className="btn-ghost" onClick={() => { setMenu(false); startWarmup() }}>Aufwärmsatz eintragen</button>}
         {count > 1 && !finished && (
           <button
             className="btn-ghost"

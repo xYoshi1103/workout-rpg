@@ -1,8 +1,17 @@
 import { WARMUP } from '../config/balance'
+import { getExercise } from '../config/exercises'
+import { trainsOf } from '../config/muscles'
 
 export interface WarmupStep {
   weightKg: number
   reps: number
+}
+
+/** Sind alle Hauptmuskeln der Übung durch schon trainierte Übungen warm? Dann braucht sie keine Aufwärmsätze. */
+export function alreadyWarm(id: string, trained: Iterable<string>): boolean {
+  const warm = new Set([...trained].flatMap((x) => trainsOf(getExercise(x)).main))
+  const mains = trainsOf(getExercise(id)).main
+  return mains.length > 0 && mains.every((m) => warm.has(m))
 }
 
 /**

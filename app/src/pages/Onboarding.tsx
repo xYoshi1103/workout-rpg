@@ -28,6 +28,8 @@ export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (
 
   const finish = () => {
     // Sofort weiter. Das Speichern läuft im Hintergrund und endet vor dem ersten Workout.
+    // Nach "Alles zurücksetzen" steht in der Adresse noch die Seite Einstellungen: immer auf der Startseite landen.
+    window.history.replaceState(null, '', '#/')
     onDone()
     void db.transaction('rw', db.settings, db.profile, async () => {
       await db.settings.update('main', { onboarded: true })
