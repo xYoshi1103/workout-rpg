@@ -988,3 +988,5 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 /* Hervorgehobene Karte wie auf der Startseite */
 .card.feature { background: radial-gradient(90% 60% at 90% 0%, var(--heroGlow), transparent 70%), linear-gradient(var(--hero), var(--card) 80%); }
 .feature-num { font: 600 44px/1.05 var(--font-head); margin-top: 6px; }
+
+.share-preview { align-self: center; max-height: 46vh; max-width: 100%; border-radius: 18px; box-shadow: 0 10px 30px #0008; }

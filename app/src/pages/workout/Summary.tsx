@@ -11,6 +11,11 @@ import { KIND_LABEL, questTitle } from '../../lib/questText'
 import { getExercise } from '../../config/exercises'
 import { useStock } from '../../db/mine'
 import { saleLines } from '../../game/mine'
+import { bodyMap } from '../../game/bodyMap'
+import { shareFacts } from '../../game/shareCard'
+import { oreImage } from '../../ui/mine/OreIcon'
+import { ShareSheet } from '../../ui/ShareSheet'
+import type { ShareContent } from '../../ui/shareImage'
 import { formatMoney } from '../../game/money'
 import { OreIcon } from '../../ui/mine/OreIcon'
 import { useSale } from '../../ui/mine/useSale'
@@ -75,6 +80,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   const id = Number(useParams().id)
   const finish = useLocation().state as { xpBefore: number; xpAfter: number } | null
   const [levelUpSeen, setLevelUpSeen] = useState(false)
+  const [share, setShare] = useState<ShareContent | null>(null)
   const streak = useStreak()
   const today = useToday()
   const stock = useStock(today)
@@ -127,6 +133,21 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }))
   const liftedNote = compareLoad(now.volume)?.text
   const leveledOnFinish = finish && levelFromXp(finish.xpAfter).level > levelFromXp(finish.xpBefore).level
+
+  const openShare = () => {
+    const done = sets.filter((x) => !x.warmup)
+    const ids = [...new Set(done.map((x) => x.exerciseId))]
+    const best = recordRows[0]
+    const top = best ? Math.max(0, ...records.filter((r) => r.exerciseId === best.e).map((r) => r.weightKg ?? 0)) : 0
+    setShare({
+      date: new Date(w.startedAt).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' }),
+      session: w.session,
+      facts: shareFacts({ volumeKg: now.volume, km: now.km, cardioMin: now.cardio, sets: now.sets, seconds: now.sec, streakDays: streak?.days ?? 0 }, s.weightUnit, s.distanceUnit),
+      figure: bodyMap(ids, (id) => done.filter((x) => x.exerciseId === id).length),
+      record: best ? `${getExercise(best.e).name}${top > 0 ? ` ${formatWeight(top, s.weightUnit)}` : ''}` : undefined,
+      ores: haul && stock ? saleLines(haul.ores, stock.mult, stock.furnace).slice(-3).reverse().map((l) => oreImage(l.ore.id)) : [],
+    })
+  }
 
   const compare = (cur: number, old: number, f: (n: number) => string) => {
     const d = cur - old
@@ -376,11 +397,14 @@ export function Summary({ settings: s }: { settings: Settings }) {
         </section>
       )}
 
+      {sets.some((x) => !x.warmup) && <button className="btn-ghost" onClick={openShare}>Als Bild speichern oder teilen</button>}
+
       <div className="footer-actions">
         <button className="btn-primary" onClick={() => nav('/', { replace: true })}>Zum Dashboard</button>
       </div>
 
       {show}
+      <ShareSheet content={share} onClose={() => setShare(null)} />
       <AnimatePresence>
         {leveledOnFinish && !levelUpSeen && (
           <Celebration
