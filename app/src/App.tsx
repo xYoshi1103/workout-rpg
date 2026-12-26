@@ -1,5 +1,5 @@
-import { MotionConfig } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { MotionConfig, useReducedMotion } from 'framer-motion'
+import { useEffect, useMemo, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useProfile, useRewardState, useSettings } from './db/settings'
 import { useCustomExercises } from './db/library'
@@ -35,13 +35,17 @@ function ScrollToTop() {
 }
 
 export default function App() {
-  const settings = useSettings()
+  const saved = useSettings()
+  // Ohne eigene Wahl gilt die Einstellung des Geräts. Alle Seiten bekommen das Ergebnis in `reduceMotion`.
+  const system = !!useReducedMotion()
+  const reduce = !!saved && (saved.reduceMotion || (system && !saved.forceMotion))
+  const settings = useMemo(() => saved && { ...saved, reduceMotion: reduce }, [saved, reduce])
   const profile = useProfile()
   const [onboardedNow, setOnboardedNow] = useState(false)
 
   useEffect(() => {
-    document.documentElement.classList.toggle('reduce-motion', !!settings?.reduceMotion)
-  }, [settings?.reduceMotion])
+    document.documentElement.classList.toggle('reduce-motion', reduce)
+  }, [reduce])
 
   useCustomExercises() // hält die Liste eigener Übungen aktuell (auch nach Backup-Import)
   const accent = activeTheme(profile?.theme, useRewardState(profile)).color
@@ -58,7 +62,7 @@ export default function App() {
   if (!settings || !profile) return null
 
   return (
-    <MotionConfig reducedMotion={settings.reduceMotion ? 'always' : 'user'}>
+    <MotionConfig reducedMotion={reduce ? 'always' : 'never'}>
       {!settings.onboarded && !onboardedNow ? (
         <Onboarding settings={settings} onDone={() => setOnboardedNow(true)} />
       ) : (

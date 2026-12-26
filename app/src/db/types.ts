@@ -19,6 +19,8 @@ export interface Settings {
   distanceUnit: DistanceUnit
   restSeconds: { compound: number; isolation: number; core: number }
   reduceMotion: boolean
+  /** Animationen zeigen, auch wenn das Gerät sie abgeschaltet hat */
+  forceMotion?: boolean
   haptics: boolean
   sound: boolean
   /** Zeitpunkt des letzten JSON-Backups (ms) */

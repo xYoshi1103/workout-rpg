@@ -6,7 +6,8 @@ import { getExercise } from '../config/exercises'
 import { db } from '../db/db'
 import { openChestNow, useChests, useLuck, type Opened } from '../db/engagement'
 import { useTreasures } from '../db/mine'
-import type { ChestRecord, Settings } from '../db/types'
+import type { ChestRecord, Settings, TreasureRecord } from '../db/types'
+import { updateSettings } from '../db/settings'
 import { useToday } from '../db/workouts'
 import { TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, type TreasureRarity } from '../config/mine'
 import { buzz } from '../lib/haptics'
@@ -49,13 +50,20 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
   const [now, setNow] = useState<Opened | null>(null)
   const [busy, setBusy] = useState(false)
   // Klänge schon beim Lesen der Seite vorbereiten, einen nach dem anderen, damit beim Öffnen nichts ruckelt
-  const some = waiting.length > 0
+  const some = waiting.length > 0 || opened.length > 0
   useEffect(() => {
     if (!some) return
     const ids = CHEST_SOUNDS.map((k, i) => window.setTimeout(() => warm(s.sound, [k]), 500 + i * 250))
     return () => ids.forEach(clearTimeout)
   }, [some, s.sound])
+  const [replay, setReplay] = useState(false)
   const lock = useRef(false)
+
+  const watch = (chest: ChestRecord, treasure: TreasureRecord) => {
+    mineSound(s.sound, 'creak')
+    setReplay(true)
+    setNow({ chest, loot: chest.loot ?? [], treasure })
+  }
 
   const open = async (chest: ChestRecord) => {
     if (lock.current) return
@@ -65,7 +73,10 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
       mineSound(s.sound, 'creak') // im Tipp starten, sonst sperrt der Browser den Ton
       buzz(s.haptics, [30, 40, 30])
       const out = await openChestNow(db, chest.id)
-      if (out) setNow(out)
+      if (out) {
+        setReplay(false)
+        setNow(out)
+      }
     } finally {
       lock.current = false
       setBusy(false)
@@ -102,6 +113,13 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
             {luck.goal - luck.filled === 1 ? 'Noch ein Schritt bis zur garantierten Goldkiste.' : `Noch ${luck.goal - luck.filled} Schritte bis zur garantierten Goldkiste.`}
           </span>
         </section>
+      )}
+
+      {s.reduceMotion && (
+        <button className="notice violet" onClick={() => void updateSettings({ reduceMotion: false, forceMotion: true })}>
+          <span><strong>Animationen sind aus</strong><small>So siehst du beim Öffnen nur das Ergebnis</small></span>
+          <span className="reward">Einschalten</span>
+        </button>
       )}
 
       {waiting.length === 0 && (
@@ -148,7 +166,9 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
       {opened.length > 0 && (
         <section className="section">
           <h2>Schon geöffnet</h2>
-          {opened.slice(0, 12).map((c) => (
+          {opened.slice(0, 12).map((c) => {
+            const found = treasures.find((t) => t.id === c.id && TREASURE_BY_ID[t.item])
+            return (
             <div key={c.id} className="card" style={{ display: 'grid', gap: 4 }}>
               <div className="card-row">
                 <strong style={{ color: CHEST_COLOR[c.tier].glow }}>{CHESTS.tiers[c.tier].name}</strong>
@@ -157,14 +177,16 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
               <span className="muted" style={{ fontSize: 14 }}>
                 {[...treasures.filter((t) => t.id === c.id).map((t) => TREASURE_BY_ID[t.item]?.name ?? 'Schatz'), ...(c.loot ?? []).map((l) => lootInfo(l).title)].join(' · ') || 'Leer'}
               </span>
+              {found && <button className="btn-ghost" onClick={() => watch(c, found)}>Noch mal ansehen</button>}
             </div>
-          ))}
+            )
+          })}
         </section>
       )}
       <AnimatePresence>
         {now && (
           <ChestShow
-            key={now.chest.id} opened={now} settings={s} today={today} left={waiting.length}
+            key={now.chest.id} opened={now} settings={s} today={today} left={replay ? 0 : waiting.length}
             onNext={() => { if (waiting[0]) void open(waiting[0]) }}
             onClose={() => setNow(null)}
             onSold={(sale, item) => { setNow(null); play(sale, item) }}

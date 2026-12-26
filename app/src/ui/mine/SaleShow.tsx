@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SMELT } from '../../config/mine'
@@ -22,7 +22,7 @@ const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2)
  * Gebucht ist schon alles, die Anzeige kann also jederzeit übersprungen werden.
  */
 export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale; settings: Settings; treasure?: string; onClose: () => void }) {
-  const reduce = !!useReducedMotion() || s.reduceMotion
+  const reduce = s.reduceMotion
   const [active, setActive] = useState(0)
   const [done, setDone] = useState(reduce)
   const odo = useRef<OdometerHandle>(null)

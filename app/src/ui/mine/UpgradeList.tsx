@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useRef, useState, type CSSProperties } from 'react'
 import { MATERIALS, UPGRADE, UPGRADES, UPGRADE_BY_ID } from '../../config/mine'
 import { db } from '../../db/db'
@@ -18,7 +18,7 @@ const factor = (x: number) => (x < 1000 ? x.toLocaleString('de-DE', { maximumFra
 const glow = (level: number) => ({ '--mat': MATERIALS[materialIndex(level)].colors[3] }) as CSSProperties
 
 export function UpgradeList({ stock, settings: s, today }: { stock: Stock; settings: Settings; today: number }) {
-  const reduce = !!useReducedMotion() || s.reduceMotion
+  const reduce = s.reduceMotion
   const [amount, setAmount] = useState<Amount>(1)
   const [hit, setHit] = useState<{ id: string; n: number; key: number } | null>(null)
   const [moments, setMoments] = useState<Moment[]>([])

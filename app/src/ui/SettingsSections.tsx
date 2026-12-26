@@ -202,10 +202,10 @@ export function FeelSection({ s, set }: SectionProps) {
     <Section title="Gefühl" hint="Animationen, Haptik und Sound.">
       <div className="card" style={{ padding: '6px 20px' }}>
         <Toggle
-          label="Animationen reduzieren"
-          hint="Wird auch bei aktivierter Systemeinstellung beachtet."
-          checked={s.reduceMotion}
-          onChange={(reduceMotion) => set({ reduceMotion })}
+          label="Animationen"
+          hint="Ohne deine Wahl gilt die Einstellung deines Geräts."
+          checked={!s.reduceMotion}
+          onChange={(on) => set({ reduceMotion: !on, forceMotion: on })}
         />
         <Toggle
           label="Haptik"

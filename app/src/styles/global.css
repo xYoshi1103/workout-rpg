@@ -437,9 +437,6 @@ h2 { font-size: 22px; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-weight: 600;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-}
 .reduce-motion * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
@@ -604,9 +601,6 @@ h2 { font-size: 22px; }
   background: color-mix(in srgb, var(--win) 16%, #0b0d1a); border: 2px solid var(--win); box-shadow: 0 0 26px color-mix(in srgb, var(--win) 50%, transparent);
 }
 .reduce-motion .bulb, .reduce-motion .wheel-glow, .reduce-motion .wheel-btn::after, .reduce-motion .spin-pill { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .bulb, .wheel-glow, .wheel-btn::after, .spin-pill { animation: none !important; }
-}
 /* Anstrengung und Stillstand */
 .effort { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .effort-row { display: flex; gap: 6px; }
@@ -649,7 +643,6 @@ h2 { font-size: 22px; }
 .chest-card .btn-primary { width: 100%; }
 .chest-art { overflow: visible; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
 .reduce-motion .xcard.shiny::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { .xcard.shiny::after { animation: none; } }
 
 /* Phase 10: Glücksleiste, Kraftstandards, Aufwärmen, leichte Woche */
 .notice.cyan { border-color: rgba(34, 211, 238, 0.55); }
@@ -812,7 +805,6 @@ h2 { font-size: 22px; }
 .moment-rays { position: absolute; inset: -110px; border-radius: 50%; background: repeating-conic-gradient(color-mix(in srgb, var(--mat) 26%, transparent) 0 9deg, transparent 9deg 24deg); mask: radial-gradient(circle, #000 25%, transparent 68%); -webkit-mask: radial-gradient(circle, #000 25%, transparent 68%); animation: rays 16s linear infinite; }
 .moment .btn-primary { width: min(100%, 440px); }
 .reduce-motion .moment-rays, .reduce-motion .up-svg * { animation: none; }
-@media (prefers-reduced-motion: reduce) { .moment-rays, .up-svg * { animation: none !important; } }
 
 /* Verkauf */
 .sale { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: radial-gradient(90% 55% at 50% 34%, #3a2708, #120d12 62%, #07080f); overflow: hidden; }
@@ -859,7 +851,6 @@ h2 { font-size: 22px; }
 .codex .unknown svg { filter: brightness(0) opacity(0.55); }
 .codex .unknown strong { color: var(--muted); }
 .reduce-motion .shake, .reduce-motion .sale-rays { animation: none; }
-@media (prefers-reduced-motion: reduce) { .shake, .sale-rays { animation: none; } }
 @media (max-height: 700px) { .sale-item { height: 160px; } .sale-ore svg { width: 100px; height: 100px; } }
 /* Schmelzen beim Verkauf */
 .smelt { position: relative; display: grid; place-items: center; }
@@ -915,7 +906,6 @@ h2 { font-size: 22px; }
 .cs-later { min-height: 44px; background: none; border: 0; color: var(--muted); }
 .cs-skip { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; }
 .reduce-motion .cs-rays, .reduce-motion .cs-float, .reduce-motion .cs-rarity span { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .cs-rays, .cs-float, .cs-rarity span { animation: none !important; } }
 @media (max-height: 700px) { .cs-treasure svg { width: 120px; height: 120px; } }
 .odds { display: grid; gap: 2px; margin: 4px 0; font-size: 14px; }
 .odds > div { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; padding: 5px 0; border-top: 1px solid var(--line); font-weight: 600; }

@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CHESTS } from '../../config/engagement'
@@ -47,7 +47,7 @@ export function ChestShow({ opened, settings: s, today, left, onNext, onClose, o
   opened: Opened; settings: Settings; today: number; /** So viele Kisten warten noch */ left: number
   onNext: () => void; onClose: () => void; onSold: (sale: Sale, item: string) => void
 }) {
-  const reduce = !!useReducedMotion() || s.reduceMotion
+  const reduce = s.reduceMotion
   const { chest, loot, treasure } = opened
   const t = useTreasures()?.find((x) => x.id === treasure.id) ?? treasure
   const def = TREASURE_BY_ID[treasure.item]

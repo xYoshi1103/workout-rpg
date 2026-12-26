@@ -1,4 +1,4 @@
-import { animate, motion, useReducedMotion } from 'framer-motion'
+import { animate, motion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import type { Settings } from '../db/types'
 import { useProfile, useRewardState } from '../db/settings'
@@ -73,7 +73,7 @@ function Confetti({ colors }: { colors: string[] }) {
 
 /** Rekord- und Level-Up-Moment. Bei reduzierter Bewegung steht sofort das Endbild. */
 export function Celebration({ data, settings: s, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
-  const reduce = !!useReducedMotion() || s.reduceMotion
+  const reduce = s.reduceMotion
   const before = levelFromXp(data.xpBefore)
   const after = levelFromXp(data.xpAfter)
   const levelUp = after.level > before.level
