@@ -616,6 +616,19 @@ h2 { font-size: 22px; }
 
 /* ---------- Phase 16: die Mine ---------- */
 .ore-icon, .coin-icon { flex: none; display: block; }
+.ore-icon { position: relative; }
+.ore-icon img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45)); -webkit-user-select: none; user-select: none; }
+.ore-icon.rare::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--ore) 45%, transparent), transparent 68%); }
+.ore-icon.rare img { position: relative; }
+.ore-icon.rare::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.75) 50%, transparent 58%) 130% 0 / 260% 100% no-repeat; -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat; animation: ore-sheen 5.5s ease-in-out infinite; }
+@keyframes ore-sheen { 0%, 62% { background-position: 130% 0; } 85%, 100% { background-position: -30% 0; } }
+.reduce-motion .ore-icon.rare::after { display: none; }
+.ore-zoom { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; gap: 22px; text-align: center; padding: calc(16px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); touch-action: none; background: radial-gradient(90% 50% at 50% 36%, color-mix(in srgb, var(--ore) 30%, var(--bg)), var(--bg)); }
+.ore-zoom-pic { align-self: center; }
+.ore-zoom h2 { font-size: 34px; margin-bottom: 6px; }
+.ore-zoom p { margin: 0; }
+.ore-zoom-product { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px !important; }
+.ore-zoom .btn-ghost { width: 100%; max-width: 440px; }
 .btn-primary.gold, .btn-ghost.gold { background: linear-gradient(180deg, #ffe26b, #ffb51c 60%, #e98d00); color: #2b1600; border-color: #ffd84d; box-shadow: 0 6px 24px rgba(255, 170, 20, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
 .wealth { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .wealth > div { min-width: 0; }
@@ -627,11 +640,12 @@ h2 { font-size: 22px; }
 .store-value { color: #ffd84d; font-size: 22px; font-weight: 700; }
 .ore-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 4px; }
 .ore-chip { display: grid; justify-items: center; min-width: 68px; line-height: 1.25; }
+button.ore-chip { padding: 0; background: none; border: 0; color: inherit; }
 .ore-chip b { font-size: 17px; }
 .ore-chip small, .layer small { color: var(--muted); font-size: 13px; }
 .shaft { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 55%, var(--card)); }
 .layer { display: flex; align-items: center; gap: 14px; padding: 8px 18px; min-height: 62px; }
-.layer > span:nth-of-type(1) { flex: 1; display: grid; line-height: 1.3; }
+.layer > .ore-icon + span { flex: 1; display: grid; line-height: 1.3; }
 .layer + .layer { border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .layer.now { background: linear-gradient(90deg, color-mix(in srgb, var(--ore) 24%, transparent), transparent 85%); box-shadow: inset 4px 0 0 var(--ore); }
 .layer.next { background: var(--bg); }
@@ -731,7 +745,7 @@ h2 { font-size: 22px; }
 .sale-plus { min-height: 40px; font-size: 30px; font-weight: 700; color: var(--lime); }
 .sale-lines { list-style: none; margin: 4px 0 0; padding: 10px 14px; width: min(100%, 340px); display: grid; gap: 4px; border-radius: 18px; background: rgba(8, 9, 18, 0.78); }
 .sale-lines li { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 15px; }
-.sale-lines span { flex: 1; }
+.sale-lines .ore-icon + span { flex: 1; }
 .sale-lines b { color: #ffd84d; }
 .sale-foot { position: relative; padding: 14px 20px calc(20px + env(safe-area-inset-bottom)); width: min(100%, 480px); margin: 0 auto; min-height: 104px; }
 .sale-skip { width: 100%; min-height: 48px; background: rgba(8, 7, 14, 0.72); border: 1px solid rgba(255, 210, 120, 0.25); border-radius: 16px; color: #f0e6d2; }

@@ -46,7 +46,6 @@ export const SMELT = {
   coalShare: 0.4,
 } as const
 
-export type OreShape = 'lump' | 'nugget' | 'dust' | 'gem' | 'scrap' | 'star' | 'shard' | 'orb'
 
 export interface Ore {
   id: string
@@ -59,32 +58,31 @@ export interface Ore {
   level: number
   /** Baukosten des Stollens bis hierher */
   cost: number
-  shape: OreShape
   /** hell, Grundton, dunkel, Leuchten */
   colors: [string, string, string, string]
 }
 
 const LAYERS: ReadonlyArray<Omit<Ore, 'price' | 'cost'>> = [
-  { id: 'kohle', name: 'Kohle', level: 1, shape: 'lump', colors: ['#7d869c', '#363c4d', '#12151f', '#8d9bc4'] },
-  { id: 'kupfer', name: 'Kupfer', product: 'Kupferbarren', level: 2, shape: 'nugget', colors: ['#ffc59a', '#e07a45', '#7c3216', '#ff9a5c'] },
-  { id: 'eisen', name: 'Eisen', product: 'Eisenbarren', level: 4, shape: 'nugget', colors: ['#fff1e2', '#d8b295', '#7d5d49', '#ffe0c4'] },
-  { id: 'gold', name: 'Gold', product: 'Goldbarren', level: 7, shape: 'nugget', colors: ['#fff6b0', '#ffc928', '#a35f00', '#ffd84d'] },
-  { id: 'redstone', name: 'Redstone', product: 'Redstoneblock', level: 10, shape: 'dust', colors: ['#ff9c9c', '#f01f2e', '#6d0210', '#ff3b3b'] },
-  { id: 'lapis', name: 'Lapislazuli', product: 'Lapisblock', level: 14, shape: 'dust', colors: ['#9fc0ff', '#2a5cf0', '#0c1f78', '#4a7dff'] },
-  { id: 'smaragd', name: 'Smaragd', product: 'Smaragdblock', level: 18, shape: 'gem', colors: ['#c4ffd9', '#17d865', '#04602c', '#2dff86'] },
-  { id: 'diamant', name: 'Diamant', product: 'Diamantblock', level: 23, shape: 'gem', colors: ['#eaffff', '#3fe6ea', '#0c7486', '#5ff5ff'] },
-  { id: 'netherit', name: 'Netherit', product: 'Netheritbarren', level: 28, shape: 'scrap', colors: ['#c9a896', '#5b4a4c', '#1f1719', '#ff7a4d'] },
-  { id: 'sternchenerz', name: 'Sternchenerz', product: 'Sternchenblock', level: 34, shape: 'star', colors: ['#fffce0', '#ffe14d', '#c77a00', '#fff38a'] },
-  { id: 'mondquarz', name: 'Mondquarz', product: 'Mondquarzblock', level: 40, shape: 'shard', colors: ['#ffffff', '#c6cdfb', '#5e68ad', '#dfe4ff'] },
-  { id: 'glutherz', name: 'Glutherz', product: 'Glutherzblock', level: 46, shape: 'orb', colors: ['#fff0a8', '#ff6a1f', '#7d0f00', '#ff8a3d'] },
-  { id: 'leerenkristall', name: 'Leerenkristall', product: 'Leerenkristallblock', level: 52, shape: 'shard', colors: ['#e8c4ff', '#8a2be8', '#2a0a5e', '#b45cff'] },
-  { id: 'kometenstahl', name: 'Kometenstahl', product: 'Kometenstahlbarren', level: 59, shape: 'scrap', colors: ['#d8f7ff', '#4c93b8', '#122f4a', '#6fe0ff'] },
-  { id: 'drachenglas', name: 'Drachenglas', product: 'Drachenglasblock', level: 66, shape: 'gem', colors: ['#ffc4f1', '#e022a8', '#560740', '#ff4fd0'] },
-  { id: 'zeitsplitter', name: 'Zeitsplitter', product: 'Zeitsplitterblock', level: 73, shape: 'shard', colors: ['#dcfff3', '#1fcfa0', '#07503f', '#4dffcf'] },
-  { id: 'schwarzlicht', name: 'Schwarzlicht', product: 'Schwarzlichtblock', level: 80, shape: 'orb', colors: ['#b9a2ff', '#3b1a9e', '#07031c', '#7a4dff'] },
-  { id: 'sonnenkern', name: 'Sonnenkern', product: 'Sonnenkernblock', level: 87, shape: 'orb', colors: ['#ffffff', '#ffd21f', '#d94800', '#ffe14d'] },
-  { id: 'urknallerz', name: 'Urknallerz', product: 'Urknallblock', level: 94, shape: 'star', colors: ['#ffffff', '#ff6bd6', '#4b1ad1', '#ff9cf0'] },
-  { id: 'unendlichkeit', name: 'Unendlichkeitserz', product: 'Unendlichkeitsblock', level: 100, shape: 'star', colors: ['#ffffff', '#7dfff0', '#6a3cff', '#b9fff6'] },
+  { id: 'kohle', name: 'Kohle', level: 1, colors: ['#7d869c', '#363c4d', '#12151f', '#8d9bc4'] },
+  { id: 'kupfer', name: 'Kupfer', product: 'Kupferbarren', level: 2, colors: ['#ffc59a', '#e07a45', '#7c3216', '#ff9a5c'] },
+  { id: 'eisen', name: 'Eisen', product: 'Eisenbarren', level: 4, colors: ['#fff1e2', '#d8b295', '#7d5d49', '#ffe0c4'] },
+  { id: 'gold', name: 'Gold', product: 'Goldbarren', level: 7, colors: ['#fff6b0', '#ffc928', '#a35f00', '#ffd84d'] },
+  { id: 'redstone', name: 'Redstone', product: 'Redstoneblock', level: 10, colors: ['#ff9c9c', '#f01f2e', '#6d0210', '#ff3b3b'] },
+  { id: 'lapis', name: 'Lapislazuli', product: 'Lapisblock', level: 14, colors: ['#9fc0ff', '#2a5cf0', '#0c1f78', '#4a7dff'] },
+  { id: 'smaragd', name: 'Smaragd', product: 'Smaragdblock', level: 18, colors: ['#c4ffd9', '#17d865', '#04602c', '#2dff86'] },
+  { id: 'diamant', name: 'Diamant', product: 'Diamantblock', level: 23, colors: ['#eaffff', '#3fe6ea', '#0c7486', '#5ff5ff'] },
+  { id: 'netherit', name: 'Netherit', product: 'Netheritbarren', level: 28, colors: ['#c9a896', '#5b4a4c', '#1f1719', '#ff7a4d'] },
+  { id: 'sternchenerz', name: 'Sternchenerz', product: 'Sternchenblock', level: 34, colors: ['#fffce0', '#ffe14d', '#c77a00', '#fff38a'] },
+  { id: 'mondquarz', name: 'Mondquarz', product: 'Mondquarzblock', level: 40, colors: ['#ffffff', '#c6cdfb', '#5e68ad', '#dfe4ff'] },
+  { id: 'glutherz', name: 'Glutherz', product: 'Glutherzblock', level: 46, colors: ['#fff0a8', '#ff6a1f', '#7d0f00', '#ff8a3d'] },
+  { id: 'leerenkristall', name: 'Leerenkristall', product: 'Leerenkristallblock', level: 52, colors: ['#e8c4ff', '#8a2be8', '#2a0a5e', '#b45cff'] },
+  { id: 'kometenstahl', name: 'Kometenstahl', product: 'Kometenstahlbarren', level: 59, colors: ['#d8f7ff', '#4c93b8', '#122f4a', '#6fe0ff'] },
+  { id: 'drachenglas', name: 'Drachenglas', product: 'Drachenglasblock', level: 66, colors: ['#ffc4f1', '#e022a8', '#560740', '#ff4fd0'] },
+  { id: 'zeitsplitter', name: 'Zeitsplitter', product: 'Zeitsplitterblock', level: 73, colors: ['#dcfff3', '#1fcfa0', '#07503f', '#4dffcf'] },
+  { id: 'schwarzlicht', name: 'Schwarzlicht', product: 'Schwarzlichtblock', level: 80, colors: ['#b9a2ff', '#3b1a9e', '#07031c', '#7a4dff'] },
+  { id: 'sonnenkern', name: 'Sonnenkern', product: 'Sonnenkernblock', level: 87, colors: ['#ffffff', '#ffd21f', '#d94800', '#ffe14d'] },
+  { id: 'urknallerz', name: 'Urknallerz', product: 'Urknallblock', level: 94, colors: ['#ffffff', '#ff6bd6', '#4b1ad1', '#ff9cf0'] },
+  { id: 'unendlichkeit', name: 'Unendlichkeitserz', product: 'Unendlichkeitsblock', level: 100, colors: ['#ffffff', '#7dfff0', '#6a3cff', '#b9fff6'] },
 ]
 
 const nice = (x: number) => {

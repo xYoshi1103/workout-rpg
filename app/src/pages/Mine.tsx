@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MINE, ORES, SMELT } from '../config/mine'
+import { MINE, ORE_BY_ID, ORES, SMELT } from '../config/mine'
 import { db } from '../db/db'
 import { useChests, useLuck } from '../db/engagement'
 import { useMetrics } from '../db/history'
@@ -18,6 +18,7 @@ import { mineSound } from '../lib/mineSound'
 import { HubLinks } from '../ui/HubLinks'
 import { CoinIcon, ShaftIcon } from '../ui/mine/Icons'
 import { OreIcon } from '../ui/mine/OreIcon'
+import { OreZoom } from '../ui/mine/OreZoom'
 import { UpgradeDefs } from '../ui/mine/UpgradeIcon'
 import { UpgradeList } from '../ui/mine/UpgradeList'
 import { useSale } from '../ui/mine/useSale'
@@ -37,6 +38,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
   const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
   const { sell, show } = useSale(s, today)
   const [pop, setPop] = useState(0)
+  const [zoom, setZoom] = useState<string | null>(null)
   const busy = useRef(false)
   if (!stock) return null
 
@@ -86,7 +88,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
         {lines.length ? (
           <div className="ore-row">
             {[...lines].reverse().map((l) => (
-              <span key={l.ore.id} className="ore-chip"><OreIcon id={l.ore.id} size={54} /><b className="num">{formatMoney(l.count, 1)}</b><small>{l.ore.name}</small></span>
+              <button type="button" key={l.ore.id} className="ore-chip" aria-label={`${formatMoney(l.count, 1)} ${l.ore.name}, groß ansehen`} onClick={() => setZoom(l.ore.id)}><OreIcon id={l.ore.id} size={62} /><b className="num">{formatMoney(l.count, 1)}</b><small>{l.ore.name}</small></button>
             ))}
           </div>
         ) : (
@@ -115,6 +117,10 @@ export function MinePage({ settings: s }: { settings: Settings }) {
           <span className="reward">{waiting > 0 ? 'Öffnen' : 'Entscheiden'}</span>
         </button>
       )}
+
+      <AnimatePresence>
+        {zoom && <OreZoom id={zoom} price={(ORE_BY_ID[zoom]?.price ?? 0) * stock.mult} count={lines.find((l) => l.ore.id === zoom)?.count ?? 0} onClose={() => setZoom(null)} />}
+      </AnimatePresence>
 
       <UpgradeDefs />
       <UpgradeList stock={stock} settings={s} today={today} />
