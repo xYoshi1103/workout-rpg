@@ -64,7 +64,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   a('k1000', 'Ultraläufer', '1.000 Kilometer gelaufen.', 'km', 1000, 'legendary'),
 
   a('l5', 'Aufsteiger', 'Level 5 erreicht.', 'level', 5, 'common'),
-  a('l10', 'Stahlkrieger-Weihe', 'Level 10 erreicht.', 'level', 10, 'common'),
+  a('l10', 'Redstone-Weihe', 'Level 10 erreicht.', 'level', 10, 'common'),
   a('l25', 'Viertelhundert', 'Level 25 erreicht.', 'level', 25, 'rare'),
   a('l50', 'Halbzeit', 'Level 50 erreicht.', 'level', 50, 'epic'),
   a('l100', 'Am Gipfel', 'Level 100 erreicht.', 'level', 100, 'legendary'),

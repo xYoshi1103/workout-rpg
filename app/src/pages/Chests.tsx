@@ -13,7 +13,7 @@ import { useToday } from '../db/workouts'
 import { TREASURE_BY_ID } from '../config/mine'
 import { describeItem } from '../game/rewards'
 import { buzz } from '../lib/haptics'
-import { mineSound, warmSounds } from '../lib/mineSound'
+import { mineSound, warm } from '../lib/mineSound'
 import { TreasureCard } from '../ui/mine/TreasureCard'
 import { useSale } from '../ui/mine/useSale'
 
@@ -69,7 +69,7 @@ function ChestCard({ chest, s, today, onStart, onSold }: { chest: ChestRecord; s
     setBusy(true)
     onStart(chest) // bleibt sichtbar, auch wenn sie in der Datenbank schon als geöffnet gilt
     buzz(s.haptics, [30, 40, 30])
-    warmSounds(s.sound, ['reveal'])
+    warm(s.sound, ['reveal'])
     mineSound(s.sound, 'creak')
     const out = await openChestNow(db, chest.id)
     // kurze Spannung, dann der Deckel

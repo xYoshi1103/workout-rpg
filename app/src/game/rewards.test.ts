@@ -37,9 +37,9 @@ describe('Belohnungen', () => {
   it('Titel: Rangtitel bis zum eigenen Rang, Abzeichen erst ab "selten"', () => {
     const s = rewardState(25, new Set(['w1', 'w50']))
     const labels = availableTitles(s).map((t) => t.label)
-    expect(labels).toEqual(['Eisenlehrling', 'Stahlkrieger', 'Eisenherz', 'Stammgast'])
+    expect(labels).toEqual(['Steinklopfer', 'Redstone-Tüftler', 'Diamantgräber', 'Stammgast'])
     expect(currentTitle('ach:w50', 25, s)).toBe('Stammgast')
-    expect(currentTitle('ach:w500', 25, s)).toBe('Eisenherz')
+    expect(currentTitle('ach:w500', 25, s)).toBe('Diamantgräber')
     expect(currentTitle(undefined, 3, rewardState(3, none))).toBe(rankForLevel(3).title)
   })
 

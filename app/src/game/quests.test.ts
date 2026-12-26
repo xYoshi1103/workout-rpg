@@ -147,8 +147,8 @@ describe('Abzeichen', () => {
 
 describe('Rangstufen', () => {
   it('eigener Look pro Rang', () => {
-    expect(rankForLevel(9)).toMatchObject({ index: 0, title: 'Eisenlehrling' })
-    expect(rankForLevel(10)).toMatchObject({ index: 1, title: 'Stahlkrieger' })
+    expect(rankForLevel(9)).toMatchObject({ index: 0, title: 'Steinklopfer' })
+    expect(rankForLevel(10)).toMatchObject({ index: 1, title: 'Redstone-Tüftler' })
     expect(new Set([1, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((l) => rankForLevel(l).color)).size).toBe(10)
   })
 })

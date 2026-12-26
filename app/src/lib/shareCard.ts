@@ -2,7 +2,7 @@
 export interface CardData {
   heading: string
   period: string
-  /** Titel und Level, z. B. "Stahlkrieger · Level 14" */
+  /** Titel und Level, z. B. "Redstone-Tüftler · Level 14" */
   player: string
   accent: string
   stats: { label: string; value: string }[]

@@ -34,14 +34,14 @@ describe('XP-Kurve', () => {
 
 describe('Rangstufen', () => {
   it('wechselt alle 10 Level', () => {
-    expect(titleForLevel(1)).toBe('Eisenlehrling')
-    expect(titleForLevel(9)).toBe('Eisenlehrling')
-    expect(titleForLevel(14)).toBe('Stahlkrieger')
-    expect(titleForLevel(100)).toBe('Titan')
+    expect(titleForLevel(1)).toBe('Steinklopfer')
+    expect(titleForLevel(9)).toBe('Steinklopfer')
+    expect(titleForLevel(14)).toBe('Redstone-Tüftler')
+    expect(titleForLevel(100)).toBe('Minenlegende')
   })
 
   it('nennt den naechsten Titel', () => {
-    expect(nextRank(14)).toEqual({ title: 'Eisenherz', atLevel: 20 })
+    expect(nextRank(14)).toEqual({ title: 'Diamantgräber', atLevel: 20 })
     expect(nextRank(95)).toBeNull()
   })
 })

@@ -35,7 +35,7 @@ export function isUnlocked(u: Unlock, s: RewardState): boolean {
   return s.achievements.has(u.achievement)
 }
 
-/** Beschreibung der Bedingung, z. B. "Ab Rang Stahlkrieger". */
+/** Beschreibung der Bedingung, z. B. "Ab Rang Redstone-Tüftler". */
 export function unlockText(t: { unlock: Unlock; secret?: boolean }): string {
   if (t.secret) return 'Geheim: entdecke, wie man es freischaltet'
   const u = t.unlock

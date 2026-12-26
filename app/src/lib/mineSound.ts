@@ -4,7 +4,7 @@ import { audio } from './sound'
  * Klänge der Mine. Alles wird im Gerät berechnet (keine Dateien, offline) und einmal als Puffer
  * vorbereitet. So können beim Verkauf viele Münzen gleichzeitig klingen, ohne dass das Handy ruckelt.
  */
-type Kind = 'coin0' | 'coin1' | 'coin2' | 'coin3' | 'tick' | 'pick' | 'vein' | 'cash' | 'anvil' | 'deep' | 'creak' | 'reveal'
+type Kind = 'clink0' | 'clink1' | 'clink2' | 'bell' | 'reel' | 'wood' | 'endBag' | 'endBell' | 'endReel' | 'endWood' | 'pick' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal'
 
 const TAU = Math.PI * 2
 const RATE = 44100
@@ -49,18 +49,43 @@ function thump(out: Float32Array, at: number, f0: number, f1: number, amp: numbe
   }
 }
 
-/** Metall klingt durch unharmonische Teiltöne nach Metall */
-const coin = (f: number): Partial4[] => [
-  [f, 0.34, 0.1], [f * 1.506, 0.3, 0.13], [f * 2.31, 0.22, 0.07], [f * 2.93, 0.14, 0.05], [f * 1.012, 0.16, 0.12],
-  [f * 1.19, 0.2, 0.09, 0.034], [f * 1.79, 0.15, 0.08, 0.034],
-]
+/** Gedämpfte Münze: tief, kurz und weich. Hohe, lange Töne klingen auf Handylautsprechern schnell schrill. */
+const clink = (o: Float32Array, f: number, amp = 1, at = 0) => {
+  noise(o, at, 0.006, 0.55 * amp, 4200, 900)
+  tones(o, [[f, 0.3 * amp, 0.055, at], [f * 1.5, 0.16 * amp, 0.045, at], [f * 2.4, 0.07 * amp, 0.025, at], [f * 1.122, 0.14 * amp, 0.05, at + 0.03]])
+}
+/** Warmer Schlussakkord */
+const chord = (o: Float32Array, notes: number[], amp: number, tau: number, at: number, gap: number) =>
+  notes.forEach((f, i) => tones(o, [[f, amp, tau, at + i * gap], [f * 2.001, amp * 0.22, tau * 0.5, at + i * gap]]))
 
 const RENDER: Record<Kind, [number, (o: Float32Array) => void]> = {
-  coin0: [0.5, (o) => { noise(o, 0, 0.003, 0.5, 14000, 5000); tones(o, coin(2350)) }],
-  coin1: [0.5, (o) => { noise(o, 0, 0.003, 0.5, 14000, 5000); tones(o, coin(2790)) }],
-  coin2: [0.5, (o) => { noise(o, 0, 0.004, 0.4, 14000, 4500); tones(o, coin(2093)) }],
-  coin3: [0.5, (o) => { noise(o, 0, 0.003, 0.5, 14000, 6000); tones(o, coin(3136)) }],
-  tick: [0.05, (o) => { noise(o, 0, 0.004, 0.8, 9000, 1500); tones(o, [[1800, 0.2, 0.006]]) }],
+  clink0: [0.35, (o) => clink(o, 1175)],
+  clink1: [0.35, (o) => clink(o, 1319)],
+  clink2: [0.35, (o) => clink(o, 988)],
+  bell: [0.9, (o) => tones(o, [[523.25, 0.42, 0.2], [1046.5, 0.1, 0.11], [1569.8, 0.035, 0.05]])],
+  reel: [0.12, (o) => { noise(o, 0, 0.005, 1.1, 2400, 300); thump(o, 0, 290, 150, 0.5, 0.014) }],
+  wood: [0.6, (o) => { noise(o, 0, 0.004, 0.4, 1800, 200); tones(o, [[261.6, 0.55, 0.15], [1020, 0.1, 0.028], [523.25, 0.08, 0.07]]) }],
+  endBag: [2, (o) => {
+    // Schwerer Beutel fällt auf den Tisch, ein paar Münzen klimpern nach
+    thump(o, 0, 170, 62, 1, 0.12)
+    noise(o, 0, 0.03, 0.9, 1800, 150)
+    ;[0.02, 0.07, 0.11, 0.18, 0.24, 0.34, 0.47, 0.64].forEach((at, i) => clink(o, [1175, 988, 1319, 1175, 1480, 988, 1319, 1175][i], 0.6 - i * 0.055, at))
+    chord(o, [196, 293.7, 392, 493.9], 0.12, 0.5, 0.05, 0.02)
+  }],
+  endBell: [2.4, (o) => {
+    thump(o, 0, 120, 60, 0.45, 0.2)
+    chord(o, [261.6, 392, 523.3, 659.3, 784, 1046.5], 0.17, 0.6, 0, 0.065)
+  }],
+  endReel: [1.8, (o) => {
+    noise(o, 0, 0.012, 1.3, 2000, 200)
+    thump(o, 0, 190, 70, 0.9, 0.08)
+    for (const at of [0.12, 0.3]) tones(o, [[1318.5, 0.24, 0.3, at], [2637, 0.07, 0.14, at], [1322, 0.12, 0.28, at]])
+    chord(o, [329.6, 493.9, 659.3], 0.12, 0.45, 0.12, 0)
+  }],
+  endWood: [2.4, (o) => {
+    thump(o, 0, 110, 55, 0.6, 0.18)
+    chord(o, [130.8, 196, 329.6, 523.3], 0.24, 0.7, 0, 0.09)
+  }],
   pick: [0.7, (o) => {
     noise(o, 0, 0.018, 1.5, 5200, 500)
     noise(o, 0.05, 0.05, 0.35, 3000, 700) // Bröckeln
@@ -72,17 +97,6 @@ const RENDER: Record<Kind, [number, (o: Float32Array) => void]> = {
     noise(o, 0, 0.03, 1.4, 5200, 300)
     thump(o, 0, 180, 52, 0.8, 0.16)
     ;[1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => tones(o, [[f, 0.16, 0.32, 0.07 * i], [f * 2.003, 0.07, 0.2, 0.07 * i]]))
-  }],
-  cash: [2.4, (o) => {
-    // "Ka": Schublade
-    noise(o, 0, 0.012, 1.2, 4200, 400)
-    thump(o, 0, 160, 60, 0.6, 0.06)
-    // "Tsching": zwei Glocken, leicht verstimmt, plus Akkord
-    for (const [f, a] of [[2637, 0.2], [3951, 0.14], [5274, 0.07]] as const) tones(o, [[f, a, 0.55, 0.09], [f * 1.004, a * 0.7, 0.5, 0.09], [f * 2.76, a * 0.25, 0.12, 0.09]])
-    noise(o, 0.09, 0.02, 0.5, 15000, 6000)
-    thump(o, 0.09, 120, 44, 0.95, 0.24)
-    for (const [i, f] of [523, 659, 784, 1047, 1319].entries()) tones(o, [[f, 0.1, 0.7, 0.1 + i * 0.012], [f * 2, 0.035, 0.4, 0.1 + i * 0.012]])
-    for (let i = 0; i < 14; i++) tones(o, [[3000 + ((i * 1373) % 3600), 0.045, 0.09, 0.22 + i * 0.055]])
   }],
   anvil: [1.5, (o) => {
     ;[0, 0.17, 0.42].forEach((at, i) => {
@@ -184,14 +198,54 @@ function play(kind: Kind, o: { rate?: number; volume?: number; pan?: number }): 
   src.start()
 }
 
-/** Zufällige Münze, `progress` (0 bis 1) hebt die Tonhöhe an: das Klimpern steigert sich. */
-export function coinSound(enabled: boolean, progress: number): void {
-  const k = (['coin0', 'coin1', 'coin2', 'coin3'] as const)[Math.floor(Math.random() * 4)]
-  mineSound(enabled, k, { rate: 0.86 + progress * 0.34 + Math.random() * 0.06, volume: 0.4 + progress * 0.25, pan: Math.random() * 1.2 - 0.6 })
+/** Klänge für den Verkauf, wählbar in der Mine. `gap`: Abstand der Töne in ms, am Anfang und am Ende. */
+export const SALE_SOUNDS = [
+  { id: 'beutel', name: 'Münzbeutel', gap: [125, 70], kinds: ['clink0', 'clink1', 'clink2'], end: 'endBag' },
+  { id: 'kristall', name: 'Kristall', gap: [140, 85], kinds: ['bell'], end: 'endBell' },
+  { id: 'automat', name: 'Zählwerk', gap: [100, 48], kinds: ['reel'], end: 'endReel' },
+  { id: 'ruhig', name: 'Ruhig', gap: [230, 150], kinds: ['wood'], end: 'endWood' },
+] as const satisfies ReadonlyArray<{ id: string; name: string; gap: readonly [number, number]; kinds: readonly Kind[]; end: Kind }>
+export type SaleSoundId = (typeof SALE_SOUNDS)[number]['id']
+
+/** Unbekannte oder fehlende Auswahl = erster Klang */
+export const saleSound = (id?: string) => SALE_SOUNDS.find((x) => x.id === id) ?? SALE_SOUNDS[0]
+
+/** Fünftonleiter: egal in welcher Folge, es klingt nie schief */
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+const step = (progress: number) => 2 ** (SCALE[Math.min(SCALE.length - 1, Math.floor(progress * SCALE.length))] / 12)
+
+/** Ein Ton des laufenden Verkaufs. Gibt den Abstand bis zum nächsten zurück (ms). */
+export function saleTick(enabled: boolean, id: string | undefined, progress: number): number {
+  const x = saleSound(id)
+  const k = x.kinds[Math.floor(Math.random() * x.kinds.length)]
+  if (x.id === 'kristall') mineSound(enabled, k, { rate: step(progress), volume: 0.6 })
+  else if (x.id === 'ruhig') mineSound(enabled, k, { rate: step(progress * 0.75), volume: 0.8 })
+  else if (x.id === 'automat') mineSound(enabled, k, { rate: 0.9 + progress * 0.35, volume: 0.6 })
+  else mineSound(enabled, k, { rate: 0.9 + progress * 0.16 + Math.random() * 0.05, volume: 0.5 + Math.random() * 0.2, pan: Math.random() * 0.8 - 0.4 })
+  return x.gap[0] + (x.gap[1] - x.gap[0]) * progress
+}
+export const saleEnd = (enabled: boolean, id: string | undefined) => mineSound(enabled, saleSound(id).end)
+
+let demo = 0
+/** Kurze Hörprobe. Eine neue bricht die alte ab. */
+export function saleDemo(id: string): void {
+  clearTimeout(demo)
+  warmSounds(true, id)
+  const start = performance.now()
+  const next = () => {
+    const p = (performance.now() - start) / 1400
+    if (p >= 1) saleEnd(true, id)
+    else demo = window.setTimeout(next, saleTick(true, id, p))
+  }
+  next()
 }
 
 /** Vorher berechnen, damit der erste Ton ohne Verzögerung kommt. */
-export function warmSounds(enabled: boolean, kinds: readonly Kind[] = ['coin0', 'coin1', 'coin2', 'coin3', 'cash']): void {
+export function warm(enabled: boolean, kinds: readonly Kind[]): void {
   const c = enabled ? audio() : null
   if (c) for (const k of kinds) buffer(c, k)
+}
+export function warmSounds(enabled: boolean, id?: string): void {
+  const x = saleSound(id)
+  warm(enabled, [...x.kinds, x.end])
 }

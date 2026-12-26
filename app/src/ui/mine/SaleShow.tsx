@@ -5,7 +5,7 @@ import type { Sale } from '../../db/mine'
 import type { Settings } from '../../db/types'
 import { formatMoney } from '../../game/money'
 import { buzz } from '../../lib/haptics'
-import { coinSound, mineSound, warmSounds } from '../../lib/mineSound'
+import { saleEnd, saleTick, warmSounds } from '../../lib/mineSound'
 import { CoinIcon } from './Icons'
 import { CoinRain, type CoinRainHandle } from './CoinRain'
 import { Odometer, type OdometerHandle } from './Odometer'
@@ -37,16 +37,16 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
     cancelAnimationFrame(raf.current)
     odo.current?.set(sale.after)
     setDone(true)
-    mineSound(s.sound, 'cash')
+    saleEnd(s.sound, s.saleSound)
     buzz(s.haptics, [70, 50, 160])
     rain.current?.burst(70, 0.5, 0.42, 1.25)
-  }, [sale.after, s.sound, s.haptics])
+  }, [sale.after, s.sound, s.saleSound, s.haptics])
 
   useEffect(() => {
-    warmSounds(s.sound)
+    warmSounds(s.sound, s.saleSound)
     if (reduce) {
       odo.current?.set(sale.after)
-      mineSound(s.sound, 'cash')
+      saleEnd(s.sound, s.saleSound)
       return
     }
     const parts = Math.max(1, rows.length)
@@ -54,6 +54,7 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
     const total = per * parts
     const start = performance.now() + 450
     let nextCoin = 0
+    let nextSound = 0
     let nextBuzz = 0
     let shown = 0
     const tick = (now: number) => {
@@ -69,9 +70,8 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
         setActive(k)
         rain.current?.burst(8, 0.5, 0.42)
       }
+      if (t > 0 && now >= nextSound && all < 1) nextSound = now + saleTick(s.sound, s.saleSound, all)
       if (t > 0 && now >= nextCoin && all < 1) {
-        coinSound(s.sound, all)
-        mineSound(s.sound, 'tick', { rate: 0.9 + all * 0.7, volume: 0.35 })
         rain.current?.burst(1 + Math.round(all * 2), 0.5, 0.42, 0.75 + all * 0.4)
         nextCoin = now + 105 - all * 62
       }

@@ -19,17 +19,17 @@ Saison 1 beginnt in der Woche, in der du die App einrichtest. Jede Saison dauert
 
 | Monat | Level am Monatsende | Saison | Neu für dich |
 |---|---|---|---|
-| 1 | 12 bis 14 | 1 Frostschmiede | Erste Abzeichen, sicherer erster Fund nach einer Planwoche, Saison (Lv 3), eigene Übungen (Lv 5), Wochenrückblick (Lv 7), Rang Stahlkrieger (Lv 10): Stahlblau und Emblem Blitz, Monatsrückblick (Lv 12), erster Monats-Boss, Saison-Titel und Emblem |
+| 1 | 12 bis 14 | 1 Frostschmiede | Erste Abzeichen, sicherer erster Fund nach einer Planwoche, Saison (Lv 3), eigene Übungen (Lv 5), Wochenrückblick (Lv 7), Rang Redstone-Tüftler (Lv 10): Stahlblau und Emblem Blitz, Monatsrückblick (Lv 12), erster Monats-Boss, Saison-Titel und Emblem |
 | 2 | 18 bis 19 | 1 Frostschmiede | 30-Tage-Streak, Farbthema Frost, Saison-Boss Frostriese |
-| 3 | 23 bis 25 | 1, dann 2 Glutkern | Rang Eisenherz (Lv 20): Amethyst, Goldregen, +1 Freeze-Platz. 12 Trainingswochen, 3 Monats-Bosse |
+| 3 | 23 bis 25 | 1, dann 2 Glutkern | Rang Diamantgräber (Lv 20): Amethyst, Goldregen, +1 Freeze-Platz. 12 Trainingswochen, 3 Monats-Bosse |
 | 4 | 26 bis 29 | 2 Glutkern | Abzeichen Viertelhundert (Lv 25), 100-Tage-Streak, Farbthema Asche |
-| 5 | 29 bis 32 | 2, dann 3 Sturmfront | Saison-Boss Aschefürst. Ab Level 30: Rang Hantelschmied mit Farbe Glut und Emblem Schild, Jahresrückblick |
+| 5 | 29 bis 32 | 2, dann 3 Sturmfront | Saison-Boss Aschefürst. Ab Level 30: Rang Netherit-Schmied mit Farbe Glut und Emblem Schild, Jahresrückblick |
 | 6 | 32 bis 36 | 3 Sturmfront | 26 Trainingswochen, Titel, Emblem und Farbthema Sturm |
 | 7 | 35 bis 39 | 3 Sturmfront, dann 4 Tiefsee | Saison-Boss Gewitterkönigin, Abzeichen Seriensieger (3 Saison-Bosse) |
-| 8 | 37 bis 41 | 4 Tiefsee | Rang Eisenbrecher (Lv 40): Farbe Rubin. Die meisten Funde sind gesammelt, danach gibt es Freezes |
+| 8 | 37 bis 41 | 4 Tiefsee | Rang Enderjäger (Lv 40): Farbe Rubin. Die meisten Funde sind gesammelt, danach gibt es Freezes |
 | 9 | 40 bis 45 | 4 Tiefsee | Farbthema Tiefsee, Saison-Boss Leviathan |
 | 10 | 42 bis 48 | 5 Wüstensonne | Titel und Emblem der Wüstensonne |
-| 11 | 45 bis 50 | 5 Wüstensonne | Saison-Boss Sandkoloss. Level 50: Rang Bollwerk, +1 Freeze-Platz, Abzeichen Halbzeit |
+| 11 | 45 bis 50 | 5 Wüstensonne | Saison-Boss Sandkoloss. Level 50: Rang Drachenbezwinger, +1 Freeze-Platz, Abzeichen Halbzeit |
 | 12 | 47 bis 54 | 5, dann 6 Sternennacht | 12 Monats-Bosse, Abzeichen Ein ganzes Jahr, letzte Saison der ersten Runde |
 
 Danach: Level 100 nach 2 bis 3 Jahren, dann Prestige mit +5 % Trainings-XP je Stufe (höchstens +25 %)
@@ -184,3 +184,5 @@ Ersetzt Karten und Runs (Phasen 11 und 13). Trainingsverlauf und Gewichtsvorschl
 
 Richtwerte aus der Simulation (`game/mineSim.ts`): 1 Mio. nach rund 1 Monat, 1 Mrd. nach rund 4 Monaten, 1 Bio. nach rund 1 Jahr.
 Datenbank-Version 10 mit `mine`, `hauls`, `treasures`, alles im Backup enthalten. `runs` bleibt nur als Verlauf.
+
+Danach ergänzt: Ränge passen zur Mine (RANKS, Steinklopfer bis Minenlegende). Vier Verkaufs-Klänge zur Wahl (`SALE_SOUNDS`), Stollen heißt jetzt "Tiefer graben".

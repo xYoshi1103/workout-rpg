@@ -140,16 +140,16 @@ export const ALMOST_THERE = 0.85
 
 /** Rangstufen: ab diesem Level gilt der Titel (alle 10 Level ein neuer). */
 export const RANKS: ReadonlyArray<{ fromLevel: number; title: string; color: string; blurb: string }> = [
-  { fromLevel: 1, title: 'Eisenlehrling', color: '#9aa3c7', blurb: 'Jeder Gigant hat mit dem ersten Satz angefangen.' },
-  { fromLevel: 10, title: 'Stahlkrieger', color: '#22d3ee', blurb: 'Die Gewohnheit sitzt. Jetzt wird es ernst.' },
-  { fromLevel: 20, title: 'Eisenherz', color: '#a78bfa', blurb: 'Du trainierst nicht mehr, weil du musst.' },
-  { fromLevel: 30, title: 'Hantelschmied', color: '#ff8a3d', blurb: 'Du formst dich selbst.' },
-  { fromLevel: 40, title: 'Eisenbrecher', color: '#ff4d7d', blurb: 'Plateaus sind für dich nur Wände.' },
-  { fromLevel: 50, title: 'Bollwerk', color: '#c6ff3d', blurb: 'Ein Jahr Disziplin, unerschütterlich.' },
-  { fromLevel: 60, title: 'Champion', color: '#ffd84d', blurb: 'Andere sehen das Ergebnis, du kennst den Weg.' },
-  { fromLevel: 70, title: 'Gigant', color: '#4dffc3', blurb: 'Kraft, die man spürt, bevor man sie sieht.' },
-  { fromLevel: 80, title: 'Legende', color: '#ff7bff', blurb: 'Dein Name fällt, wenn von Ausdauer die Rede ist.' },
-  { fromLevel: 90, title: 'Titan', color: '#ffffff', blurb: 'Das Maximum. Danach wartet Prestige.' },
+  { fromLevel: 1, title: 'Steinklopfer', color: '#9aa3c7', blurb: 'Jeder Schacht beginnt mit dem ersten Schlag.' },
+  { fromLevel: 10, title: 'Redstone-Tüftler', color: '#ff6b6b', blurb: 'Die Gewohnheit sitzt. Jetzt läuft die Maschine.' },
+  { fromLevel: 20, title: 'Diamantgräber', color: '#4de8ee', blurb: 'Du trainierst nicht mehr, weil du musst.' },
+  { fromLevel: 30, title: 'Netherit-Schmied', color: '#ff8a3d', blurb: 'Du formst dich selbst.' },
+  { fromLevel: 40, title: 'Enderjäger', color: '#a78bfa', blurb: 'Plateaus sind für dich nur Wände, und Wände kann man abbauen.' },
+  { fromLevel: 50, title: 'Drachenbezwinger', color: '#ff7bff', blurb: 'Ein Jahr Disziplin. Der Drache hatte keine Chance.' },
+  { fromLevel: 60, title: 'Elytra-Flieger', color: '#8fb4ff', blurb: 'Andere sehen den Flug, du kennst den Weg nach oben.' },
+  { fromLevel: 70, title: 'Wither-Bezwinger', color: '#ffd84d', blurb: 'Kraft, die man spürt, bevor man sie sieht.' },
+  { fromLevel: 80, title: 'Sternengräber', color: '#4dffc3', blurb: 'Unter dir liegt kein Stein mehr, nur noch Sterne.' },
+  { fromLevel: 90, title: 'Minenlegende', color: '#ffffff', blurb: 'Tiefer geht es kaum. Danach wartet Prestige.' },
 ]
 
 /** Nach so vielen Tagen ohne Backup erinnert die App (sobald es Daten gibt). */
