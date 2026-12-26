@@ -177,6 +177,47 @@ export async function dropHaul(db: AppDB, workoutId: number): Promise<void> {
   if (h.soldFor != null && m) await db.mine.put({ ...m, money: cap(m.money - h.soldFor), earned: cap(m.earned - h.soldFor) })
 }
 
+/* ---------- Geheimes Testmenü ---------- */
+
+/** Setzt das Geld zum Testen. Beim ersten Mal wird der echte Stand gemerkt. Zählt nicht als verdient. */
+export async function testMoney(db: AppDB, change: (money: number) => number, today: number): Promise<void> {
+  await db.transaction('rw', db.mine, db.hauls, db.treasures, async () => {
+    const m = await getMine(db, today)
+    const test = m.test ?? {
+      money: m.money, earned: m.earned, ups: m.ups, depth: m.depth, shiftDay: m.shiftDay,
+      sold: Object.fromEntries((await db.hauls.toArray()).filter((h) => h.soldFor != null).map((h) => [h.workoutId, h.soldFor!])),
+      treasures: Object.fromEntries((await db.treasures.toArray()).map((t) => [t.id, t.state])),
+    }
+    await db.mine.put({ ...m, test, money: cap(change(m.money)) })
+  })
+}
+
+/**
+ * Zurück zum echten Stand. Workouts, Kisten und Schätze aus der Testzeit bleiben:
+ * Was dabei verkauft wurde, liegt danach wieder im Lager.
+ */
+export async function endTest(db: AppDB, today: number): Promise<boolean> {
+  return db.transaction('rw', db.mine, db.hauls, db.treasures, async () => {
+    const { test, ...m } = await getMine(db, today)
+    if (!test) return false
+    const { sold, treasures, ...real } = test
+    const hauls = await db.hauls.toArray()
+    for (const h of hauls) {
+      const { soldFor: _, ...rest } = h
+      const was = sold[h.workoutId]
+      await db.hauls.put(was == null ? rest : { ...rest, soldFor: was })
+    }
+    for (const t of await db.treasures.toArray()) {
+      if (t.state === 'sold') await db.treasures.update(t.id, { state: treasures[t.id] ?? 'new' })
+    }
+    // Inzwischen gelöschte Workouts: ihr Erlös gehört nicht mehr dazu
+    const left = new Set(hauls.map((h) => String(h.workoutId)))
+    const gone = Object.entries(sold).reduce((a, [id, v]) => a + (left.has(id) ? 0 : v), 0)
+    await db.mine.put({ ...m, ...real, money: cap(real.money - gone), earned: cap(real.earned - gone) })
+    return true
+  })
+}
+
 /* ---------- Start und Umstieg ---------- */
 
 /**

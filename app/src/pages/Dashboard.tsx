@@ -133,11 +133,6 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         <small>Kein Stress: {streak.freezes} {streak.freezes === 1 ? 'Freeze springt' : 'Freezes springen'} automatisch ein.</small>
       </span>
     </div>
-  ) : backupDue(s.lastBackupAt, workoutCount > 0, BACKUP_REMINDER_DAYS) ? (
-    <div className="notice orange" role="status">
-      <span><strong>Zeit für ein Backup</strong><small>Deine Daten liegen nur auf diesem Gerät.</small></span>
-      <button className="btn-ghost small" onClick={() => void downloadBackup()}>Sichern</button>
-    </div>
   ) : null
 
   return (
@@ -296,6 +291,13 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
           )
         })}
       </motion.section>
+
+      {backupDue(s.lastBackupAt, workoutCount > 0, BACKUP_REMINDER_DAYS) && (
+        <div className="notice orange" role="status">
+          <span><strong>Zeit für ein Backup</strong><small>Deine Daten liegen nur auf diesem Gerät.</small></span>
+          <button className="btn-ghost small" onClick={() => void downloadBackup()}>Sichern</button>
+        </div>
+      )}
       {show}
     </div>
   )

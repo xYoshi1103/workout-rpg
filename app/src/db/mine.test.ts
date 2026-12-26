@@ -5,7 +5,7 @@ import { dayNumber } from '../lib/date'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
 import { openChestNow } from './engagement'
-import { buyUpgrade, digDeeper, keepTreasure, loadStock, openMine, retireRuns, sellAll, sellTreasure } from './mine'
+import { buyUpgrade, digDeeper, endTest, keepTreasure, loadStock, openMine, retireRuns, sellAll, sellTreasure, testMoney } from './mine'
 import { addSet, completeWorkout, createWorkout, removeWorkout } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
@@ -129,6 +129,29 @@ describe('Schätze', () => {
     expect(sale.total).toBe(out.treasure.value)
     expect(await sellTreasure(d, out.treasure.id, D0)).toBeNull()
     expect((await loadStock(d, D0)).mult).toBe(before)
+  })
+})
+
+describe('Testmenü', () => {
+  it('Testgeld lässt sich ganz zurücknehmen, echtes Erz geht nicht verloren', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    await sellAll(d, D0)
+    await d.treasures.put({ id: 'a', item: 'sattel', foundAt: 1, value: 50, state: 'kept' })
+    const real = (await loadStock(d, D0)).mine
+    await testMoney(d, (m) => m + 1e9, D0)
+    expect((await loadStock(d, D0)).mine).toMatchObject({ money: real.money + 1e9, earned: real.earned })
+    expect(await buyUpgrade(d, 'pick', D0, 'max')).not.toBeNull()
+    await testMoney(d, (m) => m * 1000, D0)
+    await sellTreasure(d, 'a', D0)
+    await train(d, T0 + DAY)
+    await sellAll(d, D0 + 1)
+    expect(await endTest(d, D0 + 1)).toBe(true)
+    const after = await loadStock(d, D0 + 1)
+    expect(after.mine).toEqual(real)
+    expect(after.hauls.map((h) => h.soldFor != null)).toEqual([true, false])
+    expect((await d.treasures.get('a'))!.state).toBe('kept')
+    expect(await endTest(d, D0 + 1)).toBe(false)
   })
 })
 

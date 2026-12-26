@@ -244,6 +244,20 @@ export interface MineRecord {
   depth: number
   /** Ruhetage sind bis zu diesem Tag (Tageszahl) abgerechnet */
   shiftDay: number
+  /** Stand vor dem ersten Testgeld (geheimes Testmenü). Fehlt, solange nicht getestet wird. */
+  test?: TestSnapshot
+}
+
+export interface TestSnapshot {
+  money: number
+  earned: number
+  ups: Record<string, number>
+  depth: number
+  shiftDay: number
+  /** Damals schon verkaufte Ausbeuten mit Erlös */
+  sold: Record<string, number>
+  /** Damaliger Zustand der Schätze */
+  treasures: Record<string, TreasureRecord['state']>
 }
 
 /** Ausbeute eines Workouts. `soldFor` fehlt, solange das Erz im Lager liegt. */
