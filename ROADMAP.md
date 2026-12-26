@@ -109,7 +109,7 @@ Nichts davon gibt XP. Alles gibt es nur für den Plan, nie für Mehrtraining.
 | Glücksleiste: voll = garantierte Goldtruhe | `/truhen` | LUCK |
 | Jackpot-Rad bei Level 25, 50, 75, 100 (Sammelstück + Goldtruhe) | `/gluecksrad` | MILESTONES |
 
-## Phase 11: Draft-Karten und Fingerabdruck
+## Phase 11: Draft-Karten
 
 Nichts davon gibt XP. Die Karten sind Trainingsvarianten ohne zusätzliches Volumen.
 
@@ -117,8 +117,6 @@ Nichts davon gibt XP. Die Karten sind Trainingsvarianten ohne zusätzliches Volu
 |---|---|---|
 | Draft-Karten: vor jedem Workout 3 Karten (gewöhnlich, selten, episch), eine wählen oder keine. Das Angebot steht fest, die letzten Karten kommen nicht gleich wieder | Workout | `config/draft.ts` |
 | Karte bestätigen ("Erfüllt"), in Plan-Workouts +1 Punkt für die Glücksleiste | Workout, Summary | LUCK.perCard |
-| Fingerabdruck: je Einheit ein Bild (Ring = Übung, Bogen = Satz, Länge = Wdh., Dicke = Leistung, Leuchten = Anstrengung) | Summary, `/fingerabdruck` | `game/fingerprint.ts` |
-| Jahresposter mit allen Einheiten, als PNG speichern oder teilen | `/fingerabdruck` | |
 
 ## Phase 12: Aufgeräumt, Glücksrad und Talente entfernt
 

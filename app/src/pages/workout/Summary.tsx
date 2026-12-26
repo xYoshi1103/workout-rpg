@@ -14,8 +14,6 @@ import { saleLines } from '../../game/mine'
 import { formatMoney } from '../../game/money'
 import { OreIcon } from '../../ui/mine/OreIcon'
 import { useSale } from '../../ui/mine/useSale'
-import { bestByExercise, buildPrint } from '../../game/fingerprint'
-import { PrintImage } from '../../ui/PrintGlyph'
 import { db } from '../../db/db'
 import type { PrType, Settings, SetRecord, WorkoutRecord, XpSource } from '../../db/types'
 import { useStreak, useToday } from '../../db/workouts'
@@ -94,7 +92,6 @@ export function Summary({ settings: s }: { settings: Settings }) {
     return {
       w,
       sets: mine,
-      best: bestByExercise(upto),
       chests: await db.chests.where('workoutId').equals(id).toArray(),
       levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier), to: masteryOf(e, upto) })).filter((m) => m.to.level > m.from.level),
       goalHits: (await db.goals.toArray())
@@ -113,7 +110,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }, [id])
   if (!data) return null
 
-  const { w, sets, best, log, prev, profile, quests, badges, finds, gains, chests, levelUps, goalHits, haul } = data
+  const { w, sets, log, prev, profile, quests, badges, finds, gains, chests, levelUps, goalHits, haul } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -257,19 +254,6 @@ export function Summary({ settings: s }: { settings: Settings }) {
           <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/truhen')}>Öffnen</button>
         </motion.section>
       ))}
-
-      {sets.some((x) => !x.warmup) && (
-        <motion.section className="card print-big" aria-label="Fingerabdruck dieser Einheit" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
-          <div className="eyebrow">Dein Fingerabdruck</div>
-          <PrintImage
-            print={buildPrint(id, sets, best, (e) => getExercise(e).group)}
-            size={240}
-            animate={!s.reduceMotion}
-            label="Fingerabdruck dieser Einheit: ein Ring je Übung, ein Bogen je Satz"
-          />
-          <button className="btn-ghost small" onClick={() => nav('/fingerabdruck')}>Alle ansehen</button>
-        </motion.section>
-      )}
 
       {goalHits.length > 0 && (
         <section className="card" aria-label="Ziel-Etappen">

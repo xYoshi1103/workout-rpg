@@ -73,7 +73,6 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
         label="Fortschritt"
         items={[
           { to: '/meisterschaft', title: 'Karten', sub: 'Jede Übung hat Stufen und einen Rang' },
-          { to: '/fingerabdruck', title: 'Fingerabdruck', sub: 'Jede Einheit als einzigartiges Bild, dazu dein Jahresposter' },
           { to: '/ziele', title: 'Ziele', sub: 'Gewichte mit Etappen' },
           { to: '/rueckblick', title: 'Rückblicke', sub: 'Woche, Monat, Jahr' },
         ]}
