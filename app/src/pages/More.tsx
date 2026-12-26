@@ -40,7 +40,7 @@ export function MorePage({ settings: s, profile }: { settings: Settings; profile
         items={[
           { to: '/saison', title: 'Saison', sub: seasonOpen ? 'Boss, Quests, Geschichte' : `Startet ab Level ${featureLevel('seasons')}` },
           { to: '/rueckblick', title: 'Rückblicke', sub: 'Woche, Monat, Jahr' },
-          { to: '/uebungen', title: 'Übungen und Pläne', sub: 'Bibliothek, Übungen tauschen' },
+          { to: '/uebungen', title: 'Übungen und Pläne', sub: 'Plan erstellen, Sätze, Übungen tauschen' },
           { to: '/einstellungen', title: 'Einstellungen', sub: 'Training, Einheiten, Gefühl, Daten' },
         ]}
       />

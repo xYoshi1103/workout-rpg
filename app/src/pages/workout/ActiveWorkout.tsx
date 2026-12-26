@@ -21,7 +21,7 @@ import { useQuestSnapshot } from '../../db/history'
 import { useProfile } from '../../db/settings'
 import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
 import {
-  addExerciseToWorkout, swapExerciseInWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
+  addExerciseToWorkout, dropExercise, reorderWorkout, setGoalOf, setWorkoutGoal, swapExerciseInWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
   useExerciseHistory, useStreak, useToday, useWorkoutSets,
 } from '../../db/workouts'
 import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
@@ -35,6 +35,9 @@ import {
 import { buzz } from '../../lib/haptics'
 import { Celebration, type CelebrationData } from '../../ui/Celebration'
 import { Sheet } from '../../ui/Sheet'
+import { Stepper } from '../../ui/controls'
+import { SETPLAN } from '../../config/muscles'
+import { nextOpen, postpone } from '../../game/setplan'
 import { BossBar } from '../../ui/BossBar'
 import { XpBar } from '../../ui/XpBar'
 import { BigStepper } from './BigStepper'
@@ -113,6 +116,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const stock = useStock(today)
   const [hit, setHit] = useState<{ id: number; text: string } | null>(null)
   const [swap, setSwap] = useState(false)
+  const [menu, setMenu] = useState(false)
+  /** Übung, bei der über das Ziel hinaus noch ein Satz gemacht wird */
+  const [extraFor, setExtraFor] = useState<string | null>(null)
+  const [later, setLater] = useState<string | null>(null)
 
   const [idx, setIdx] = useState(0)
   const count = workout.exerciseIds.length
@@ -165,6 +172,16 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (lightNow || e.timed || e.type === 'run') return null
     return adjustNext({ set, type: e.type, goal: s.goal, stepKg: stepInKg(e.stepKg, s.weightUnit), targetRir, bodyKg: e.bodyKg }) ?? 'ask'
   }
+
+  // Beim Zurückkommen gleich zur ersten offenen Übung
+  useEffect(() => {
+    void db.sets.where('workoutId').equals(wid).toArray().then((all) => {
+      const k = workout.exerciseIds.findIndex((id) => all.filter((x) => x.exerciseId === id && !x.warmup).length < setGoalOf(workout, id))
+      if (k > 0) setIdx(k)
+    })
+    // Nur einmal beim Öffnen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Startwerte: Werte aus diesem Workout, sonst Vorschlag aus der letzten Einheit, sonst Standard.
   useEffect(() => {
@@ -219,6 +236,18 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     return `${setText(x, x.exerciseId)}${typeof x.rir === 'number' ? ` · ${x.rir >= PROGRESSION.maxRir ? '4+' : x.rir} im Tank` : ''}`
   }
   const exSets = sets.filter((x) => x.exerciseId === exId)
+  const chipText = (x: SetRecord) => {
+    if (x.distanceKm) return `${fmt(kmToDisplay(x.distanceKm, s.distanceUnit))} ${s.distanceUnit}`
+    const e = getExercise(x.exerciseId)
+    const n = e.timed ? `${x.reps} s` : `${x.reps}`
+    return x.weightKg > 0 && exSets.length <= 4 ? `${fmt(toDisplayWeight(x.weightKg, s.weightUnit))}×${n}` : n
+  }
+  const goalText = (id: string) => {
+    if (getExercise(id).type === 'run') return 'Lauf'
+    const n = setGoalOf(workout, id)
+    const left = n - sets.filter((x) => x.exerciseId === id && !x.warmup).length
+    return left < n ? `Noch ${left} von ${n} Sätzen` : `${n} ${n === 1 ? 'Satz' : 'Sätze'}`
+  }
   const working = sets.filter((x) => !x.warmup)
   const totalVolume = working.reduce((a, x) => a + setVolume(x.weightKg, x.reps), 0)
 
@@ -270,6 +299,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       } else setWorkTarget({ weightKg, reps })
     }
     setWarmup(false)
+    setExtraFor(null)
+    setLater(null)
     const r = await logSet(entry)
     if (damage > 0) {
       setHit({ id: r.setId, text: formatWeight(damage, s.weightUnit) })
@@ -306,16 +337,33 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     nav(`/workout/fertig/${wid}`, { replace: true, state: xp })
   }
 
+  const elapsed = (now - workout.startedAt) / 1000
+  const doneSets = (id: string) => sets.filter((x) => x.exerciseId === id && !x.warmup).length
+  const isOpen = (id: string) => doneSets(id) < setGoalOf(workout, id)
+  const goal = exId ? setGoalOf(workout, exId) : 0
+  const doneHere = exId ? doneSets(exId) : 0
+  const next = nextOpen(workout.exerciseIds, i, isOpen)
+  const nextId = next >= 0 ? workout.exerciseIds[next] : null
+  /** Alle geplanten Sätze geschafft: statt der Eingabe kommt der Weg zur nächsten Übung. */
+  const finished = !!ex && doneHere >= goal && extraFor !== ex.id && !warmup
+
   const goNext = () => {
-    setRest(null)
-    if (i < count - 1) setIdx(i + 1)
+    setLater(null)
+    setExtraFor(null)
+    if (next >= 0) setIdx(next)
     else setConfirmEnd(true)
   }
-
-  const elapsed = (now - workout.startedAt) / 1000
+  const doLater = () => {
+    if (!ex || !nextId) return
+    const order = postpone(workout.exerciseIds, i, isOpen)
+    buzz(s.haptics, 15)
+    setLater(ex.name)
+    setMenu(false)
+    void reorderWorkout(wid, order).then(() => setIdx(order.indexOf(nextId)))
+  }
   const oneRm =
     !isRun && !ex?.bodyKg && weightKg > 0 ? formatWeight(Math.round(epley1RM(weightKg, reps)), s.weightUnit) : undefined
-  const nextSetNo = exSets.filter((x) => !x.warmup).length + 1
+  const nextSetNo = doneHere + 1
   const warmSteps =
     ex && !isRun && ex.type === 'compound' && !ex.bodyKg && !ex.timed && workTarget ? warmupPlan(workTarget.weightKg, ex.stepKg) : []
   const warmDone = exSets.filter((x) => x.warmup).length
@@ -362,24 +410,21 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         <header className="header">
           <div>
             <div className="eyebrow">
-              {workout.session}{count > 0 ? ` · Übung ${i + 1} von ${count}` : ''}
+              {workout.session}{count > 0 ? ` · Übung ${i + 1} von ${count}` : ''}{' · '}<span className="num" style={{ color: 'var(--cyan)' }} aria-label="Trainingsdauer">{formatClock(elapsed)}</span>
             </div>
             <h1>{ex ? ex.name : 'Noch keine Übung'}</h1>
           </div>
           <div className="header-right">
             {ex && (
-              <button className="icon-btn small" aria-label="Übung ersetzen" onClick={() => setSwap(true)}>⇄</button>
+              <button className="icon-btn small wk-menu" aria-label="Menü: tauschen, hinzufügen, beenden" onClick={() => setMenu(true)}>⋯</button>
             )}
-            <span className="num" style={{ color: 'var(--cyan)', fontSize: 22 }} aria-label="Trainingsdauer">
-              {formatClock(elapsed)}
-            </span>
           </div>
         </header>
 
         {count > 0 && (
           <nav className="segments" aria-label="Übungen">
             {workout.exerciseIds.map((id, k) => {
-              const done = sets.some((x) => x.exerciseId === id && !x.warmup)
+              const done = !isOpen(id)
               return (
                 <button
                   key={id}
@@ -387,7 +432,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                   aria-label={`${getExercise(id).name}${done ? ' (erledigt)' : ''}`}
                   aria-current={k === i}
                   className={`seg ${k === i ? 'now' : done ? 'done' : ''}`}
-                  onClick={() => { setIdx(k); setRest(null) }}
+                  onClick={() => { setIdx(k); setLater(null); setExtraFor(null) }}
                 />
               )
             })}
@@ -437,26 +482,38 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         </div>
       ) : (
         <>
-          <div className="wk-sets">
-            <button type="button" className="wk-setsbtn" onClick={() => setPanel('sets')} aria-label="Sätze dieser Übung ansehen">
-              <strong>{isRun ? `Lauf ${nextSetNo}` : warmup ? 'Aufwärmsatz' : `Satz ${nextSetNo}`}</strong>
-              <span className="muted">
-                {exSets.length === 0
-                  ? 'Letztes Mal ansehen'
-                  : isRun
-                    ? `${exSets.length} gespeichert`
-                    : exSets.slice(-2).map((x) => `${x.warmup ? 'A ' : ''}${setText(x, x.exerciseId)}`).join(' · ')}
-              </span>
-              <span aria-hidden="true" className="muted">›</span>
-            </button>
-            {!isRun && (
-              <button type="button" role="switch" aria-checked={warmup} className={`chip ${warmup ? 'on' : ''}`} onClick={() => setWarmup(!warmup)}>
-                Aufwärmen
-              </button>
-            )}
-          </div>
+          <button type="button" className="wk-chips" onClick={() => setPanel('sets')} aria-label={`${doneHere} von ${goal} Sätzen geschafft. Sätze ansehen`}>
+            {Array.from({ length: Math.max(goal, doneHere + (finished ? 0 : 1)) }, (_, k) => {
+              const x = exSets.filter((y) => !y.warmup)[k]
+              const now = k === doneHere && !finished
+              return (
+                <span key={k} className={`setchip ${x ? 'ok' : now ? 'now' : ''}`}>
+                  {x ? chipText(x) : now && goal <= 4 ? (warmup ? 'Aufwärmen' : `${isRun ? 'Lauf' : 'Satz'} ${k + 1}`) : k + 1}
+                </span>
+              )
+            })}
+          </button>
+          {later && <div className="preview wk-later" role="status">{later} kommt nach dieser Übung noch mal dran.</div>}
 
-          {isRun ? (
+          {finished ? (
+            <>
+              <div className="card wk-done" role="status">
+                <span className="wk-check" aria-hidden="true">✓</span>
+                <strong>{nextId ? 'Übung geschafft' : 'Alles geschafft'}</strong>
+                <span className="muted">{doneHere} {isRun ? (doneHere === 1 ? 'Lauf' : 'Läufe') : doneHere === 1 ? 'Satz' : 'Sätze'}{nextId ? '' : ' in dieser Übung, dein Plan für heute ist fertig'}</span>
+              </div>
+              {nextId && (
+                <div className="card wk-next">
+                  <span className="eyebrow">Als Nächstes</span>
+                  <strong>{getExercise(nextId).name}</strong>
+                  <span className="muted">{goalText(nextId)}</span>
+                </div>
+              )}
+              {rest && nextId && (
+                <RestCard rest={rest} haptics={s.haptics} sound={s.sound} onSkip={() => setRest(null)} onAdd={() => setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 })} />
+              )}
+            </>
+          ) : isRun ? (
             <>
               <BigStepper
                 label="Distanz"
@@ -533,18 +590,26 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             whileTap={{ scale: 0.97 }}
             animate={flash ? { scale: [1, 1.03, 1] } : undefined}
             transition={{ duration: 0.25 }}
-            onClick={() => void onLog()}
+            onClick={() => {
+              if (!finished) return void onLog()
+              // Ein Doppeltipp beim letzten Satz soll nicht gleich weiterblättern
+              if (!busy.current) goNext()
+            }}
           >
-            {warmup && !isRun ? 'Aufwärmsatz speichern' : `${isRun ? 'Lauf speichern' : 'Satz abschließen'} · +${previewXp} XP`}
+            {finished
+              ? nextId ? `Weiter: ${getExercise(nextId).name}` : 'Workout beenden'
+              : warmup && !isRun ? 'Aufwärmsatz speichern'
+              : isRun ? `Lauf speichern · +${previewXp} XP`
+              : `${doneHere >= goal ? 'Extra-Satz' : `Satz ${nextSetNo}`} fertig · +${previewXp} XP`}
           </motion.button>
         )}
-        <div className="two-btns">
-          {ex && (
-            <button className="btn-ghost" onClick={goNext}>{i < count - 1 ? 'Weiter' : 'Fertig'}</button>
-          )}
-          <button className="btn-ghost" onClick={() => setPicker(true)}>+ Übung</button>
-          <button className="btn-ghost" onClick={() => setConfirmEnd(true)}>Beenden</button>
-        </div>
+        {ex && (
+          finished ? <button className="btn-ghost" onClick={() => setExtraFor(ex.id)}>{isRun ? 'Noch ein Lauf' : 'Noch ein Satz'}</button>
+          : warmup ? <button className="btn-ghost" onClick={() => { setWarmup(false); if (workTarget) { setWeightKg(workTarget.weightKg); setReps(workTarget.reps) } }}>Doch kein Aufwärmsatz</button>
+          : doneHere >= goal ? <button className="btn-ghost" onClick={() => setExtraFor(null)}>Doch kein Extra-Satz</button>
+          : nextId ? <button className="btn-ghost" onClick={doLater}>Gerät besetzt? Später machen</button>
+          : null
+        )}
       </div>
 
       <AnimatePresence>
@@ -585,8 +650,34 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         }}
       />
 
+      <Sheet open={menu && !!ex} title={ex?.name ?? ''} onClose={() => setMenu(false)}>
+        {ex && !isRun && (
+          <Stepper label="Sätze heute" value={goal} step={1} min={1} max={SETPLAN.handMax} format={String} onChange={(n) => void setWorkoutGoal(wid, ex.id, n)} />
+        )}
+        <button className="btn-ghost" onClick={() => { setMenu(false); setSwap(true) }}>Andere Übung nehmen</button>
+        {!isRun && !finished && !warmup && <button className="btn-ghost" onClick={() => { setMenu(false); setWarmup(true) }}>Aufwärmsatz eintragen</button>}
+        {count > 1 && !finished && (
+          <button
+            className="btn-ghost"
+            onClick={() => {
+              setMenu(false)
+              if (!exId) return
+              const to = nextId
+              const left = doneHere || exSets.length ? workout.exerciseIds : workout.exerciseIds.filter((x) => x !== exId)
+              void dropExercise(wid, exId).then(() => { if (to) setIdx(left.indexOf(to)) })
+            }}
+          >
+            Heute weglassen
+          </button>
+        )}
+        <button className="btn-ghost" onClick={() => { setMenu(false); setPicker(true) }}>Übung hinzufügen</button>
+        <button className="btn-ghost" onClick={() => { setMenu(false); setConfirmEnd(true) }}>Workout beenden</button>
+        <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => setMenu(false)}>Weitertrainieren</button>
+      </Sheet>
+
       <ExercisePicker
         open={swap}
+        similarTo={exId}
         title={`${ex?.name ?? 'Übung'} ersetzen durch`}
         taken={workout.exerciseIds}
         onClose={() => setSwap(false)}
@@ -633,7 +724,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         {stall && (
           <div className="preview stall">
             <strong>{stall.sessions} Einheiten ohne neue Bestleistung.</strong> Das ist normal. Probier: eine Minute länger Pause, eine leichte Woche (Deload),
-            oder tausche die Übung mit ⇄ gegen eine Variante. Guter Schlaf und genug Essen zählen genauso.
+            oder tausche die Übung im Menü ⋯ gegen eine Variante. Guter Schlaf und genug Essen zählen genauso.
           </div>
         )}
         <button className="btn-ghost" onClick={() => setPanel(null)}>Schließen</button>
@@ -645,6 +736,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             ? 'Du hast noch keinen Satz geloggt. Das Workout wird verworfen.'
             : `${working.length} ${working.length === 1 ? 'Arbeitssatz' : 'Arbeitssätze'} · ${formatVolume(totalVolume, s.weightUnit)} Volumen · ${formatClock(elapsed)}`}
         </p>
+        {sets.length > 0 && workout.exerciseIds.some(isOpen) && (
+          <p style={{ margin: 0 }}>Noch offen: {workout.exerciseIds.filter(isOpen).map((id) => getExercise(id).name).join(', ')}. Das ist in Ordnung, was du geschafft hast, zählt.</p>
+        )}
         {mined.length > 0 && <div className="ore-row">{mined.map((l) => <span key={l.ore.id} className="ore-chip"><OreIcon id={l.ore.id} size={48} /><b className="num">{formatMoney(l.count, 1)}</b><small>{l.ore.name}</small></span>)}</div>}
         <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => void onFinish()}>
           {sets.length === 0 ? 'Verwerfen' : 'Workout beenden'}

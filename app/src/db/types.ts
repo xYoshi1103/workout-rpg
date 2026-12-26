@@ -67,6 +67,8 @@ export interface WorkoutRecord {
   session: string
   /** Reihenfolge der Übungen (IDs aus der Bibliothek) */
   exerciseIds: string[]
+  /** Geplante Arbeitssätze je Übung, beim Start festgelegt. Ein Ziel, kein Muss. */
+  setGoals?: Record<string, number>
   /** Anteil am Wochenplan und XP-Faktoren, beim Start festgelegt (seit DB v3) */
   share?: number
   xpFactor?: number
@@ -283,6 +285,10 @@ export interface TreasureRecord {
 export interface TemplateRecord {
   session: string
   exerciseIds: string[]
+  /** Von dir festgelegte Sätze je Übung. Fehlt eine, rechnet die App sie aus. */
+  sets?: Record<string, number>
+  /** Zusätzlicher eigener Plan (nicht Teil des Splits) */
+  own?: boolean
 }
 
 /** XP-Protokoll: Jede Gutschrift ist nachvollziehbar und kann zurückgenommen werden. */

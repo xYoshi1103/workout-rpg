@@ -1,21 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { EXERCISE_GROUPS, allExercises, getExercise, type Exercise } from '../config/exercises'
+import { EXERCISE_GROUPS, allExercises, type Exercise } from '../config/exercises'
 import { featureLevel, featureOpen } from '../game/rewards'
 import { db } from '../db/db'
-import { deleteCustomExercise, resetTemplate, saveTemplate, useCustomExercises, useTemplates } from '../db/library'
+import { deleteCustomExercise, resetTemplate, saveTemplate, useCustomExercises, usePlans } from '../db/library'
 import type { Profile, Settings } from '../db/types'
 import { useExerciseHistory } from '../db/workouts'
 import { exerciseSeries, exerciseSummary, metricFor } from '../game/charts'
 import { levelFromXp } from '../game/level'
-import { addUnique, moveItem, removeAt, replaceAt } from '../game/library'
-import { sessionRotation } from '../game/plan'
 import { fmtInt, formatDistance, formatPace, formatWeight } from '../lib/format'
 import { Choice } from '../ui/controls'
 import { LineChart } from '../ui/Charts'
 import { ExerciseForm } from '../ui/ExerciseForm'
 import { Sheet } from '../ui/Sheet'
-import { ExercisePicker } from './workout/ExercisePicker'
+import { PlanEditor, toSets } from '../ui/PlanEditor'
 
 type Tab = 'plan' | 'lib'
 const CUSTOM_LEVEL = featureLevel('custom-exercises')
@@ -49,57 +47,39 @@ export function ExercisesPage({ settings: s, profile }: { settings: Settings; pr
 /* ---------- Pläne ---------- */
 
 function Plans({ settings: s }: { settings: Settings }) {
-  const sessions = useMemo(() => [...new Set([...sessionRotation(s), ...(s.focus === 'gym' ? [] : ['Lauf'])])], [s])
-  const data = useTemplates(sessions)
-  const [picker, setPicker] = useState<{ session: string; replace: number | null } | null>(null)
-  if (!data) return null
-
-  const write = (session: string, list: string[]) => void saveTemplate(db, session, list)
+  const nav = useNavigate()
+  const plans = usePlans(s)
+  const [remove, setRemove] = useState<string | null>(null)
+  if (!plans) return null
 
   return (
     <>
+      <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => nav('/plan-neu')}>Neuen Plan erstellen</button>
       <p className="muted" style={{ margin: 0 }}>
-        Das sind die Übungen, mit denen jede Einheit startet. Tausche aus, was dir nicht gefällt. Das gilt für alle künftigen Workouts, schon geloggte bleiben unberührt.
+        Tippe eine Übung an, um Sätze zu ändern oder sie zu tauschen. Das gilt ab dem nächsten Workout.
       </p>
-      {sessions.map((session) => {
-        const list = data.list[session]
-        return (
-          <section key={session} className="card plan-card" aria-label={session}>
-            <div className="card-row">
-              <strong style={{ fontSize: 18 }}>{session}</strong>
-              {data.custom.has(session) && (
-                <button className="btn-ghost small" onClick={() => void resetTemplate(db, session)}>Standard</button>
-              )}
-            </div>
-            {list.length === 0 && <div className="muted">Noch keine Übungen.</div>}
-            {list.map((id, i) => (
-              <div className="plan-row" key={id}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{getExercise(id).name}</div>
-                  <div className="muted" style={{ fontSize: 13 }}>{getExercise(id).group}</div>
-                </div>
-                <button className="icon-btn small" aria-label={`${getExercise(id).name} nach oben`} disabled={i === 0} onClick={() => write(session, moveItem(list, i, -1))}>↑</button>
-                <button className="icon-btn small" aria-label={`${getExercise(id).name} nach unten`} disabled={i === list.length - 1} onClick={() => write(session, moveItem(list, i, 1))}>↓</button>
-                <button className="btn-ghost small" onClick={() => setPicker({ session, replace: i })}>Ersetzen</button>
-                <button className="icon-btn small" aria-label={`${getExercise(id).name} entfernen`} onClick={() => write(session, removeAt(list, i))}>✕</button>
-              </div>
-            ))}
-            <button className="btn-ghost" onClick={() => setPicker({ session, replace: null })}>+ Übung hinzufügen</button>
-          </section>
-        )
-      })}
-      <ExercisePicker
-        open={!!picker}
-        title={picker?.replace != null ? 'Übung ersetzen durch' : 'Übung hinzufügen'}
-        taken={picker ? data.list[picker.session] : []}
-        onClose={() => setPicker(null)}
-        onPick={(id) => {
-          if (!picker) return
-          const list = data.list[picker.session]
-          write(picker.session, picker.replace != null ? replaceAt(list, picker.replace, id) : addUnique(list, id))
-          setPicker(null)
-        }}
-      />
+      {plans.map((p) => (
+        <section key={p.session} className="card plan-card" aria-label={p.session}>
+          <div className="card-row">
+            <strong style={{ fontSize: 18 }}>{p.session}</strong>
+            {p.own
+              ? <button className="btn-ghost small" onClick={() => setRemove(p.session)}>Löschen</button>
+              : p.custom && <button className="btn-ghost small" onClick={() => void resetTemplate(db, p.session)}>Standard</button>}
+          </div>
+          <PlanEditor items={p.items} settings={s} onChange={(items) => void saveTemplate(db, p.session, items.map((x) => x.id), toSets(items))} />
+          {p.fixedSets && !p.own && (
+            <button className="btn-ghost" onClick={() => void saveTemplate(db, p.session, p.items.map((x) => x.id))}>Sätze neu berechnen</button>
+          )}
+        </section>
+      ))}
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+        Die Sätze rechnet die App aus deinem Ziel und deinen Trainingstagen aus: genug für jeden Muskel pro Woche, aber nie unnötig viele in einer Einheit.
+      </p>
+      <Sheet open={!!remove} title={`${remove ?? ''} löschen?`} onClose={() => setRemove(null)}>
+        <p className="muted" style={{ margin: 0 }}>Der Plan verschwindet. Deine Workouts damit bleiben erhalten.</p>
+        <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => { if (remove) void resetTemplate(db, remove); setRemove(null) }}>Plan löschen</button>
+        <button className="btn-ghost" onClick={() => setRemove(null)}>Behalten</button>
+      </Sheet>
     </>
   )
 }

@@ -323,9 +323,6 @@ h2 { font-size: 22px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .error-text { color: var(--pink); font-weight: 600; }
 .plan-card { display: flex; flex-direction: column; gap: 10px; }
-.plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
-.plan-row > div:first-child { flex: 1 1 100%; }
-.plan-row .btn-ghost.small { flex: 1; }
 .icon-btn.small { width: 44px; height: 44px; flex: none; }
 .icon-btn:disabled { opacity: 0.35; }
 .deload { border-color: var(--orange); }
@@ -665,11 +662,6 @@ h2 { font-size: 22px; }
 .wk-status { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--text); font-size: 13px; font-weight: 700; text-align: left; }
 .wk-status .bar { flex: 1 1 0; min-width: 24px; height: 7px; }
 .wk-status .bar > div { height: 100%; }
-.wk-sets { display: flex; align-items: center; gap: 8px; }
-.wk-setsbtn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; background: transparent; border: 0; color: var(--text); text-align: left; }
-.wk-setsbtn strong { color: var(--violet); white-space: nowrap; }
-.wk-setsbtn .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-sets .chip { flex: none; }
 .wk-coach { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; min-height: 44px; }
 .wk-coach small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .wk-coach .btn-ghost { flex: none; }
@@ -677,7 +669,7 @@ h2 { font-size: 22px; }
 .wk .ghost-chip { padding: 8px 12px; font-size: 13px; }
 .wk .footer-actions { padding-top: 8px; gap: 8px; }
 .wk .btn-primary { min-height: 58px; font-size: 18px; }
-.wk .two-btns .btn-ghost { min-height: 44px; }
+.wk .footer-actions .btn-ghost { min-height: 44px; }
 @media (max-height: 780px) {
   .app.wk { gap: 7px; }
   .wk .big-btn { height: 48px; border-radius: 16px; font-size: 32px; }
@@ -697,6 +689,23 @@ h2 { font-size: 22px; }
   .wk .big-btn { height: 76px; }
   .wk .big-num .num { font-size: 58px !important; }
 }
+
+/* Satzziele, Plan-Editor und Generator */
+.wk-chips { display: flex; gap: 6px; width: 100%; min-height: 44px; align-items: center; padding: 0; background: none; border: 0; }
+.setchip { flex: 1 1 0; min-width: 0; padding: 7px 2px; border: 1px solid var(--line); border-radius: 11px; color: var(--muted); font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.setchip.ok { border-color: var(--lime); color: var(--lime); background: color-mix(in srgb, var(--lime) 12%, transparent); }
+.setchip.now { flex-grow: 1.4; border-color: var(--cyan); color: var(--text); }
+.wk-menu { font-size: 26px; line-height: 1; }
+.wk-later { padding: 8px 12px; }
+.wk-done { display: grid; justify-items: center; gap: 4px; padding: 26px 16px; text-align: center; }
+.wk-done strong { font-family: var(--font-head); font-size: 24px; }
+.wk-check { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--lime); color: #0b0d1a; font-size: 30px; font-weight: 700; }
+.wk-next { display: grid; gap: 2px; padding: 14px 16px; }
+.wk-next strong { font-size: 19px; }
+.plan-list { display: flex; flex-direction: column; }
+.plan-sets { flex: none; font-size: 14px; white-space: nowrap; }
+.plan-peek { display: grid; gap: 8px; }
+.muscle-chips { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* ---------- Phase 16: die Mine ---------- */
 .ore-icon, .coin-icon { flex: none; display: block; }

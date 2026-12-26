@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import { getExercise } from '../config/exercises'
+import { SETPLAN } from '../config/muscles'
+import type { Settings } from '../db/types'
+import { addUnique, moveItem, removeAt, replaceAt } from '../game/library'
+import { fallbackSets, planMinutes, type PlanItem, type SetMap } from '../game/setplan'
+import { ExercisePicker } from '../pages/workout/ExercisePicker'
+import { Stepper } from './controls'
+import { Sheet } from './Sheet'
+
+export const toSets = (items: readonly PlanItem[]): SetMap => Object.fromEntries(items.map((x) => [x.id, x.sets]))
+const setsText = (n: number) => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`
+
+/** Übungsliste mit Sätzen. Antippen öffnet alles zum Ändern. */
+export function PlanEditor({ items, settings: s, onChange }: { items: PlanItem[]; settings: Settings; onChange: (items: PlanItem[]) => void }) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [picker, setPicker] = useState<'add' | 'replace' | null>(null)
+  const at = items.findIndex((x) => x.id === openId)
+  const cur = at >= 0 ? items[at] : null
+  const ids = items.map((x) => x.id)
+  const total = items.reduce((a, x) => a + x.sets, 0)
+  const onlyRuns = items.every((x) => getExercise(x.id).type === 'run')
+
+  /** Neue Reihenfolge oder Auswahl. Bekannte Übungen behalten ihre Sätze, ein Ersatz übernimmt `take`. */
+  const apply = (next: string[], take?: number) =>
+    onChange(next.map((id) => items.find((x) => x.id === id) ?? { id, sets: take ?? fallbackSets(id) }))
+
+  return (
+    <>
+      {items.length > 0 && <div className="muted">{setsText(total)}{onlyRuns ? '' : ` · etwa ${planMinutes(items, s.restSeconds)} min`}</div>}
+      <div className="plan-list">
+        {items.length === 0 && <div className="muted">Noch keine Übungen.</div>}
+        {items.map((x) => (
+          <button key={x.id} type="button" className="picker-item" onClick={() => setOpenId(x.id)} aria-label={`${getExercise(x.id).name}, ${setsText(x.sets)}, ändern`}>
+            <span>{getExercise(x.id).name}</span>
+            <span className="muted plan-sets">{setsText(x.sets)} ›</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn-ghost" onClick={() => setPicker('add')}>+ Übung hinzufügen</button>
+
+      <Sheet open={!!cur && !picker} title={cur ? getExercise(cur.id).name : ''} onClose={() => setOpenId(null)}>
+        {cur && (
+          <>
+            <Stepper label="Sätze" value={cur.sets} step={1} min={1} max={SETPLAN.handMax} format={String} onChange={(n) => onChange(items.map((x) => (x.id === cur.id ? { ...x, sets: n } : x)))} />
+            <div className="two-btns">
+              <button className="btn-ghost" disabled={at === 0} onClick={() => apply(moveItem(ids, at, -1))}>↑ Früher</button>
+              <button className="btn-ghost" disabled={at === items.length - 1} onClick={() => apply(moveItem(ids, at, 1))}>↓ Später</button>
+            </div>
+            <button className="btn-ghost" onClick={() => setPicker('replace')}>Durch andere Übung ersetzen</button>
+            <button className="btn-ghost" onClick={() => { apply(removeAt(ids, at)); setOpenId(null) }}>Aus dem Plan nehmen</button>
+            <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => setOpenId(null)}>Fertig</button>
+          </>
+        )}
+      </Sheet>
+
+      <ExercisePicker
+        open={!!picker}
+        title={picker === 'replace' ? 'Übung ersetzen durch' : 'Übung hinzufügen'}
+        similarTo={picker === 'replace' ? openId ?? undefined : undefined}
+        taken={ids}
+        onClose={() => setPicker(null)}
+        onPick={(id) => {
+          if (picker === 'replace' && cur) apply(replaceAt(ids, at, id), cur.sets)
+          else apply(addUnique(ids, id))
+          setPicker(null)
+          setOpenId(null)
+        }}
+      />
+    </>
+  )
+}

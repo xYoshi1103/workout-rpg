@@ -58,9 +58,9 @@ async function workoutFactors(db: AppDB, startedAt: number) {
 /** Wäre ein Workout jetzt Mehrtraining über den Wochenplan hinaus? Dann bringt es kein Erz. */
 export const isExtraWorkout = async (db: AppDB, at = Date.now()) => mineFactor(await workoutFactors(db, at)) === 0
 
-export async function createWorkout(db: AppDB, session: string, exerciseIds: string[], startedAt = Date.now()): Promise<number> {
+export async function createWorkout(db: AppDB, session: string, exerciseIds: string[], startedAt = Date.now(), setGoals?: Record<string, number>): Promise<number> {
   return db.transaction('rw', db.workouts, db.planHistory, db.profile, db.unlocks, async () =>
-    db.workouts.add({ startedAt, session, exerciseIds, ...(await workoutFactors(db, startedAt)) }),
+    db.workouts.add({ startedAt, session, exerciseIds, ...(setGoals ? { setGoals } : {}), ...(await workoutFactors(db, startedAt)) }),
   )
 }
 

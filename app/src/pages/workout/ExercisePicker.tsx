@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { allExercises } from '../../config/exercises'
+import { allExercises, getExercise } from '../../config/exercises'
+import { trainsOf } from '../../config/muscles'
 import { useCustomExercises } from '../../db/library'
 import { Sheet } from '../../ui/Sheet'
 
@@ -7,6 +8,8 @@ export function ExercisePicker(props: {
   open: boolean
   taken: string[]
   title?: string
+  /** Übungen für denselben Muskel zuerst zeigen */
+  similarTo?: string
   onPick: (id: string) => void
   onClose: () => void
 }) {
@@ -14,9 +17,13 @@ export function ExercisePicker(props: {
   const custom = useCustomExercises()
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return allExercises().filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.group.toLowerCase().includes(needle))
+    const all = allExercises().filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.group.toLowerCase().includes(needle))
+    if (!props.similarTo) return all
+    const main = trainsOf(getExercise(props.similarTo)).main
+    const near = (x: (typeof all)[number]) => trainsOf(x).main.some((m) => main.includes(m))
+    return [...all.filter((x) => near(x) && x.id !== props.similarTo), ...all.filter((x) => !near(x))]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, custom])
+  }, [q, custom, props.similarTo])
 
   return (
     <Sheet open={props.open} title={props.title ?? 'Übung hinzufügen'} onClose={props.onClose}>

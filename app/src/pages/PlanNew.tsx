@@ -1,0 +1,121 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { MUSCLES, type MuscleId } from '../config/muscles'
+import { db } from '../db/db'
+import { saveTemplate, usePlans } from '../db/library'
+import type { Settings } from '../db/types'
+import { FREE_SESSION } from '../db/workouts'
+import { generatePlan, muscleSets, planName, type GeneratedPlan } from '../game/setplan'
+import { fmt } from '../lib/format'
+import { Choice, Section } from '../ui/controls'
+import { PlanEditor, toSets } from '../ui/PlanEditor'
+
+const NEW = ''
+
+/** Plan-Generator: Muskeln und Zeit wählen, Vorschlag anpassen, speichern. */
+export function PlanNewPage({ settings: s }: { settings: Settings }) {
+  const nav = useNavigate()
+  const plans = usePlans(s)
+  const [muscles, setMuscles] = useState<MuscleId[]>([])
+  const [minutes, setMinutes] = useState('45')
+  const [perWeek, setPerWeek] = useState('2')
+  const [plan, setPlan] = useState<GeneratedPlan | null>(null)
+  const [name, setName] = useState('')
+  const [target, setTarget] = useState(NEW)
+  const [error, setError] = useState<string | null>(null)
+
+  const label = (m: MuscleId) => MUSCLES.find((x) => x.id === m)!.label
+  const mix = () => setPlan(generatePlan({ muscles, minutes: Number(minutes), perWeek: Number(perWeek), goal: s.goal, rest: s.restSeconds }, Math.random))
+  const create = () => {
+    mix()
+    setName(planName(muscles))
+    setError(null)
+    window.scrollTo(0, 0)
+  }
+
+  const save = async () => {
+    if (!plan || !plans) return
+    const title = target === NEW ? name.trim() : target
+    if (!plan.items.length) return setError('Der Plan braucht mindestens eine Übung.')
+    if (!title) return setError('Gib dem Plan einen Namen.')
+    if (target === NEW && [FREE_SESSION, ...plans.map((p) => p.session)].some((x) => x.toLowerCase() === title.toLowerCase())) {
+      return setError('Einen Plan mit diesem Namen gibt es schon. Nimm einen anderen Namen oder ersetze ihn unten.')
+    }
+    await saveTemplate(db, title, plan.items.map((x) => x.id), toSets(plan.items), target === NEW ? true : undefined)
+    nav('/workout', { replace: true, state: { session: title } })
+  }
+
+  const got = plan ? muscleSets(plan.items) : null
+
+  return (
+    <div className="app">
+      <header className="header">
+        <div>
+          <div className="eyebrow">Neuer Plan</div>
+          <h1>{plan ? 'Dein Plan' : 'Was willst du trainieren?'}</h1>
+        </div>
+        <button className="icon-btn" aria-label={plan ? 'Zurück zur Auswahl' : 'Zurück'} onClick={() => (plan ? setPlan(null) : nav(-1))}>✕</button>
+      </header>
+
+      {!plan ? (
+        <>
+          <Section title="Muskeln">
+            <div className="muscle-chips" role="group" aria-label="Muskeln">
+              {MUSCLES.map((m) => {
+                const on = muscles.includes(m.id)
+                return (
+                  <button key={m.id} type="button" aria-pressed={on} className={`chip ${on ? 'on' : ''}`} onClick={() => setMuscles((l) => (l.includes(m.id) ? l.filter((x) => x !== m.id) : [...l, m.id]))}>
+                    {m.label}
+                  </button>
+                )
+              })}
+            </div>
+          </Section>
+          <Section title="Wie viel Zeit hast du?">
+            <Choice label="Zeit" cols={3} value={minutes} onChange={setMinutes} options={['30', '45', '60'].map((v) => ({ value: v, label: `${v} min` }))} />
+          </Section>
+          <Section title="Wie oft pro Woche?" hint="Öfter heißt: weniger Sätze pro Einheit nötig.">
+            <Choice label="Häufigkeit" cols={3} value={perWeek} onChange={setPerWeek} options={['1', '2', '3'].map((v) => ({ value: v, label: `${v}-mal` }))} />
+          </Section>
+          <div className="footer-actions">
+            <button className="btn-primary" disabled={!muscles.length} onClick={create}>{muscles.length ? 'Plan erstellen' : 'Wähle Muskeln aus'}</button>
+          </div>
+        </>
+      ) : (
+        <>
+          {plan.missing.length > 0 && (
+            <div className="preview stall" role="status">Für {plan.missing.map(label).join(', ')} reicht die Zeit nicht. Nimm mehr Zeit oder weniger Muskeln.</div>
+          )}
+          <section className="card plan-card" aria-label="Vorschlag">
+            <PlanEditor items={plan.items} settings={s} onChange={(items) => setPlan({ ...plan, items })} />
+          </section>
+          <button className="btn-ghost" onClick={mix}>Neu mischen</button>
+          <Section title="Sätze je Muskel" hint="Muskeln, die nur mithelfen, zählen halb.">
+            <div className="muted">
+              {MUSCLES.filter((m) => got?.get(m.id)).map((m) => `${m.label} ${fmt(got!.get(m.id)!)}`).join(' · ')}
+            </div>
+          </Section>
+          <Section title="Speichern">
+            <label className="field">
+              <span className="muted">Wohin?</span>
+              <select className="text-input" value={target} onChange={(e) => { setTarget(e.target.value); setError(null) }}>
+                <option value={NEW}>Als zusätzlichen Plan</option>
+                {(plans ?? []).filter((p) => p.session !== 'Lauf').map((p) => <option key={p.session} value={p.session}>{p.session} ersetzen</option>)}
+              </select>
+            </label>
+            {target === NEW && (
+              <label className="field">
+                <span className="muted">Name</span>
+                <input className="text-input" value={name} maxLength={40} onChange={(e) => { setName(e.target.value); setError(null) }} />
+              </label>
+            )}
+          </Section>
+          {error && <div role="alert" className="error-text">{error}</div>}
+          <div className="footer-actions">
+            <button className="btn-primary" onClick={() => void save()}>Plan speichern</button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

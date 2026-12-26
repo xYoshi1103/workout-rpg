@@ -4,6 +4,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import { useProfile, useRewardState, useSettings } from './db/settings'
 import { useCustomExercises } from './db/library'
 import { ExercisesPage } from './pages/Exercises'
+import { PlanNewPage } from './pages/PlanNew'
 import { ProgressPage } from './pages/Progress'
 import { activeTheme } from './game/rewards'
 import { ReviewStory, ReviewsPage } from './pages/Reviews'
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="/erfolge" element={<AchievementsPage profile={profile} />} />
             <Route path="/fortschritt" element={<ProgressPage settings={settings} />} />
             <Route path="/uebungen" element={<ExercisesPage settings={settings} profile={profile} />} />
+            <Route path="/plan-neu" element={<PlanNewPage settings={settings} />} />
             <Route path="/belohnungen" element={<RewardsPage profile={profile} />} />
             <Route path="/saison" element={<SeasonPage settings={settings} />} />
             <Route path="/rueckblick" element={<ReviewsPage profile={profile} />} />

@@ -4,13 +4,49 @@ import type { StreakInfo } from '../game/streak'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
 import { loadStreak } from './history'
-import { getTemplate } from './library'
+import { getTemplate, loadPlans } from './library'
+import { clampSets, fallbackSets, lightSets } from '../game/setplan'
+import { inDeload } from '../game/deload'
 import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeSet, removeWorkout } from './progress'
 import type { SetRecord, WorkoutRecord } from './types'
 
 export const FREE_SESSION = 'Freies Training'
 
-export const startWorkout = async (session: string) => createWorkout(db, session, await getTemplate(db, session))
+export async function startWorkout(session: string): Promise<number> {
+  const [settings, profile] = await Promise.all([db.settings.get('main'), db.profile.get('main')])
+  const plan = settings && (await loadPlans(db, settings)).find((p) => p.session === session)
+  const ids = plan ? plan.items.map((x) => x.id) : await getTemplate(db, session)
+  const light = inDeload(profile?.deloads, dayNumber(Date.now()))
+  const goals = Object.fromEntries(ids.map((id) => {
+    const n = plan?.items.find((x) => x.id === id)?.sets ?? fallbackSets(id)
+    return [id, light ? lightSets(n) : n]
+  }))
+  return createWorkout(db, session, ids, Date.now(), goals)
+}
+
+/** Geplante Sätze einer Übung. Workouts von früher haben keine Angabe, dann gilt der Standard. */
+export const setGoalOf = (w: WorkoutRecord, id: string): number => w.setGoals?.[id] ?? fallbackSets(id)
+
+/** Satzziel nur für dieses Workout ändern. */
+export async function setWorkoutGoal(workoutId: number, id: string, sets: number): Promise<void> {
+  await db.transaction('rw', db.workouts, async () => {
+    const w = await db.workouts.get(workoutId)
+    if (w) await db.workouts.update(workoutId, { setGoals: { ...w.setGoals, [id]: clampSets(sets) } })
+  })
+}
+
+export const reorderWorkout = (workoutId: number, exerciseIds: string[]) => db.workouts.update(workoutId, { exerciseIds })
+
+/** Übung heute weglassen. Schon geloggte Sätze bleiben, dann gilt sie als fertig. */
+export async function dropExercise(workoutId: number, id: string): Promise<void> {
+  await db.transaction('rw', db.workouts, db.sets, async () => {
+    const w = await db.workouts.get(workoutId)
+    if (!w) return
+    const mine = await db.sets.where('workoutId').equals(workoutId).filter((x) => x.exerciseId === id).toArray()
+    if (!mine.length) return void (await db.workouts.update(workoutId, { exerciseIds: w.exerciseIds.filter((x) => x !== id) }))
+    await db.workouts.update(workoutId, { setGoals: { ...w.setGoals, [id]: mine.filter((x) => !x.warmup).length } })
+  })
+}
 
 /** Ersetzt eine Übung im laufenden Workout. Schon geloggte Sätze bleiben bei der alten Übung. */
 export async function swapExerciseInWorkout(workoutId: number, oldId: string, newId: string): Promise<void> {
@@ -20,7 +56,9 @@ export async function swapExerciseInWorkout(workoutId: number, oldId: string, ne
     const ids = w.exerciseIds.includes(newId)
       ? w.exerciseIds.filter((x) => x !== oldId)
       : w.exerciseIds.map((x) => (x === oldId ? newId : x))
-    await db.workouts.update(workoutId, { exerciseIds: ids })
+    // Die neue Übung übernimmt die geplanten Sätze der alten
+    const setGoals = w.exerciseIds.includes(newId) ? w.setGoals : { ...w.setGoals, [newId]: setGoalOf(w, oldId) }
+    await db.workouts.update(workoutId, { exerciseIds: ids, setGoals })
   })
 }
 export const logSet = (s: Omit<SetRecord, 'id' | 'loggedAt' | 'prs'>) => addSet(db, s)
