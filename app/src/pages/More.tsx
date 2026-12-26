@@ -70,7 +70,7 @@ export function MorePage({ settings: s, profile }: { settings: Settings; profile
       <section className="card card-row">
         <span>
           <strong>Backup</strong>
-          <div className={due ? 'reward' : 'muted'} style={{ fontSize: 13 }}>{due ? 'Zeit für ein Backup · ' : ''}Zuletzt: {last}</div>
+          <div className="muted" style={{ fontSize: 13, color: due ? 'var(--lime)' : undefined }}>{due ? 'Zeit zum Sichern · ' : ''}Zuletzt: {last}</div>
         </span>
         <button className="btn-ghost small" onClick={() => void downloadBackup()}>Sichern</button>
       </section>
