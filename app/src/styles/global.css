@@ -622,7 +622,11 @@ h2 { font-size: 22px; }
 .ore-icon.rare img { position: relative; }
 .ore-icon.rare::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.75) 50%, transparent 58%) 130% 0 / 260% 100% no-repeat; -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat; animation: ore-sheen 5.5s ease-in-out infinite; }
 @keyframes ore-sheen { 0%, 62% { background-position: 130% 0; } 85%, 100% { background-position: -30% 0; } }
-.reduce-motion .ore-icon.rare::after { display: none; }
+.ore-icon.rare i { position: absolute; z-index: 1; left: 62%; top: 8%; width: 24%; height: 24%; background: #fff; clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); transform: scale(0); animation: ore-twinkle 4.2s ease-in-out infinite; }
+.ore-icon.rare i:nth-of-type(2) { left: 14%; top: 30%; width: 17%; height: 17%; animation-delay: 1.5s; }
+.ore-icon.rare i:nth-of-type(3) { left: 56%; top: 60%; width: 15%; height: 15%; animation-delay: 2.7s; }
+@keyframes ore-twinkle { 0%, 74%, 100% { transform: scale(0); } 86% { transform: scale(1) rotate(45deg); } }
+.reduce-motion .ore-icon.rare::after, .reduce-motion .ore-icon.rare i { display: none; }
 .ore-zoom { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; gap: 22px; text-align: center; padding: calc(16px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); touch-action: none; background: radial-gradient(90% 50% at 50% 36%, color-mix(in srgb, var(--ore) 30%, var(--bg)), var(--bg)); }
 .ore-zoom-pic { align-self: center; }
 .ore-zoom h2 { font-size: 34px; margin-bottom: 6px; }
