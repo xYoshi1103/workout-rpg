@@ -981,3 +981,6 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .set-value { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-sheet { display: flex; flex-direction: column; gap: 24px; }
 .set-sheet .section:only-child > .section-title h2 { display: none; }
+
+.reward-level { display: flex; align-items: center; gap: 14px; }
+.reward-level strong { font-family: var(--font-head); font-size: 18px; }

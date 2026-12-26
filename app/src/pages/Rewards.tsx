@@ -40,7 +40,7 @@ export function RewardsPage({ profile }: { profile: Profile }) {
       <header className="header">
         <div>
           <div className="eyebrow">Freigespielt</div>
-          <h1>Belohnungen</h1>
+          <h1>Sammlung</h1>
         </div>
         <button className="icon-btn" aria-label="Zurück" onClick={() => nav(-1)}>✕</button>
       </header>

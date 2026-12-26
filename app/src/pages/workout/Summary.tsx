@@ -240,7 +240,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
             )
           })}
           {finds.some((f) => f.item !== 'freeze' && !f.item.startsWith('badge:')) && (
-            <button className="btn-ghost small" style={{ marginTop: 12 }} onClick={() => nav('/belohnungen')}>Ausprobieren</button>
+            <button className="btn-ghost small" style={{ marginTop: 12 }} onClick={() => nav('/sammlung')}>Ausprobieren</button>
           )}
         </section>
       )}

@@ -32,8 +32,6 @@ export function AchievementsPage({ profile }: { profile: Profile }) {
         <button className="icon-btn" aria-label="Zurück zum Dashboard" onClick={() => nav('/')}>✕</button>
       </header>
 
-      <button className="btn-ghost" onClick={() => nav('/belohnungen')}>Belohnungen ansehen</button>
-
       <section className="section">
         <h2>Rangstufen</h2>
         <div className="ranks">

@@ -88,7 +88,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
 
   /** Nur ein Hinweis auf einmal, der wichtigste zuerst. */
   const notice = lv.isMax ? (
-    <button className="notice violet" onClick={() => nav('/belohnungen')}>
+    <button className="notice violet" onClick={() => nav('/sammlung')}>
       <span><strong>Prestige ist bereit</strong><small>Freiwilliger Neustart mit dauerhaftem Bonus</small></span>
       <span aria-hidden="true">›</span>
     </button>

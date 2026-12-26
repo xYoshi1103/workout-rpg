@@ -3,16 +3,13 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MINE, ORE_BY_ID, ORES, SMELT } from '../config/mine'
 import { db } from '../db/db'
-import { useChests, useLuck } from '../db/engagement'
-import { useMetrics } from '../db/history'
+import { useChests } from '../db/engagement'
 import { digDeeper, useStock, useTreasures } from '../db/mine'
 import { updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
 import { useToday, useWeekFull } from '../db/workouts'
-import { almostThere } from '../game/achievements'
 import { heatShare, nextDepth } from '../game/mine'
 import { formatMoney, fullMoney } from '../game/money'
-import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
 import { mineSound } from '../lib/mineSound'
 import { HubLinks } from '../ui/HubLinks'
@@ -32,9 +29,6 @@ export function MinePage({ settings: s }: { settings: Settings }) {
   const weekFull = useWeekFull()
   const treasures = useTreasures()
   const waiting = useChests()?.waiting.length ?? 0
-  const luck = useLuck()
-  const ach = useMetrics()
-  const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
   const { sell, show } = useSale(s, today)
   const [pop, setPop] = useState(0)
   const [zoom, setZoom] = useState<string | null>(null)
@@ -166,13 +160,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
 
       <HubLinks
         label="Belohnungen"
-        items={[
-          { to: '/truhen', title: 'Kisten', sub: waiting > 0 ? `${waiting} ${waiting === 1 ? 'Kiste wartet' : 'Kisten warten'}` : luck ? `Glücksleiste ${luck.filled}/${luck.goal}` : 'Für echte Rekorde', hot: waiting > 0 },
-          { to: '/schatzkammer', title: 'Schatzkammer', sub: fresh > 0 ? 'Eine Entscheidung wartet' : kept > 0 ? `${kept} ${kept === 1 ? 'Schatz' : 'Schätze'}` : 'Noch leer', hot: fresh > 0 },
-          { to: '/meisterschaft', title: 'Übungskarten', sub: 'Eine Karte je Übung, mit Rang und Glanz' },
-          { to: '/belohnungen', title: 'Sammlung', sub: 'Farben, Embleme, Titel' },
-          { to: '/erfolge', title: 'Abzeichen und Ränge', sub: close ? `Fast: ${close.def.name} (${fmtInt(Math.floor(close.share * close.def.threshold))}/${fmtInt(close.def.threshold)})` : `${ach?.unlocked.size ?? 0} freigeschaltet` },
-        ]}
+        items={[{ to: '/belohnungen', title: 'Belohnungen', sub: 'Kisten, Schätze, Abzeichen, Sammlung', hot: waiting > 0 || fresh > 0 }]}
       />
       {show}
     </div>
