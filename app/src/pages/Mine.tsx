@@ -1,23 +1,25 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MINE, ORES, UPGRADES, type Track } from '../config/mine'
+import { MINE, ORES } from '../config/mine'
 import { db } from '../db/db'
 import { useChests, useLuck } from '../db/engagement'
 import { useMetrics } from '../db/history'
-import { buyUpgrade, digDeeper, useStock, useTreasures } from '../db/mine'
+import { digDeeper, useStock, useTreasures } from '../db/mine'
 import { updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
 import { useToday } from '../db/workouts'
 import { almostThere } from '../game/achievements'
-import { nextDepth, trackCost, trackName } from '../game/mine'
+import { nextDepth } from '../game/mine'
 import { formatMoney, fullMoney } from '../game/money'
 import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
 import { mineSound } from '../lib/mineSound'
 import { HubLinks } from '../ui/HubLinks'
-import { CartIcon, CoinIcon, PickIcon, ShaftIcon } from '../ui/mine/Icons'
+import { CoinIcon, ShaftIcon } from '../ui/mine/Icons'
 import { OreIcon } from '../ui/mine/OreIcon'
+import { UpgradeDefs } from '../ui/mine/UpgradeIcon'
+import { UpgradeList } from '../ui/mine/UpgradeList'
 import { useSale } from '../ui/mine/useSale'
 
 const times = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 1 })
@@ -33,7 +35,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
   const ach = useMetrics()
   const close = ach ? almostThere(ach.metrics, ach.unlocked) : null
   const { sell, show } = useSale(s, today)
-  const [pop, setPop] = useState<{ what: string; n: number } | null>(null)
+  const [pop, setPop] = useState(0)
   const busy = useRef(false)
   if (!stock) return null
 
@@ -42,38 +44,17 @@ export function MinePage({ settings: s }: { settings: Settings }) {
   const kept = (treasures ?? []).filter((t) => t.state === 'kept').length
   const fresh = (treasures ?? []).filter((t) => t.state === 'new').length
 
-  const purchase = async (what: 'pick' | 'cart' | 'depth') => {
+  const dig = async () => {
     if (busy.current) return
     busy.current = true
     try {
-      const ok = what === 'depth' ? await digDeeper(db, today) : await buyUpgrade(db, what, today)
-      if (!ok) return
-      mineSound(s.sound, what === 'depth' ? 'deep' : 'anvil')
-      buzz(s.haptics, what === 'depth' ? [60, 60, 60, 60, 140] : [30, 90, 50])
-      setPop({ what, n: Date.now() })
+      if (!(await digDeeper(db, today))) return
+      mineSound(s.sound, 'deep')
+      buzz(s.haptics, [60, 60, 60, 60, 140])
+      setPop(Date.now())
     } finally {
       busy.current = false
     }
-  }
-
-  const upgradeRow = (t: Track) => {
-    const level = mine[t]
-    const cost = trackCost(t, level)
-    const ok = mine.money >= cost
-    return (
-      <div className="up-row" key={t}>
-        <motion.span className="up-icon" key={pop?.what === t ? pop.n : 0} animate={pop?.what === t ? { scale: [1, 1.45, 1], rotate: [0, -18, 0] } : undefined} transition={{ duration: 0.4 }}>
-          {t === 'pick' ? <PickIcon level={level} /> : <CartIcon level={level} />}
-        </motion.span>
-        <span className="up-text">
-          <strong>{UPGRADES[t].label}</strong>
-          <small>{trackName(t, level)}<br />Weiter: +{Math.round((UPGRADES[t].mult - 1) * 100)} % {UPGRADES[t].effect}</small>
-        </span>
-        <button className={`buy ${ok ? 'ok' : ''}`} disabled={!ok} onClick={() => void purchase(t)} aria-label={`${UPGRADES[t].label} verbessern für ${formatMoney(cost)}`}>
-          <CoinIcon size={18} />{formatMoney(cost)}
-        </button>
-      </div>
-    )
   }
 
   // Schacht: zwei Schichten darüber, die aktuelle und die zwei nächsten
@@ -125,24 +106,26 @@ export function MinePage({ settings: s }: { settings: Settings }) {
         </button>
       )}
 
-      <section className="card ups" aria-label="Ausbauen">
-        <div className="eyebrow">Ausbauen</div>
-        {upgradeRow('pick')}
-        {upgradeRow('cart')}
-        <div className="up-row">
-          <motion.span className="up-icon" key={pop?.what === 'depth' ? pop.n : 0} animate={pop?.what === 'depth' ? { y: [0, 14, -3, 0] } : undefined} transition={{ duration: 0.55 }}>
-            <ShaftIcon color={(deep.next ?? ORES[mine.depth]).colors[3]} />
-          </motion.span>
-          <span className="up-text">
-            <strong>Tiefer graben</strong>
-            <small>{!deep.next ? 'Tiefste Schicht erreicht' : deep.levelOk ? `Neues Erz: ${deep.next.name}, ${times(deep.next.price / ORES[mine.depth].price)}-mal so wertvoll` : `Neues Erz: ${deep.next.name}. Dafür brauchst du Level ${deep.needLevel}, du bist auf ${stock.level}`}</small>
-          </span>
-          {deep.next && (deep.levelOk ? (
-            <button className={`buy ${deep.affordable ? 'ok' : ''}`} disabled={!deep.affordable} onClick={() => void purchase('depth')} aria-label={`Tiefer graben für ${formatMoney(deep.next.cost)}`}>
-              <CoinIcon size={18} />{formatMoney(deep.next.cost)}
-            </button>
-          ) : <span className="buy lock">Level {deep.needLevel}</span>)}
+      <UpgradeDefs />
+      <UpgradeList stock={stock} settings={s} today={today} />
+
+      <section className={`up2 dig ${deep.levelOk && deep.affordable ? 'ok' : ''}`} aria-label="Tiefer graben" style={{ '--mat': (deep.next ?? ORES[mine.depth]).colors[3] } as React.CSSProperties}>
+        <div className="up2-pic">
+          <motion.div key={pop} initial={false} animate={pop ? { y: [0, 14, -3, 0] } : undefined} transition={{ duration: 0.55 }}>
+            <ShaftIcon size={60} color={(deep.next ?? ORES[mine.depth]).colors[3]} />
+          </motion.div>
+          {deep.next && <span className="dig-ore"><OreIcon id={deep.next.id} size={34} /></span>}
         </div>
+        <div className="up2-text">
+          <strong>Tiefer graben</strong>
+          <small>{deep.next ? <>Neues Erz: <b>{deep.next.name}</b></> : 'Tiefste Schicht erreicht'}</small>
+          {deep.next && <small className="up2-goal">{deep.levelOk ? `${times(deep.next.price / ORES[mine.depth].price)}-mal so wertvoll` : `Du bist auf Level ${stock.level}`}</small>}
+        </div>
+        {deep.next && (deep.levelOk ? (
+          <button className={`buy2 ${deep.affordable ? 'ok' : ''}`} disabled={!deep.affordable} onClick={() => void dig()} aria-label={`Tiefer graben für ${formatMoney(deep.next.cost)}`}>
+            <span className="num">{formatMoney(deep.next.cost, 1)}</span><small>Graben</small>
+          </button>
+        ) : <span className="buy2"><small>Ab Level</small><span className="num">{deep.needLevel}</span></span>)}
       </section>
 
       <section className="shaft" aria-label="Schichten">

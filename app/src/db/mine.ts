@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { MINE, ORES, TREASURE_BY_ID, TREASURE_RARITY, type Track } from '../config/mine'
+import { MINE, ORES, TREASURE_BY_ID, TREASURE_RARITY, UPGRADES } from '../config/mine'
 import {
-  addBags, bagValue, haulOf, nextDepth, priceMult, restBag, restDays, rollTreasure, saleLines, trackCost, treasureValue,
-  type OreBag, type SaleLine,
+  START_LEVELS, addBags, bagValue, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure,
+  saleLines, treasureValue, unlockedCount, upgradeCost,
+  type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
 import { levelFromXp } from '../game/level'
 import { dayNumber } from '../lib/date'
@@ -10,8 +11,16 @@ import type { AppDB } from './db'
 import { db as appDb } from './db'
 import type { ChestRecord, HaulRecord, MineRecord, TreasureRecord, WorkoutRecord } from './types'
 
-const EMPTY_MINE: MineRecord = { id: 'main', money: 0, earned: 0, pick: 0, cart: 0, depth: 0, shiftDay: 0 }
-const getMine = async (db: AppDB, today: number): Promise<MineRecord> => (await db.mine.get('main')) ?? { ...EMPTY_MINE, shiftDay: today - 1 }
+export type Mine = Omit<MineRecord, 'pick' | 'cart'> & { ups: Levels }
+
+const EMPTY_MINE: Mine = { id: 'main', money: 0, earned: 0, ups: START_LEVELS, depth: 0, shiftDay: 0 }
+/** Liest die Mine. Ältere Daten (auch aus Sicherungen) werden dabei auf die neuen Ausbauten umgerechnet. */
+async function getMine(db: AppDB, today: number): Promise<Mine> {
+  const row = await db.mine.get('main')
+  if (!row) return { ...EMPTY_MINE, shiftDay: today - 1 }
+  const { pick = 0, cart = 0, ups, ...rest } = row
+  return { ...rest, ups: ups ?? convertLevels(pick, cart) }
+}
 
 /** Höchstes je erreichtes Level: Prestige verschließt keine Schicht wieder. */
 async function bestLevel(db: AppDB): Promise<number> {
@@ -28,7 +37,9 @@ async function bonuses(db: AppDB) {
 }
 
 export interface Stock {
-  mine: MineRecord
+  mine: Mine
+  /** Erz-Faktor aller Ausbauten */
+  oreMult: number
   hauls: HaulRecord[]
   /** Erz aus Workouts, noch nicht verkauft */
   mined: OreBag
@@ -49,7 +60,7 @@ export async function loadStock(db: AppDB, today: number): Promise<Stock> {
   const mine = await getMine(db, today)
   const hauls = (await db.hauls.toArray()).sort((a, b) => a.at - b.at)
   const { weeks, treasures } = await bonuses(db)
-  const mult = priceMult(mine.cart, weeks, treasures)
+  const mult = priceMult(kindMult('preis', mine.ups), weeks, treasures)
   const mined = addBags(...hauls.filter((h) => h.soldFor == null).map((h) => h.ores))
   const trained = new Set((await db.workouts.toArray()).filter((w) => w.counted).map((w) => dayNumber(w.startedAt)))
   const last = hauls[hauls.length - 1]
@@ -57,7 +68,7 @@ export async function loadStock(db: AppDB, today: number): Promise<Stock> {
   const rested = restBag(last?.ores, days)
   const lines = saleLines(addBags(mined, rested), mult)
   return {
-    mine, hauls, mined, rested, restDays: days, lines, mult, weeks, treasureBonus: treasures,
+    mine, oreMult: kindMult('erz', mine.ups), hauls, mined, rested, restDays: days, lines, mult, weeks, treasureBonus: treasures,
     value: lines.reduce((a, l) => a + l.value, 0),
     level: await bestLevel(db),
     lastValue: last ? bagValue(last.ores, mult) : 0,
@@ -69,7 +80,7 @@ export async function settleMine(db: AppDB, w: WorkoutRecord, at: number, rnd: (
   if (await db.hauls.get(w.id!)) return
   const mine = await getMine(db, dayNumber(at))
   if (!(await db.mine.get('main'))) await db.mine.put(mine)
-  const { ores } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), mine.pick, mine.depth)
+  const { ores } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), kindMult('erz', mine.ups), mine.depth)
   if (!Object.keys(ores).length) return
   await db.hauls.put({ workoutId: w.id!, at, ores })
   const id = `mine:${w.id}`
@@ -99,13 +110,19 @@ export async function sellAll(db: AppDB, today: number): Promise<Sale | null> {
   })
 }
 
-export async function buyUpgrade(db: AppDB, track: Track, today: number): Promise<boolean> {
+/** Kauft n Stufen oder mit 'max' so viele wie möglich. Gibt die alte und neue Stufe zurück. */
+export async function buyUpgrade(db: AppDB, id: string, today: number, n: number | 'max' = 1): Promise<{ from: number; to: number; unlocked: boolean } | null> {
   return db.transaction('rw', db.mine, async () => {
     const m = await getMine(db, today)
-    const cost = trackCost(track, m[track])
-    if (m.money < cost) return false
-    await db.mine.put({ ...m, money: m.money - cost, [track]: m[track] + 1 })
-    return true
+    const open = unlockedCount(m.ups)
+    if (!UPGRADES.slice(0, open).some((u) => u.id === id)) return null
+    const from = m.ups[id] ?? 0
+    const count = n === 'max' ? maxLevels(id, from, m.money) : n
+    const cost = upgradeCost(id, from, count)
+    if (count < 1 || m.money < cost) return null
+    const ups = { ...m.ups, [id]: from + count }
+    await db.mine.put({ ...m, money: m.money - cost, ups })
+    return { from, to: from + count, unlocked: unlockedCount(ups) > open }
   })
 }
 
@@ -172,7 +189,7 @@ export async function openMine(db: AppDB, now = Date.now()): Promise<void> {
     await db.settings.update('main', { sound: true })
     for (const w of await db.workouts.toArray()) {
       if (!w.counted || w.endedAt == null || (await db.hauls.get(w.id!))) continue
-      const { ores } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), 0, 0)
+      const { ores } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), 1, 0)
       if (Object.keys(ores).length) await db.hauls.put({ workoutId: w.id!, at: w.endedAt, ores })
     }
   })

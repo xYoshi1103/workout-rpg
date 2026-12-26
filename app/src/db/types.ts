@@ -232,8 +232,11 @@ export interface MineRecord {
   money: number
   /** Insgesamt verdient, sinkt nie durch Käufe */
   earned: number
-  pick: number
-  cart: number
+  /** Stufe je Ausbau. Fehlt in älteren Daten, dann gelten pick und cart. */
+  ups?: Record<string, number>
+  /** Alt: Stufen vor dem großen Ausbau */
+  pick?: number
+  cart?: number
   depth: number
   /** Ruhetage sind bis zu diesem Tag (Tageszahl) abgerechnet */
   shiftDay: number

@@ -1,7 +1,7 @@
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import {
-  MINE, ORES, STEPS_PER_MATERIAL, TREASURES, TREASURE_ODDS, TREASURE_RARITY, UPGRADES,
-  type Ore, type Track, type TreasureRarity,
+  MATERIALS, MINE, ORES, TREASURES, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
+  type Ore, type TreasureRarity, type UpgradeKind,
 } from '../config/mine'
 import type { SetRecord, WorkoutRecord } from '../db/types'
 
@@ -33,17 +33,69 @@ export function mineFactor(w: Pick<WorkoutRecord, 'share' | 'xpFactor'>): number
   return full > 0 && (w.xpFactor ?? 0) >= full * 0.99 ? full : 0
 }
 
-/** Ausbau-Wirkung */
-export const trackMult = (t: Track, level: number) => UPGRADES[t].mult ** level
-export const trackCost = (t: Track, level: number) => Math.round(UPGRADES[t].baseCost * UPGRADES[t].growth ** level)
+/* ---------- Ausbauten ---------- */
 
-/** Name einer Stufe, z. B. "Eisen II". Nach dem letzten Material zählt es endlos weiter. */
-export function trackName(t: Track, level: number): string {
-  const { names } = UPGRADES[t]
-  const m = Math.min(names.length - 1, Math.floor(level / STEPS_PER_MATERIAL))
-  return `${names[m]} ${level - m * STEPS_PER_MATERIAL + 1}`
+/** Stufe je Ausbau-ID */
+export type Levels = Record<string, number>
+
+/** Jeder startet mit einer Spitzhacke und einer Lore. */
+export const START_LEVELS: Levels = { pick: 1, cart: 1 }
+
+/** Zusatzfaktor aus allen erreichten Sprüngen */
+export function jumpMult(level: number): number {
+  const m = UPGRADE.jumps.reduce((a, [at, x]) => (level >= at ? a * x : a), 1)
+  const last = UPGRADE.jumps[UPGRADE.jumps.length - 1][0]
+  return m * UPGRADE.everyMult ** Math.max(0, Math.floor((level - last) / UPGRADE.every))
 }
-export const trackMaterial = (t: Track, level: number) => Math.min(UPGRADES[t].names.length - 1, Math.floor(level / STEPS_PER_MATERIAL))
+/** Wirkung eines Ausbaus auf dieser Stufe (1 = keine) */
+export const upgradeMult = (level: number) => (1 + UPGRADE.step * level) * jumpMult(level)
+
+/** Der letzte und der nächste Sprung, für den Fortschrittsbalken */
+export function nextJump(level: number): { from: number; at: number; mult: number } {
+  let from = 0
+  for (const [at, mult] of UPGRADE.jumps) {
+    if (level < at) return { from, at, mult }
+    from = at
+  }
+  from += Math.floor((level - from) / UPGRADE.every) * UPGRADE.every
+  return { from, at: from + UPGRADE.every, mult: UPGRADE.everyMult }
+}
+
+export const materialIndex = (level: number) => MATERIALS.reduce((a, m, i) => (level >= m.from ? i : a), 0)
+
+const oneCost = (id: string, level: number) => Math.round(UPGRADE_BY_ID[id].cost * UPGRADE.growth ** level)
+/** Kosten für n Stufen auf einmal: genau so viel wie n einzelne Käufe. */
+export function upgradeCost(id: string, level: number, n = 1): number {
+  let sum = 0
+  for (let i = 0; i < n; i++) sum += oneCost(id, level + i)
+  return sum
+}
+/** So viele Stufen sind mit diesem Geld drin */
+export function maxLevels(id: string, level: number, money: number): number {
+  let n = 0, sum = 0
+  while (n < 1000 && (sum += oneCost(id, level + n)) <= money) n++
+  return n
+}
+
+/** Anzahl der sichtbaren Ausbauten. Was man besitzt, bleibt immer offen. */
+export function unlockedCount(levels: Levels): number {
+  let n = 2
+  while (n < UPGRADES.length && ((levels[UPGRADES[n - 1].id] ?? 0) >= UPGRADE.unlockAt || (levels[UPGRADES[n].id] ?? 0) > 0)) n++
+  return n
+}
+
+export const kindMult = (kind: UpgradeKind, levels: Levels) =>
+  UPGRADES.reduce((a, u) => (u.kind === kind ? a * upgradeMult(levels[u.id] ?? 0) : a), 1)
+
+/** Alte Ausbauten (nur Spitzhacke und Lore): die neue Stufe wirkt mindestens so stark wie die alte. */
+export function convertLevels(pick: number, cart: number): Levels {
+  const atLeast = (want: number) => {
+    let l = 1
+    while (upgradeMult(l) < want) l++
+    return l
+  }
+  return { pick: atLeast(1.2 ** pick), cart: atLeast(1.15 ** cart) }
+}
 
 function pickLayer(depth: number, rnd: () => number): Ore {
   let r = rnd()
@@ -64,7 +116,7 @@ type HaulSet = Pick<SetRecord, 'id' | 'loggedAt' | 'exerciseId' | 'warmup' | 'di
  * Läufe zählen je Kilometer. Über MINE.maxSets hinaus kommt nichts mehr dazu.
  */
 export function haulOf(
-  w: Pick<WorkoutRecord, 'share' | 'xpFactor'>, sets: readonly HaulSet[], pick: number, depth: number,
+  w: Pick<WorkoutRecord, 'share' | 'xpFactor'>, sets: readonly HaulSet[], oreMult: number, depth: number,
 ): { ores: OreBag; bySet: Map<number, SetHaul> } {
   const factor = mineFactor(w)
   const bySet = new Map<number, SetHaul>()
@@ -84,7 +136,7 @@ export function haulOf(
     // Eine Goldader wirkt bei Läufen nur auf einen Kilometer, sonst wäre ein Lauf zehnmal so viel wert wie Kraft
     for (let p = 0; p < parts; p++) {
       const jitter = 1 + (rnd() * 2 - 1) * MINE.jitter
-      const n = Math.max(1, Math.round((MINE.orePerSet * eq * factor * trackMult('pick', pick) * jitter * (vein && p === 0 ? MINE.veinMult : 1)) / parts))
+      const n = Math.max(1, Math.round((MINE.orePerSet * eq * factor * oreMult * jitter * (vein && p === 0 ? MINE.veinMult : 1)) / parts))
       const ore = pickLayer(depth, rnd)
       ores[ore.id] = (ores[ore.id] ?? 0) + n
     }
@@ -93,9 +145,9 @@ export function haulOf(
   return { ores: addBags(...[...bySet.values()].map((x) => x.ores)), bySet }
 }
 
-/** Preis-Faktor beim Verkauf: Lore, erfüllte Planwochen und behaltene Schätze. */
-export const priceMult = (cart: number, weeks: number, treasureBonus: number) =>
-  trackMult('cart', cart) * (1 + weeks * MINE.weekBonus) * (1 + treasureBonus)
+/** Preis-Faktor beim Verkauf: Ausbauten, erfüllte Planwochen und behaltene Schätze. */
+export const priceMult = (upgrades: number, weeks: number, treasureBonus: number) =>
+  upgrades * (1 + weeks * MINE.weekBonus) * (1 + treasureBonus)
 
 export interface SaleLine {
   ore: Ore

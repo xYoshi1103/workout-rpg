@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { MINE, ORES, TREASURES } from '../config/mine'
+import { MINE, ORES, TREASURES, UPGRADES } from '../config/mine'
 import type { SetRecord } from '../db/types'
-import { bagCount, bagValue, haulOf, mineFactor, nextDepth, priceMult, restBag, restDays, rollTreasure, saleLines, seeded, trackCost, trackName } from './mine'
+import {
+  START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, nextDepth, nextJump, priceMult,
+  restBag, restDays, rollTreasure, saleLines, seeded, unlockedCount, upgradeCost, upgradeMult,
+} from './mine'
 import { simulateMine } from './mineSim'
 import { formatMoney, fullMoney } from './money'
 
@@ -15,26 +18,26 @@ describe('Ausbeute', () => {
     expect(haulOf(plan, many(5), 3, 4).ores).toEqual(haulOf(plan, many(5), 3, 4).ores)
   })
   it('spätere Sätze ändern frühere nicht', () => {
-    const a = haulOf(plan, many(3), 0, 3).bySet
-    const b = haulOf(plan, many(8), 0, 3).bySet
+    const a = haulOf(plan, many(3), 1, 3).bySet
+    const b = haulOf(plan, many(8), 1, 3).bySet
     for (const id of [1, 2, 3]) expect(b.get(id)).toEqual(a.get(id))
   })
   it('Aufwärmen und Mehrtraining bringen nichts', () => {
-    expect(haulOf(plan, [set(1, { warmup: true })], 0, 0).ores).toEqual({})
-    expect(haulOf({ share: 0.25, xpFactor: 0.25 }, many(5), 0, 0).ores).toEqual({})
+    expect(haulOf(plan, [set(1, { warmup: true })], 1, 0).ores).toEqual({})
+    expect(haulOf({ share: 0.25, xpFactor: 0.25 }, many(5), 1, 0).ores).toEqual({})
     expect(mineFactor({ share: 0.5, xpFactor: 2 })).toBe(2)
   })
   it('über dem Satz-Limit kommt nichts mehr dazu', () => {
-    expect(haulOf(plan, many(40), 0, 0).ores).toEqual(haulOf(plan, many(MINE.maxSets), 0, 0).ores)
+    expect(haulOf(plan, many(40), 1, 0).ores).toEqual(haulOf(plan, many(MINE.maxSets), 1, 0).ores)
   })
   it('Rekord öffnet eine Goldader, höchstens eine je Übung und zwei je Workout', () => {
     const pr = (id: number, exerciseId: string) => set(id, { exerciseId, prs: ['weight'] })
-    const h = haulOf(plan, [pr(1, 'a'), pr(2, 'a'), pr(3, 'b'), pr(4, 'c')], 0, 0).bySet
+    const h = haulOf(plan, [pr(1, 'a'), pr(2, 'a'), pr(3, 'b'), pr(4, 'c')], 1, 0).bySet
     expect([1, 2, 3, 4].map((id) => h.get(id)!.vein)).toEqual([true, false, true, false])
     expect(bagCount(h.get(1)!.ores)).toBeGreaterThanOrEqual(80)
   })
   it('Laufen zählt je Kilometer, mit Obergrenze', () => {
-    const run = (km: number) => bagCount(haulOf(plan, [set(1, { distanceKm: km, durationSec: 1800 })], 0, 0).ores)
+    const run = (km: number) => bagCount(haulOf(plan, [set(1, { distanceKm: km, durationSec: 1800 })], 1, 0).ores)
     expect(run(5)).toBeGreaterThan(run(1) * 3)
     expect(run(80)).toBeLessThanOrEqual(MINE.maxSets * MINE.orePerSet * 1.25)
   })
@@ -43,7 +46,7 @@ describe('Ausbeute', () => {
     expect(week(2)).toBeCloseTo(week(6))
   })
   it('nur Erze bis zur aktuellen Schicht', () => {
-    const ids = Object.keys(haulOf(plan, many(24), 0, 5).ores)
+    const ids = Object.keys(haulOf(plan, many(24), 1, 5).ores)
     expect(ids.every((id) => ['gold', 'redstone', 'lapis'].includes(id))).toBe(true)
   })
 })
@@ -56,14 +59,35 @@ describe('Verkauf und Ausbau', () => {
     expect(l.reduce((a, x) => a + x.value, 0)).toBe(bagValue(bag, 2))
   })
   it('Planwochen und Schätze erhöhen den Preis', () => {
-    expect(priceMult(0, 0, 0)).toBe(1)
-    expect(priceMult(0, 2, 0.1)).toBeCloseTo(1.1 * 1.1)
+    expect(priceMult(1, 0, 0)).toBe(1)
+    expect(priceMult(1, 2, 0.1)).toBeCloseTo(1.1 * 1.1)
   })
-  it('Kosten steigen immer, Namen gehen endlos weiter', () => {
-    for (let l = 0; l < 60; l++) expect(trackCost('pick', l + 1)).toBeGreaterThan(trackCost('pick', l))
-    expect(trackName('pick', 0)).toBe('Holz 1')
-    expect(trackName('pick', 5)).toBe('Stein 1')
-    expect(trackName('pick', 40)).toBe('Netherit 16')
+  it('Kosten steigen immer, Paketkauf kostet so viel wie Einzelkäufe', () => {
+    for (let l = 0; l < 200; l++) expect(upgradeCost('pick', l + 1)).toBeGreaterThan(upgradeCost('pick', l))
+    expect(upgradeCost('ofen', 3, 2)).toBe(upgradeCost('ofen', 3) + upgradeCost('ofen', 4))
+    const n = maxLevels('pick', 4, 1e6)
+    expect(upgradeCost('pick', 4, n)).toBeLessThanOrEqual(1e6)
+    expect(upgradeCost('pick', 4, n + 1)).toBeGreaterThan(1e6)
+    expect(maxLevels('pick', 4, 0)).toBe(0)
+  })
+  it('Sprünge bei 10, 25, 50, 100 und danach alle 100 Stufen', () => {
+    expect([9, 10, 25, 50, 100, 199, 200, 300].map(jumpMult)).toEqual([1, 2, 4, 12, 36, 36, 108, 324])
+    expect(nextJump(0)).toEqual({ from: 0, at: 10, mult: 2 })
+    expect(nextJump(25)).toEqual({ from: 25, at: 50, mult: 3 })
+    expect(nextJump(250)).toEqual({ from: 200, at: 300, mult: 3 })
+    expect([0, 10, 25, 50, 100, 900].map(materialIndex)).toEqual([0, 1, 2, 3, 4, 5])
+  })
+  it('Ausbauten erscheinen nacheinander', () => {
+    expect(unlockedCount(START_LEVELS)).toBe(2)
+    expect(unlockedCount({ pick: 50, cart: 5 })).toBe(3)
+    expect(unlockedCount(Object.fromEntries(UPGRADES.map((u) => [u.id, 9])))).toBe(UPGRADES.length)
+  })
+  it('alte Stufen wirken nach der Umrechnung mindestens so stark', () => {
+    for (let l = 0; l < 40; l++) {
+      const n = convertLevels(l, l)
+      expect(upgradeMult(n.pick)).toBeGreaterThanOrEqual(1.2 ** l)
+      expect(upgradeMult(n.cart)).toBeGreaterThanOrEqual(1.15 ** l)
+    }
   })
   it('neue Schicht braucht Geld und Level', () => {
     expect(nextDepth(0, 1e9, 1)).toMatchObject({ affordable: true, levelOk: false })
@@ -111,14 +135,21 @@ describe('Meilensteine der Wirtschaft', () => {
     expect(r[11].earned).toBeLessThan(1e6)
     expect(r[23].earned).toBeGreaterThan(1e6)
   })
-  it('1 Mrd. nach etwa 4 Monaten', () => {
-    expect(r[51].earned).toBeLessThan(1e9)
-    expect(r[85].earned).toBeGreaterThan(1e9)
+  it('1 Mrd. nach etwa 2 Monaten, 1 Trillion nach etwa einem halben Jahr', () => {
+    expect(r[19].earned).toBeLessThan(1e9)
+    expect(r[39].earned).toBeGreaterThan(1e9)
+    expect(r[69].earned).toBeLessThan(1e18)
+    expect(r[129].earned).toBeGreaterThan(1e18)
   })
-  it('1 Bio. nach etwa einem Jahr, danach geht es weiter', () => {
-    expect(r[155].earned).toBeLessThan(1e12)
-    expect(r[219].earned).toBeGreaterThan(1e12)
-    expect(r[415].earned).toBeGreaterThan(1e14)
+  it('anfangs jede Woche Neues, nach anderthalb Jahren ist noch etwas übrig', () => {
+    expect(r[7].open).toBeGreaterThanOrEqual(3)
+    expect(r[59].open).toBeGreaterThanOrEqual(6)
+    expect(r[311].open).toBeLessThan(UPGRADES.length)
+    expect(r[415].earned).toBeLessThan(1e60)
+  })
+  it('fast jedes Workout reicht für einen Ausbau, nie für eine Flut', () => {
+    expect(r.filter((x) => x.bought === 0).length).toBeLessThan(r.length * 0.08)
+    expect(Math.max(...r.map((x) => x.bought))).toBeLessThan(30)
   })
 })
 

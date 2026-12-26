@@ -78,10 +78,31 @@ describe('Ausbauten', () => {
   it('nur mit genug Geld', async () => {
     const d = await fresh()
     await openMine(d, T0)
-    expect(await buyUpgrade(d, 'pick', D0)).toBe(false)
+    expect(await buyUpgrade(d, 'pick', D0)).toBeNull()
     await d.mine.update('main', { money: 1000 })
-    expect(await buyUpgrade(d, 'pick', D0)).toBe(true)
-    expect(await d.mine.get('main')).toMatchObject({ pick: 1, money: 400 })
+    expect(await buyUpgrade(d, 'ofen', D0)).toBeNull() // noch nicht entdeckt
+    expect(await buyUpgrade(d, 'pick', D0)).toEqual({ from: 1, to: 2, unlocked: false })
+    expect(await d.mine.get('main')).toMatchObject({ ups: { pick: 2, cart: 1 }, money: 1000 - 192 })
+  })
+  it('Max kauft so viel wie möglich und deckt den nächsten Ausbau auf', async () => {
+    const d = await fresh()
+    await openMine(d, T0)
+    await d.mine.update('main', { money: 1e5 })
+    const r = (await buyUpgrade(d, 'cart', D0, 'max'))!
+    expect(r.to).toBeGreaterThan(5)
+    expect(r.unlocked).toBe(true)
+    expect((await d.mine.get('main'))!.money).toBeGreaterThanOrEqual(0)
+    expect(await buyUpgrade(d, 'cart', D0, 'max')).toBeNull()
+  })
+  it('alte Mine wird umgerechnet, Geld und Schicht bleiben', async () => {
+    const d = await fresh()
+    await d.mine.put({ id: 'main', money: 5e4, earned: 9e4, pick: 5, cart: 3, depth: 2, shiftDay: D0 - 1 })
+    const s = await loadStock(d, D0)
+    expect(s.mine).toMatchObject({ money: 5e4, earned: 9e4, depth: 2 })
+    expect(s.oreMult).toBeGreaterThanOrEqual(1.2 ** 5)
+    expect(s.mult).toBeGreaterThanOrEqual(1.15 ** 3)
+    await buyUpgrade(d, 'pick', D0)
+    expect(await d.mine.get('main')).not.toHaveProperty('pick')
   })
   it('neue Schicht braucht Geld und Level, Prestige verschließt nichts', async () => {
     const d = await fresh()

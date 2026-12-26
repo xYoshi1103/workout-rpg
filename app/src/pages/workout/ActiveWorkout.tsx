@@ -122,7 +122,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const isRun = ex?.type === 'run'
   const history = useExerciseHistory(exId)
   const ghost = history && ex && !isRun ? ghostFor(history, ex.id, wid, workout.startedAt) : null
-  const haul = haulOf(workout, sets, stock?.mine.pick ?? 0, stock?.mine.depth ?? 0)
+  const haul = haulOf(workout, sets, stock?.oreMult ?? 1, stock?.mine.depth ?? 0)
   const [lightIds, setLightIds] = useState<ReadonlySet<number>>(() => new Set())
   const lightNow = inDeload(profile?.deloads, dayNumber(workout.startedAt))
   const stall = history && ex && !isRun && !lightNow ? detectStall(history.filter((x) => !lightIds.has(x.workoutId)), wid) : null
@@ -277,7 +277,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     }
     // Derselbe feste Zufall wie bei der Abrechnung: was hier fliegt, liegt nachher auch im Lager
     const logged: SetRecord = { ...entry, id: r.setId, loggedAt: r.loggedAt, prs: r.prs.map((p) => p.type) }
-    const found = haulOf(workout, [...sets, logged], stock?.mine.pick ?? 0, stock?.mine.depth ?? 0).bySet.get(r.setId)
+    const found = haulOf(workout, [...sets, logged], stock?.oreMult ?? 1, stock?.mine.depth ?? 0).bySet.get(r.setId)
     const leveled = levelFromXp(r.xpAfter).level > levelFromXp(r.xpBefore).level
     if (r.bigMoment || leveled) {
       setParty({

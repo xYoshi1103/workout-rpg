@@ -1,7 +1,7 @@
 /**
  * DIE MINE: das Hauptspiel. Arbeitssätze und Kilometer bringen Erz, Erz bringt Geld, Geld bringt Ausbauten.
  * Alle Zahlen stehen hier. mine.test.ts prüft mit einer Simulation, ob die Meilensteine noch stimmen
- * (1 Mio. nach etwa einem Monat, 1 Mrd. nach etwa 4 Monaten, 1 Bio. nach etwa einem Jahr).
+ * (1 Mio. nach etwa einem Monat, 1 Mrd. nach etwa zwei Monaten, 1 Trillion nach etwa einem halben Jahr).
  * Nichts hier gibt XP. Mehrtraining über den Plan bringt kein Erz, und Geld geht nie verloren.
  */
 export const MINE = {
@@ -85,20 +85,58 @@ export const ORES: readonly Ore[] = LAYERS.map((l, i) => ({
 }))
 export const ORE_BY_ID: Record<string, Ore> = Object.fromEntries(ORES.map((o) => [o.id, o]))
 
-/** Ausbauten ohne Ende: Kosten wachsen schneller als die Wirkung, dadurch wird jede Stufe etwas Besonderes. */
-export const UPGRADES = {
-  pick: {
-    label: 'Spitzhacke', effect: 'Erz je Satz', mult: 1.2, baseCost: 600, growth: 2,
-    names: ['Holz', 'Stein', 'Eisen', 'Gold', 'Diamant', 'Netherit'],
-  },
-  cart: {
-    label: 'Lore', effect: 'Verkaufspreis', mult: 1.15, baseCost: 900, growth: 2,
-    names: ['Holz', 'Kupfer', 'Eisen', 'Gold', 'Diamant', 'Netherit'],
-  },
+/**
+ * Ausbauten ohne Ende. Jede Stufe bringt etwas, bei bestimmten Stufen springt die Wirkung.
+ * `erz` = mehr Erz je Satz, `preis` = höherer Verkaufspreis. Alle Wirkungen malnehmen sich.
+ * Ein Ausbau erscheint, sobald der davor Stufe UPGRADE.unlockAt hat.
+ */
+export const UPGRADE = {
+  /** Zuwachs je Stufe (Anteil der Grundwirkung) */
+  step: 0.1,
+  /** Kosten je Stufe steigen um diesen Faktor */
+  growth: 1.6,
+  unlockAt: 5,
+  /** Sprünge: ab dieser Stufe wirkt der Ausbau so viel stärker */
+  jumps: [[10, 2], [25, 2], [50, 3], [100, 3]] as ReadonlyArray<readonly [number, number]>,
+  /** Danach alle so viele Stufen ein Sprung mit diesem Faktor */
+  every: 100,
+  everyMult: 3,
 } as const
-export type Track = keyof typeof UPGRADES
-/** So viele Stufen, bis der Ausbau das nächste Material bekommt */
-export const STEPS_PER_MATERIAL = 5
+
+export type UpgradeKind = 'erz' | 'preis'
+export interface Upgrade {
+  id: string
+  label: string
+  kind: UpgradeKind
+  /** Was er tut, höchstens etwa 30 Zeichen */
+  text: string
+  cost: number
+}
+export const UPGRADES: readonly Upgrade[] = [
+  { id: 'pick', label: 'Spitzhacke', kind: 'erz', text: 'Mehr Erz je Satz', cost: 120 },
+  { id: 'cart', label: 'Lore', kind: 'preis', text: 'Besserer Preis', cost: 400 },
+  { id: 'ofen', label: 'Schmelzofen', kind: 'preis', text: 'Barren statt Erz', cost: 3000 },
+  { id: 'bohrer', label: 'Bohrer', kind: 'erz', text: 'Bohrt fleißig mit', cost: 1.5e5 },
+  { id: 'haendler', label: 'Händler', kind: 'preis', text: 'Zahlt dir mehr', cost: 4e7 },
+  { id: 'golem', label: 'Golem', kind: 'erz', text: 'Trägt Erz raus', cost: 4e10 },
+  { id: 'tnt', label: 'TNT', kind: 'erz', text: 'Sprengt mehr Erz frei', cost: 1e14 },
+  { id: 'zauber', label: 'Zaubertisch', kind: 'erz', text: 'Glück für deine Erze', cost: 2e18 },
+  { id: 'feuer', label: 'Leuchtfeuer', kind: 'preis', text: 'Lockt reiche Käufer an', cost: 4e22 },
+  { id: 'truhe', label: 'Endertruhe', kind: 'preis', text: 'Liefert in jede Welt', cost: 5e27 },
+  { id: 'drache', label: 'Enderdrache', kind: 'erz', text: 'Brennt ganze Adern frei', cost: 6e31 },
+  { id: 'loch', label: 'Schwarzes Loch', kind: 'erz', text: 'Zieht Erz aus dem All', cost: 1e36 },
+]
+export const UPGRADE_BY_ID: Record<string, Upgrade> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]))
+
+/** Material je Sprung: Name und Farben (hell, Grundton, dunkel, Leuchten) */
+export const MATERIALS: ReadonlyArray<{ from: number; name: string; colors: [string, string, string, string] }> = [
+  { from: 0, name: 'Holz', colors: ['#eebd80', '#b57a40', '#5e3816', '#d99a5b'] },
+  { from: 10, name: 'Eisen', colors: ['#ffffff', '#c3ccdd', '#5f6a82', '#c9d6f2'] },
+  { from: 25, name: 'Gold', colors: ['#fff6b0', '#ffc928', '#a35f00', '#ffd84d'] },
+  { from: 50, name: 'Diamant', colors: ['#dcffff', '#3fe0e4', '#0c7486', '#5ff5ff'] },
+  { from: 100, name: 'Netherit', colors: ['#c4a9b0', '#5f4d58', '#241a24', '#ff8a5c'] },
+  { from: 200, name: 'Drachenglas', colors: ['#ffd0f5', '#d432c0', '#4e0a5c', '#ff6fe0'] },
+]
 
 /* ---------- Schätze aus Kisten ---------- */
 
