@@ -4,7 +4,12 @@ import type { Goal, Settings } from '../db/types'
 
 type Rest = Settings['restSeconds']
 export type SetMap = Record<string, number>
-export interface PlanItem { id: string; sets: number }
+export interface PlanItem {
+  id: string
+  sets: number
+  /** Nur Cardio: geplante Minuten */
+  min?: number
+}
 
 /** Übungen, für die Satzziele berechnet werden. Läufe und Mobility haben eigene Regeln. */
 const counts = (id: string) => {
@@ -37,6 +42,13 @@ export function sessionTarget(m: MuscleId, goal: Goal, perWeek: number): number 
   return Math.min(P.sessionCap, weekly / Math.max(1, perWeek))
 }
 
+export const isCardio = (id: string): boolean => getExercise(id).type === 'run'
+/** Geplante Minuten einer Cardio-Übung */
+export const minutesOf = (x: Pick<PlanItem, 'id' | 'min'>): number => x.min ?? (x.id === 'lauf' ? P.runDefault : P.cardioDefault)
+export const toSets = (items: readonly PlanItem[]): SetMap => Object.fromEntries(items.map((x) => [x.id, x.sets]))
+export const toMinutes = (items: readonly PlanItem[]): SetMap =>
+  Object.fromEntries(items.filter((x) => isCardio(x.id) && x.min).map((x) => [x.id, x.min!]))
+
 const setCost = (id: string, rest: Rest) => {
   const e = getExercise(id)
   return P.setSec + (e.type === 'run' ? 0 : rest[e.type])
@@ -45,8 +57,9 @@ const setCost = (id: string, rest: Rest) => {
 /** Geschätzte Dauer in Minuten, auf 5 gerundet. */
 export function planMinutes(items: readonly PlanItem[], rest: Rest): number {
   if (!items.length) return 0
-  const sec = items.reduce((a, x) => a + x.sets * setCost(x.id, rest), 0)
-  return Math.max(5, Math.round((P.warmupMin + sec / 60) / 5) * 5)
+  const sec = items.reduce((a, x) => a + x.sets * (isCardio(x.id) ? minutesOf(x) * 60 : setCost(x.id, rest)), 0)
+  const warmup = items.every((x) => isCardio(x.id)) ? 0 : P.warmupMin
+  return Math.max(5, Math.round((warmup + sec / 60) / 5) * 5)
 }
 
 /**
@@ -127,6 +140,8 @@ export interface PlanWish {
   perWeek: number
   goal: Goal
   rest: Rest
+  /** Cardio-Übungen und die Minuten dafür zusammen. Ohne Muskeln füllt Cardio die ganze Zeit. */
+  cardio?: { ids: readonly string[]; minutes: number }
 }
 
 export interface GeneratedPlan {
@@ -142,7 +157,11 @@ const TYPE_ORDER = { compound: 0, isolation: 1, core: 2, run: 3 } as const
 export function generatePlan(w: PlanWish, random: () => number): GeneratedPlan {
   const wanted = new Set(w.muscles)
   const target = (m: MuscleId) => (wanted.has(m) ? Math.min(P.sessionCap, sessionTarget(m, w.goal, w.perWeek) * P.generatorRoom) : 0)
-  const budget = (w.minutes - P.warmupMin) * 60
+  const devices = w.cardio?.ids ?? []
+  const cardioTotal = wanted.size ? w.cardio?.minutes ?? 0 : w.minutes
+  const each = Math.max(P.cardioMin, Math.floor(cardioTotal / (devices.length || 1) / 5) * 5)
+  const cardio: PlanItem[] = devices.map((id) => ({ id, sets: 1, min: each }))
+  const budget = (w.minutes - P.warmupMin - each * devices.length) * 60
   const time = (items: readonly PlanItem[]) => items.reduce((a, x) => a + x.sets * setCost(x.id, w.rest), 0)
   const pool = EXERCISES.filter((e) => counts(e.id))
     // Nur Übungen, deren Hauptmuskeln alle gewünscht sind
@@ -186,10 +205,12 @@ export function generatePlan(w: PlanWish, random: () => number): GeneratedPlan {
   const ids = [...picked].sort((a, b) => TYPE_ORDER[getExercise(a).type] - TYPE_ORDER[getExercise(b).type])
   const items = fillSets(ids, target, (all, next) => time(all) + setCost(next, w.rest) <= budget)
   const got = muscleSets(items)
-  return { items, missing: [...wanted].filter((m) => !got.get(m)) }
+  // Cardio zuletzt, damit die Kraft für die schweren Sätze reicht
+  return { items: [...items, ...cardio], missing: [...wanted].filter((m) => !got.get(m)) }
 }
 
-export const planName = (muscles: readonly MuscleId[]): string => {
+export const planName = (muscles: readonly MuscleId[], cardio = false): string => {
   const names = MUSCLES.filter((m) => muscles.includes(m.id)).map((m) => m.label)
-  return names.length === MUSCLES.length ? 'Alles' : names.length > 3 ? `${names.slice(0, 2).join(', ')} und mehr` : names.join(', ')
+  const text = names.length === MUSCLES.length ? 'Alles' : names.length > 3 ? `${names.slice(0, 2).join(', ')} und mehr` : names.join(', ')
+  return !cardio ? text : text ? `${text} + Cardio` : 'Cardio'
 }

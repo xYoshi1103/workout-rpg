@@ -205,6 +205,8 @@ export const SESSION_FACTORS: Record<string, number> = {
 
 /** Ein gelaufener Kilometer zählt für Wochenziel und Boss so viel wie diese Last in kg. */
 export const RUN_KG_PER_KM = 1600
+/** Cardio an Geräten ohne Strecke: so viele Minuten sind so viel wert wie ein gelaufener Kilometer */
+export const CARDIO_MIN_PER_KM = 6
 
 /** Monats-Bosse. Saison-Bosse stehen in config/seasons.ts. */
 export const BOSSES = [

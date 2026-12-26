@@ -13,6 +13,8 @@ export interface Exercise {
   bodyKg?: number
   /** Haltezeit in Sekunden statt Wiederholungen */
   timed?: boolean
+  /** Cardio-Gerät ohne Strecke: es zählt nur die Zeit */
+  minutesOnly?: boolean
   /** Von dir angelegt (nicht Teil der eingebauten Bibliothek) */
   custom?: boolean
 }
@@ -66,6 +68,12 @@ export const EXERCISES: Exercise[] = [
   e('cable-crunch', 'Cable Crunch', 'core', 'Core', 20, 2.5),
   e('crunches', 'Crunches', 'core', 'Core', 0, 0),
   e('lauf', 'Lauf', 'run', 'Ausdauer', 0, 0),
+  e('laufband', 'Laufband', 'run', 'Ausdauer', 0, 0),
+  e('fahrrad', 'Fahrrad', 'run', 'Ausdauer', 0, 0, { minutesOnly: true }),
+  e('crosstrainer', 'Crosstrainer', 'run', 'Ausdauer', 0, 0, { minutesOnly: true }),
+  e('rudergeraet', 'Rudergerät', 'run', 'Ausdauer', 0, 0, { minutesOnly: true }),
+  e('treppensteiger', 'Treppensteiger', 'run', 'Ausdauer', 0, 0, { minutesOnly: true }),
+  e('seilspringen', 'Seilspringen', 'run', 'Ausdauer', 0, 0, { minutesOnly: true }),
   // Mobility: Haltezeit in Sekunden, füttert den Stat Beweglichkeit
   e('mob-huefte', 'Hüftöffner', 'core', 'Mobility', 0, 0, { timed: true }),
   e('mob-schulter', 'Schulter-Mobility', 'core', 'Mobility', 0, 0, { timed: true }),

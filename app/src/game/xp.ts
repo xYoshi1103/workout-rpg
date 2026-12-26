@@ -1,5 +1,6 @@
 import { BASE_DAYS_PER_WEEK, COMEBACK, LIMITS, STREAK, XP } from '../config/balance'
 import type { SetRecord } from '../db/types'
+import { isEndurance } from './strength'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const BASELINE_MS = 28 * 86400000
@@ -34,12 +35,12 @@ export function isComeback(past: readonly number[], today: number, daysPerWeek: 
 type Effort = Pick<SetRecord, 'warmup' | 'weightKg' | 'reps' | 'distanceKm' | 'durationSec'>
 
 /** Leistung eines Satzes: Volumen (bei Körpergewichtsübungen inkl. Körperanteil) oder Distanz. */
-const effort = (s: Effort, bodyKg: number) => (s.distanceKm ? s.distanceKm : (s.weightKg + bodyKg || 1) * s.reps)
+const effort = (s: Effort, bodyKg: number) => (s.distanceKm ? s.distanceKm : s.durationSec ? s.durationSec / 60 : (s.weightKg + bodyKg || 1) * s.reps)
 
 /** Wie viele "normale Sätze" ein Eintrag wert ist. */
 export function setEquivalents(s: Effort): number {
   if (s.warmup) return 0
-  if (s.distanceKm) return XP.runSetEquivalent * Math.min(1, (s.durationSec ?? 0) / 60 / XP.runFullMinutes)
+  if (isEndurance(s)) return XP.runSetEquivalent * Math.min(1, (s.durationSec ?? 0) / 60 / XP.runFullMinutes)
   return 1
 }
 
@@ -105,7 +106,7 @@ export function computeSetXp(i: SetXpInput): SetXp {
 
 /** Zählt das Workout als echtes Training (Streak, Abschluss-XP)? */
 export function workoutCounts(sets: readonly Effort[]): boolean {
-  const lifting = sets.filter((s) => !s.warmup && !s.distanceKm).length
-  const runMin = sets.reduce((a, s) => a + (s.distanceKm ? (s.durationSec ?? 0) / 60 : 0), 0)
+  const lifting = sets.filter((s) => !s.warmup && !isEndurance(s)).length
+  const runMin = sets.reduce((a, s) => a + (isEndurance(s) ? (s.durationSec ?? 0) / 60 : 0), 0)
   return lifting >= LIMITS.minSetsForWorkout || runMin >= LIMITS.minRunMinutesForWorkout
 }

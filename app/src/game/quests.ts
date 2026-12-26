@@ -11,6 +11,8 @@ export interface HistoryWorkout {
   session: string
   volumeKg: number
   km: number
+  /** Cardio an Geräten, umgerechnet in Laufkilometer */
+  machineKm?: number
   /** Genug Sätze bzw. Laufzeit, um zu zählen */
   counted: boolean
 }
@@ -38,7 +40,7 @@ export interface QuestContext {
 }
 
 /** Gemeinsame Last für Wochenziel und Boss: Gewicht plus Laufkilometer in kg-Äquivalent. */
-export const loadKg = (w: Pick<HistoryWorkout, 'volumeKg' | 'km'>) => w.volumeKg + w.km * RUN_KG_PER_KM
+export const loadKg = (w: Pick<HistoryWorkout, 'volumeKg' | 'km' | 'machineKm'>) => w.volumeKg + (w.km + (w.machineKm ?? 0)) * RUN_KG_PER_KM
 export const isRunSession = (s: string) => s === 'Lauf'
 
 const monthKey = (day: number) => {

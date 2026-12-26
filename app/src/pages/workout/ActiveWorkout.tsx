@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
 import { evaluateSet } from '../../db/progress'
-import { AUTOREG, DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
+import { AUTOREG, CARDIO_MIN_PER_KM, DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
 import { db } from '../../db/db'
 import { ORE_BY_ID } from '../../config/mine'
 import { useStock } from '../../db/mine'
@@ -27,7 +27,7 @@ import {
 } from '../../db/workouts'
 import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
 import { levelFromXp } from '../../game/level'
-import { epley1RM, paceSecPerKm, setVolume } from '../../game/strength'
+import { epley1RM, isEndurance, machineKm, paceSecPerKm, setVolume } from '../../game/strength'
 import { detectStall, suggestNext } from '../../game/suggest'
 import {
   displayToKm, formatClock, formatPace, formatVolume, formatWeight, fromDisplayWeight, fmt, kmToDisplay,
@@ -38,7 +38,7 @@ import { Celebration, type CelebrationData } from '../../ui/Celebration'
 import { Sheet } from '../../ui/Sheet'
 import { Stepper } from '../../ui/controls'
 import { SETPLAN } from '../../config/muscles'
-import { nextOpen, postpone } from '../../game/setplan'
+import { minutesOf, nextOpen, postpone } from '../../game/setplan'
 import { BossBar } from '../../ui/BossBar'
 import { XpBar } from '../../ui/XpBar'
 import { BigStepper } from './BigStepper'
@@ -132,6 +132,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const exId = workout.exerciseIds[i]
   const ex = exId ? getExercise(exId) : null
   const isRun = ex?.type === 'run'
+  /** Cardio-Gerät: nur Minuten, keine Strecke */
+  const minutesOnly = !!ex?.minutesOnly
+  const runWord = minutesOnly ? 'Cardio' : 'Lauf'
   const history = useExerciseHistory(exId)
   const ghost = history && ex && !isRun ? ghostFor(history, ex.id, wid, workout.startedAt) : null
   const haul = haulOf(workout, sets, stock?.oreMult ?? 1, stock?.mine.depth ?? 0, stock?.furnace)
@@ -207,8 +210,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       setAdjust(null)
       if (e.type === 'run') {
         setHint(null)
-        setDistanceKm(latest?.distanceKm ?? 5)
-        setDurationSec(latest?.durationSec ?? 1800)
+        const planned = workout.cardioMin?.[exId]
+        const pace = latest?.distanceKm && latest.durationSec ? latest.durationSec / latest.distanceKm : CARDIO_MIN_PER_KM * 60
+        setDurationSec(planned ? planned * 60 : latest?.durationSec ?? (e.minutesOnly ? SETPLAN.cardioDefault : SETPLAN.runDefault) * 60)
+        setDistanceKm(planned ? Math.max(0.5, Math.round((planned * 60 * 2) / pace) / 2) : latest?.distanceKm ?? 5)
         return
       }
       const step = stepInKg(e.stepKg, s.weightUnit)
@@ -245,18 +250,20 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
 
   const lastTime = history && exId ? lastSessionSets(history, wid) : []
   const setLine = (x: SetRecord) => {
+    if (!x.distanceKm && x.durationSec) return `${formatClock(x.durationSec)} min`
     if (x.distanceKm) return `${fmt(kmToDisplay(x.distanceKm, s.distanceUnit))} ${s.distanceUnit} · ${formatClock(x.durationSec ?? 0)} · ${formatPace(paceSecPerKm(x.durationSec ?? 0, x.distanceKm), s.distanceUnit)}`
     return `${setText(x, x.exerciseId)}${typeof x.rir === 'number' ? ` · ${x.rir >= PROGRESSION.maxRir ? '4+' : x.rir} im Tank` : ''}`
   }
   const exSets = sets.filter((x) => x.exerciseId === exId)
   const chipText = (x: SetRecord) => {
+    if (!x.distanceKm && x.durationSec) return `${Math.round(x.durationSec / 60)} min`
     if (x.distanceKm) return `${fmt(kmToDisplay(x.distanceKm, s.distanceUnit))} ${s.distanceUnit}`
     const e = getExercise(x.exerciseId)
     const n = e.timed ? `${x.reps} s` : `${x.reps}`
     return x.weightKg > 0 && exSets.length <= 4 ? `${fmt(toDisplayWeight(x.weightKg, s.weightUnit))}×${n}` : n
   }
   const goalText = (id: string) => {
-    if (getExercise(id).type === 'run') return 'Lauf'
+    if (getExercise(id).type === 'run') return `${getExercise(id).minutesOnly ? '' : 'Lauf, '}${minutesOf({ id, min: workout.cardioMin?.[id] })} min`
     const n = setGoalOf(workout, id)
     const left = n - sets.filter((x) => x.exerciseId === id && !x.warmup).length
     return left < n ? `Noch ${left} von ${n} Sätzen` : `${n} ${n === 1 ? 'Satz' : 'Sätze'}`
@@ -279,7 +286,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const entry = ex && {
     workoutId: wid,
     exerciseId: ex.id,
-    ...(isRun ? { warmup: false, weightKg: 0, reps: 0, distanceKm, durationSec } : { warmup, weightKg, reps, ...(!warmup && rir !== null ? { rir } : {}) }),
+    ...(isRun ? { warmup: false, weightKg: 0, reps: 0, durationSec, ...(minutesOnly ? {} : { distanceKm }) } : { warmup, weightKg, reps, ...(!warmup && rir !== null ? { rir } : {}) }),
   }
   const previewXp = entry && history ? evaluateSet(workout, { ...entry, loggedAt: now }, history, sets).xp.total : 0
 
@@ -294,7 +301,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       const adv = recommendedRest({ baseSec: s.restSeconds[ex.type], reps, rir: warmup ? null : rir, warmup, timed: ex.timed })
       setRest({ endsAt: Date.now() + adv.sec * 1000, total: adv.sec, note: `${adv.note} (${formatClock(adv.sec)})` })
     }
-    const damage = isRun ? distanceKm * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
+    const damage = isRun ? (minutesOnly ? machineKm({ durationSec }) : distanceKm) * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
     // Nach einem Aufwärmsatz der nächste, nach dem letzten das Arbeitsgewicht
     const nextWarm = warmup ? warmSteps[warmDone + 1] : undefined
     const upcoming = nextWarm ?? (warmup ? workTarget : null)
@@ -362,6 +369,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   /** Alle geplanten Sätze geschafft: statt der Eingabe kommt der Weg zur nächsten Übung. */
   const finished = !!ex && doneHere >= goal && extraFor !== ex.id && !warmup
 
+  const lifts = working.filter((x) => !isEndurance(x)).length
+  const cardioMinutes = Math.round(working.reduce((a, x) => a + (isEndurance(x) ? x.durationSec ?? 0 : 0), 0) / 60)
+  const doneText = [
+    ...(lifts ? [`${lifts} ${lifts === 1 ? 'Arbeitssatz' : 'Arbeitssätze'}`, `${formatVolume(totalVolume, s.weightUnit)} Volumen`] : []),
+    ...(cardioMinutes ? [`${cardioMinutes} min Cardio`] : []),
+  ]
   const goNext = () => {
     setLater(null)
     setExtraFor(null)
@@ -508,7 +521,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
               const now = k === doneHere && !finished && !warmup
               return (
                 <span key={k} className={`setchip ${x ? 'ok' : now ? 'now' : ''}`}>
-                  {x ? chipText(x) : now && goal <= 4 ? `${isRun ? 'Lauf' : 'Satz'} ${k + 1}` : k + 1}
+                  {x ? chipText(x) : now && goal <= 4 ? `${isRun ? runWord : 'Satz'} ${k + 1}` : k + 1}
                 </span>
               )
             })}
@@ -520,7 +533,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
               <div className="card wk-done" role="status">
                 <span className="wk-check" aria-hidden="true">✓</span>
                 <strong>{nextId ? 'Übung geschafft' : 'Alles geschafft'}</strong>
-                <span className="muted">{doneHere} {isRun ? (doneHere === 1 ? 'Lauf' : 'Läufe') : doneHere === 1 ? 'Satz' : 'Sätze'}{nextId ? '' : ' in dieser Übung, dein Plan für heute ist fertig'}</span>
+                <span className="muted">{minutesOnly ? `${Math.round(exSets.reduce((a, x) => a + (x.durationSec ?? 0), 0) / 60)} min` : doneHere} {minutesOnly ? '' : isRun ? (doneHere === 1 ? 'Lauf' : 'Läufe') : doneHere === 1 ? 'Satz' : 'Sätze'}{nextId ? '' : ' in dieser Übung, dein Plan für heute ist fertig'}</span>
               </div>
               {nextId && (
                 <div className="card wk-next">
@@ -535,14 +548,14 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             </>
           ) : isRun ? (
             <>
-              <BigStepper
+              {!minutesOnly && <BigStepper
                 label="Distanz"
                 value={fmt(kmToDisplay(distanceKm, s.distanceUnit))}
                 unit={s.distanceUnit}
                 haptics={s.haptics}
                 onMinus={() => changeDistance(-1)}
                 onPlus={() => changeDistance(1)}
-              />
+              />}
               <BigStepper
                 label="Zeit"
                 value={formatClock(durationSec)}
@@ -551,9 +564,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                 onMinus={() => setDurationSec(Math.max(60, durationSec - 60))}
                 onPlus={() => setDurationSec(durationSec + 60)}
               />
-              <div className="card muted">
+              {!minutesOnly && <div className="card muted">
                 Pace: <strong style={{ color: 'var(--text)' }}>{formatPace(paceSecPerKm(durationSec, distanceKm), s.distanceUnit)}</strong>
-              </div>
+              </div>}
             </>
           ) : (
             <>
@@ -619,12 +632,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             {finished
               ? nextId ? `Weiter: ${getExercise(nextId).name}` : 'Workout beenden'
               : warmup && !isRun ? 'Aufwärmsatz fertig'
-              : isRun ? `Lauf speichern · +${previewXp} XP`
+              : isRun ? `${runWord} speichern · +${previewXp} XP`
               : `${doneHere >= goal ? 'Extra-Satz' : `Satz ${nextSetNo}`} fertig · +${previewXp} XP`}
           </motion.button>
         )}
         {ex && (
-          finished ? <button className="btn-ghost" onClick={() => setExtraFor(ex.id)}>{isRun ? 'Noch ein Lauf' : 'Noch ein Satz'}</button>
+          finished ? <button className="btn-ghost" onClick={() => setExtraFor(ex.id)}>{isRun ? (minutesOnly ? 'Noch mal Cardio' : 'Noch ein Lauf') : 'Noch ein Satz'}</button>
           : doneHere >= goal ? <button className="btn-ghost" onClick={() => { setWarmup(false); setExtraFor(null) }}>Doch kein Extra-Satz</button>
           : nextId ? <button className="btn-ghost" onClick={doLater}>Gerät besetzt? Später machen</button>
           : null
@@ -724,7 +737,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           {exSets.map((x, k) => (
             <div key={x.id} className="set-row">
               <span className={x.warmup ? 'muted' : 'logged'}>
-                {x.warmup ? 'Aufwärmen' : `${isRun ? 'Lauf' : 'Satz'} ${exSets.slice(0, k + 1).filter((y) => !y.warmup).length}`} · {setLine(x)}
+                {x.warmup ? 'Aufwärmen' : `${isRun ? runWord : 'Satz'} ${exSets.slice(0, k + 1).filter((y) => !y.warmup).length}`} · {setLine(x)}
                 {!!x.prs?.length && <span className="pr-tag">PR</span>}
               </span>
               <button type="button" className="del" aria-label="Satz löschen" onClick={() => void deleteSet(x.id!)}>✕</button>
@@ -735,7 +748,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           <section aria-label="Letztes Mal">
             <div className="eyebrow">Letztes Mal</div>
             {lastTime.map((x, k) => (
-              <div key={x.id} className="set-row"><span className="muted">{isRun ? 'Lauf' : 'Satz'} {k + 1} · {setLine(x)}</span></div>
+              <div key={x.id} className="set-row"><span className="muted">{isRun ? runWord : 'Satz'} {k + 1} · {setLine(x)}</span></div>
             ))}
           </section>
         )}
@@ -753,7 +766,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         <p className="muted" style={{ margin: 0 }}>
           {sets.length === 0
             ? 'Du hast noch keinen Satz geloggt. Das Workout wird verworfen.'
-            : `${working.length} ${working.length === 1 ? 'Arbeitssatz' : 'Arbeitssätze'} · ${formatVolume(totalVolume, s.weightUnit)} Volumen · ${formatClock(elapsed)}`}
+            : [...doneText, formatClock(elapsed)].join(' · ')}
         </p>
         {sets.length > 0 && workout.exerciseIds.some(isOpen) && (
           <p style={{ margin: 0 }}>Noch offen: {workout.exerciseIds.filter(isOpen).map((id) => getExercise(id).name).join(', ')}. Das ist in Ordnung, was du geschafft hast, zählt.</p>

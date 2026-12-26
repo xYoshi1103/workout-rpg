@@ -40,13 +40,14 @@ export async function getTemplate(db: AppDB, session: string): Promise<string[]>
   return own ? [...own.exerciseIds] : [...(SESSION_TEMPLATES[session] ?? [])]
 }
 
-/** Speichert Übungen und (falls angegeben) feste Sätze. Ob es ein zusätzlicher Plan ist, bleibt erhalten. */
-export async function saveTemplate(db: AppDB, session: string, exerciseIds: string[], sets?: SetMap, own?: boolean): Promise<void> {
+/** Speichert Übungen, Cardio-Minuten und (falls angegeben) feste Sätze. Ob es ein zusätzlicher Plan ist, bleibt erhalten. */
+export async function saveTemplate(db: AppDB, session: string, exerciseIds: string[], sets?: SetMap, own?: boolean, minutes?: SetMap): Promise<void> {
   await db.transaction('rw', db.templates, async () => {
     const old = await db.templates.get(session)
     await db.templates.put({
       session, exerciseIds,
       ...(sets ? { sets: Object.fromEntries(exerciseIds.map((id) => [id, clampSets(sets[id] ?? fallbackSets(id))])) } : {}),
+      ...(minutes && Object.keys(minutes).length ? { minutes } : {}),
       ...((own ?? old?.own) ? { own: true } : {}),
     })
   })
@@ -80,7 +81,7 @@ export async function loadPlans(db: AppDB, s: Settings): Promise<SessionPlan[]> 
     const auto = autoSets(lists[n], s.goal, own ? () => 1 : freq)
     return {
       session: n,
-      items: lists[n].map((id) => ({ id, sets: t?.sets?.[id] ?? auto[id] })),
+      items: lists[n].map((id) => ({ id, sets: t?.sets?.[id] ?? auto[id], ...(t?.minutes?.[id] ? { min: t.minutes[id] } : {}) })),
       custom: !!t, fixedSets: !!t?.sets, own,
     }
   })

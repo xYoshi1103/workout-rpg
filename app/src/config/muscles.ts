@@ -42,6 +42,11 @@ export const SETPLAN = {
   /** Zeitschätzung: Dauer eines Satzes und Ankommen plus Aufwärmen */
   setSec: 40,
   warmupMin: 5,
+  /** Cardio im Plan, in Minuten */
+  cardioMin: 5,
+  cardioDefault: 10,
+  runDefault: 30,
+  cardioMax: 120,
 } as const
 
 interface Trains {

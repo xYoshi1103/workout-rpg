@@ -69,6 +69,8 @@ export interface WorkoutRecord {
   exerciseIds: string[]
   /** Geplante Arbeitssätze je Übung, beim Start festgelegt. Ein Ziel, kein Muss. */
   setGoals?: Record<string, number>
+  /** Geplante Minuten je Cardio-Übung */
+  cardioMin?: Record<string, number>
   /** Anteil am Wochenplan und XP-Faktoren, beim Start festgelegt (seit DB v3) */
   share?: number
   xpFactor?: number
@@ -287,6 +289,8 @@ export interface TemplateRecord {
   exerciseIds: string[]
   /** Von dir festgelegte Sätze je Übung. Fehlt eine, rechnet die App sie aus. */
   sets?: Record<string, number>
+  /** Geplante Minuten je Cardio-Übung */
+  minutes?: Record<string, number>
   /** Zusätzlicher eigener Plan (nicht Teil des Splits) */
   own?: boolean
 }

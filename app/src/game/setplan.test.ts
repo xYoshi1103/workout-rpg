@@ -5,7 +5,9 @@ import { MUSCLES, SETPLAN, TRAINS, type MuscleId } from '../config/muscles'
 import { DEFAULT_SETTINGS } from '../db/settings-defaults'
 import { createDb } from '../db/db'
 import { loadPlans, resetTemplate, saveTemplate } from '../db/library'
+import { haulOf } from './mine'
 import { alreadyWarm } from './warmup'
+import { computeSetXp, setEquivalents, workoutCounts } from './xp'
 import { autoSets, generatePlan, muscleFrequency, muscleSets, nextOpen, planMinutes, planName, postpone } from './setplan'
 
 const rest = { compound: 150, isolation: 75, core: 60 }
@@ -93,7 +95,31 @@ describe('Plan-Generator', () => {
     const seen = new Set(Array.from({ length: 10 }, (_, i) => generatePlan(w, rng(i * 77 + 5)).items.map((x) => x.id).join()))
     expect(seen.size).toBeGreaterThan(3)
   })
+  it('Cardio kommt zuletzt, teilt sich die Zeit und passt ins Zeitbudget', () => {
+    const w = { muscles: ['brust', 'trizeps'] as MuscleId[], minutes: 45, perWeek: 2, goal: 'muscle' as const, rest }
+    const g = generatePlan({ ...w, cardio: { ids: ['fahrrad', 'laufband'], minutes: 20 } }, rng(7))
+    expect(g.items.slice(-2)).toEqual([{ id: 'fahrrad', sets: 1, min: 10 }, { id: 'laufband', sets: 1, min: 10 }])
+    expect(g.items.length).toBeGreaterThan(2)
+    expect(planMinutes(g.items, rest)).toBeLessThanOrEqual(45)
+    const only = generatePlan({ ...w, muscles: [], minutes: 30, cardio: { ids: ['crosstrainer'], minutes: 10 } }, rng(7))
+    expect(only).toEqual({ items: [{ id: 'crosstrainer', sets: 1, min: 30 }], missing: [] })
+    expect(planMinutes(only.items, rest)).toBe(30)
+  })
+  it('Cardio am Gerät ist so viel wert wie ein gleich langer Lauf', () => {
+    const bike = { warmup: false, weightKg: 0, reps: 0, durationSec: 1200 }
+    const run = { ...bike, distanceKm: 20 / 6 }
+    expect(setEquivalents(bike)).toBe(setEquivalents(run))
+    expect(workoutCounts([bike])).toBe(true)
+    expect(workoutCounts([{ ...bike, durationSec: 300 }])).toBe(false)
+    const ore = (s: object) => haulOf({ share: 0.25, xpFactor: 1 }, [{ id: 1, loggedAt: 1, exerciseId: 'x', warmup: false, ...s }], 1, 0).ores
+    expect(ore(bike)).toEqual(ore(run))
+    const past = { ...bike, id: 1, workoutId: 1, exerciseId: 'fahrrad', loggedAt: 1 }
+    const xp = computeSetXp({ set: { ...bike, workoutId: 2, loggedAt: 2 }, bodyKg: 0, history: [past], workoutSets: [], factor: 1, streakMult: 1, comebackMult: 1, hasPr: false, exerciseId: 'fahrrad' })
+    expect(xp.total).toBe(450)
+  })
   it('Namen', () => {
+    expect(planName(['brust'], true)).toBe('Brust + Cardio')
+    expect(planName([], true)).toBe('Cardio')
     expect(planName(['trizeps', 'brust'])).toBe('Brust, Trizeps')
     expect(planName(all)).toBe('Alles')
   })

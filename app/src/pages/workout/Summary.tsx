@@ -22,7 +22,7 @@ import { CHEST_ORIGIN, CHESTS } from '../../config/engagement'
 import { compareLoad } from '../../game/compare'
 import { bestWeight, goalState } from '../../game/goals'
 import { masteryOf } from '../../game/mastery'
-import { setVolume } from '../../game/strength'
+import { setVolume, isEndurance } from '../../game/strength'
 import { fmt, fmtInt, formatClock, formatDistance, formatVolume, formatWeight } from '../../lib/format'
 import { Celebration } from '../../ui/Celebration'
 
@@ -63,9 +63,10 @@ function totals(w: WorkoutRecord, sets: SetRecord[]) {
   const working = sets.filter((x) => !x.warmup)
   return {
     sec: ((w.endedAt ?? Date.now()) - w.startedAt) / 1000,
-    sets: working.filter((x) => !x.distanceKm).length,
+    sets: working.filter((x) => !isEndurance(x)).length,
     volume: working.reduce((a, x) => a + setVolume(x.weightKg, x.reps), 0),
     km: working.reduce((a, x) => a + (x.distanceKm ?? 0), 0),
+    cardio: working.reduce((a, x) => a + (x.distanceKm ? 0 : (x.durationSec ?? 0) / 60), 0),
   }
 }
 
@@ -352,6 +353,13 @@ export function Summary({ settings: s }: { settings: Settings }) {
               <span className="muted">Distanz</span>
               <span className="num">{formatDistance(now.km, s.distanceUnit)}</span>
               {prev ? compare(now.km, prev.km, (n) => formatDistance(n, s.distanceUnit)) : <span />}
+            </>
+          )}
+          {now.cardio > 0 && (
+            <>
+              <span className="muted">Cardio</span>
+              <span className="num">{Math.round(now.cardio)} min</span>
+              {prev ? compare(now.cardio, prev.cardio, (n) => `${Math.round(n)} min`) : <span />}
             </>
           )}
         </div>

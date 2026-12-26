@@ -30,12 +30,12 @@ export function weeklySeries(history: readonly HistoryWorkout[], today: number, 
   return out
 }
 
-export type ExerciseMetric = 'oneRm' | 'reps' | 'distance'
+export type ExerciseMetric = 'oneRm' | 'reps' | 'distance' | 'minutes'
 
 /** Womit der Verlauf einer Übung gemessen wird. */
 export function metricFor(exerciseId: string): ExerciseMetric {
   const e = getExercise(exerciseId)
-  if (e.type === 'run') return 'distance'
+  if (e.type === 'run') return e.minutesOnly ? 'minutes' : 'distance'
   if (e.timed || e.bodyKg || e.startKg === 0) return 'reps'
   return 'oneRm'
 }
@@ -54,7 +54,7 @@ export function exerciseSeries(sets: readonly SetRecord[], metric: ExerciseMetri
   for (const s of sets) {
     if (s.warmup) continue
     const v =
-      metric === 'oneRm' ? epley1RM(s.weightKg, s.reps) : metric === 'reps' ? s.reps : (s.distanceKm ?? 0)
+      metric === 'oneRm' ? epley1RM(s.weightKg, s.reps) : metric === 'reps' ? s.reps : metric === 'minutes' ? Math.round((s.durationSec ?? 0) / 60) : (s.distanceKm ?? 0)
     if (v <= 0) continue
     const cur = best.get(s.workoutId)
     const hasPr = !!s.prs?.length

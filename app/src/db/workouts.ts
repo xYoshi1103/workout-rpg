@@ -5,7 +5,8 @@ import { dayNumber } from '../lib/date'
 import { db } from './db'
 import { loadStreak } from './history'
 import { getTemplate, loadPlans } from './library'
-import { clampSets, fallbackSets, lightSets } from '../game/setplan'
+import { getExercise } from '../config/exercises'
+import { clampSets, fallbackSets, lightSets, toMinutes } from '../game/setplan'
 import { inDeload } from '../game/deload'
 import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeSet, removeWorkout } from './progress'
 import type { SetRecord, WorkoutRecord } from './types'
@@ -21,8 +22,10 @@ export async function startWorkout(session: string): Promise<number> {
     const n = plan?.items.find((x) => x.id === id)?.sets ?? fallbackSets(id)
     return [id, light ? lightSets(n) : n]
   }))
-  return createWorkout(db, session, ids, Date.now(), goals)
+  return createWorkout(db, session, ids, Date.now(), goals, toMinutes(plan?.items ?? []))
 }
+
+const isCardio = (id: string) => getExercise(id).type === 'run'
 
 /** Geplante Sätze einer Übung. Workouts von früher haben keine Angabe, dann gilt der Standard. */
 export const setGoalOf = (w: WorkoutRecord, id: string): number => w.setGoals?.[id] ?? fallbackSets(id)
@@ -57,7 +60,7 @@ export async function swapExerciseInWorkout(workoutId: number, oldId: string, ne
       ? w.exerciseIds.filter((x) => x !== oldId)
       : w.exerciseIds.map((x) => (x === oldId ? newId : x))
     // Die neue Übung übernimmt die geplanten Sätze der alten
-    const setGoals = w.exerciseIds.includes(newId) ? w.setGoals : { ...w.setGoals, [newId]: setGoalOf(w, oldId) }
+    const setGoals = w.exerciseIds.includes(newId) ? w.setGoals : { ...w.setGoals, [newId]: isCardio(newId) || isCardio(oldId) ? fallbackSets(newId) : setGoalOf(w, oldId) }
     await db.workouts.update(workoutId, { exerciseIds: ids, setGoals })
   })
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { plannedSessionFor, sessionRotation } from '../../game/plan'
 import { usePlans } from '../../db/library'
-import { planMinutes } from '../../game/setplan'
+import { amountText, planSummary } from '../../ui/PlanEditor'
 import { FREE_SESSION, startWorkout, useWeekFull } from '../../db/workouts'
 import { getExercise } from '../../config/exercises'
 import type { Settings } from '../../db/types'
@@ -48,8 +48,8 @@ export function StartScreen({ settings: s }: { settings: Settings }) {
       </section>
       {plan && plan.items.length > 0 && (
         <section className="card plan-peek" aria-label="Übungen in dieser Einheit">
-          <div className="eyebrow">{plan.items.reduce((a, x) => a + x.sets, 0)} Sätze{plan.items.every((x) => getExercise(x.id).type === 'run') ? '' : ` · etwa ${planMinutes(plan.items, s.restSeconds)} min`}</div>
-          {plan.items.map((x) => <div key={x.id} className="card-row"><span>{getExercise(x.id).name}</span><span className="muted plan-sets">{x.sets} {x.sets === 1 ? 'Satz' : 'Sätze'}</span></div>)}
+          <div className="eyebrow">{planSummary(plan.items, s)}</div>
+          {plan.items.map((x) => <div key={x.id} className="card-row"><span>{getExercise(x.id).name}</span><span className="muted plan-sets">{amountText(x)}</span></div>)}
         </section>
       )}
       <div className="footer-actions">

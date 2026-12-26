@@ -1,3 +1,4 @@
+import { machineKm } from './strength'
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import {
   MATERIALS, MINE, ORES, SMELT, STARS, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
@@ -109,7 +110,7 @@ export interface SetHaul {
   vein: boolean
 }
 
-type HaulSet = Pick<SetRecord, 'id' | 'loggedAt' | 'exerciseId' | 'warmup' | 'distanceKm' | 'prs'>
+type HaulSet = Pick<SetRecord, 'id' | 'loggedAt' | 'exerciseId' | 'warmup' | 'distanceKm' | 'durationSec' | 'prs'>
 
 /**
  * Ausbeute eines Workouts, Satz für Satz. `sets` in der Reihenfolge des Trainings.
@@ -125,7 +126,8 @@ export function haulOf(
   let used = 0
   for (const s of [...sets].sort((a, b) => a.loggedAt - b.loggedAt)) {
     if (s.warmup || factor === 0) continue
-    const want = s.distanceKm ? s.distanceKm * MINE.setsPerKm : 1
+    const km = (s.distanceKm ?? 0) + machineKm(s)
+    const want = km ? km * MINE.setsPerKm : 1
     const eq = Math.min(want, MINE.maxSets - used)
     if (eq <= 0) continue
     used += eq
@@ -133,7 +135,7 @@ export function haulOf(
     if (vein) veins.add(s.exerciseId)
     const rnd = seeded(Math.imul((s.id ?? 0) + 1, 2654435761) ^ (s.loggedAt % 4294967296))
     const ores: OreBag = {}
-    const parts = s.distanceKm ? Math.max(1, Math.round(eq / MINE.setsPerKm)) : 1
+    const parts = km ? Math.max(1, Math.round(eq / MINE.setsPerKm)) : 1
     // Eine Goldader wirkt bei Läufen nur auf einen Kilometer, sonst wäre ein Lauf zehnmal so viel wert wie Kraft
     for (let p = 0; p < parts; p++) {
       const jitter = 1 + (rnd() * 2 - 1) * MINE.jitter

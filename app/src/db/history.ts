@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { setVolume } from '../game/strength'
+import { setVolume, isEndurance, machineKm } from '../game/strength'
 import { type Metrics, emptyMetrics } from '../game/achievements'
 import { levelFromXp } from '../game/level'
 import { bonusFreezes, rewardRank } from '../game/rewards'
@@ -36,6 +36,7 @@ export async function loadHistory(db: AppDB): Promise<HistoryWorkout[]> {
       session: w.session,
       volumeKg: own.filter((s) => !s.distanceKm).reduce((a, s) => a + setVolume(s.weightKg, s.reps), 0),
       km: own.reduce((a, s) => a + (s.distanceKm ?? 0), 0),
+      machineKm: own.reduce((a, s) => a + machineKm(s), 0),
       counted: w.counted ?? workoutCounts(own),
     }
   })
@@ -99,7 +100,7 @@ export async function loadMetrics(db: AppDB): Promise<Metrics> {
   const counted = new Set(workouts.map((w) => w.id))
   const mine = sets.filter((s) => counted.has(s.workoutId))
   m.workouts = workouts.length
-  m.sets = mine.filter((s) => !s.distanceKm).length
+  m.sets = mine.filter((s) => !isEndurance(s)).length
   m.volumeKg = mine.filter((s) => !s.distanceKm).reduce((a, s) => a + setVolume(s.weightKg, s.reps), 0)
   m.km = mine.reduce((a, s) => a + (s.distanceKm ?? 0), 0)
   m.prs = mine.filter((s) => s.prs?.length).length

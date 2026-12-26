@@ -50,11 +50,11 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
   const series = exId && history ? exerciseSeries(history, metric) : []
   const lineData = series.map((p) => ({ label: shortDate(new Date(p.at)), value: p.value, pr: p.pr }))
   const fmtLine = (v: number) =>
-    metric === 'oneRm' ? formatWeight(Math.round(v * 2) / 2, s.weightUnit) : metric === 'distance' ? formatDistance(v, s.distanceUnit) : `${fmtInt(v)}${ex?.timed ? ' s' : ' Wdh.'}`
+    metric === 'oneRm' ? formatWeight(Math.round(v * 2) / 2, s.weightUnit) : metric === 'distance' ? formatDistance(v, s.distanceUnit) : metric === 'minutes' ? `${fmtInt(v)} min` : `${fmtInt(v)}${ex?.timed ? ' s' : ' Wdh.'}`
   const first = series[0]?.value ?? 0
   const lastV = series[series.length - 1]?.value ?? 0
   const change = first > 0 ? Math.round(((lastV - first) / first) * 100) : 0
-  const metricName = metric === 'oneRm' ? 'Geschätztes 1RM' : metric === 'distance' ? 'Längster Lauf' : ex?.timed ? 'Längste Haltezeit' : 'Beste Wiederholungen'
+  const metricName = metric === 'oneRm' ? 'Geschätztes 1RM' : metric === 'distance' ? 'Längster Lauf' : metric === 'minutes' ? 'Längste Einheit' : ex?.timed ? 'Längste Haltezeit' : 'Beste Wiederholungen'
   const bestPace = history?.length
     ? history.reduce((a, x) => (x.distanceKm && x.durationSec && !x.warmup ? Math.min(a, x.durationSec / x.distanceKm) : a), Infinity)
     : Infinity

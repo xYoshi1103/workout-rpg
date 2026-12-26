@@ -20,7 +20,8 @@ export function ExercisePicker(props: {
     const all = allExercises().filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.group.toLowerCase().includes(needle))
     if (!props.similarTo) return all
     const main = trainsOf(getExercise(props.similarTo)).main
-    const near = (x: (typeof all)[number]) => trainsOf(x).main.some((m) => main.includes(m))
+    const cardio = getExercise(props.similarTo).type === 'run'
+    const near = (x: (typeof all)[number]) => (cardio && x.type === 'run') || trainsOf(x).main.some((m) => main.includes(m))
     return [...all.filter((x) => near(x) && x.id !== props.similarTo), ...all.filter((x) => !near(x))]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, custom, props.similarTo])

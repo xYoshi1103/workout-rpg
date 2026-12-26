@@ -13,7 +13,8 @@ import { Choice } from '../ui/controls'
 import { LineChart } from '../ui/Charts'
 import { ExerciseForm } from '../ui/ExerciseForm'
 import { Sheet } from '../ui/Sheet'
-import { PlanEditor, toSets } from '../ui/PlanEditor'
+import { PlanEditor } from '../ui/PlanEditor'
+import { toMinutes, toSets } from '../game/setplan'
 
 type Tab = 'plan' | 'lib'
 const CUSTOM_LEVEL = featureLevel('custom-exercises')
@@ -66,9 +67,9 @@ function Plans({ settings: s }: { settings: Settings }) {
               ? <button className="btn-ghost small" onClick={() => setRemove(p.session)}>Löschen</button>
               : p.custom && <button className="btn-ghost small" onClick={() => void resetTemplate(db, p.session)}>Standard</button>}
           </div>
-          <PlanEditor items={p.items} settings={s} onChange={(items) => void saveTemplate(db, p.session, items.map((x) => x.id), toSets(items))} />
+          <PlanEditor items={p.items} settings={s} onChange={(items) => void saveTemplate(db, p.session, items.map((x) => x.id), toSets(items), undefined, toMinutes(items))} />
           {p.fixedSets && !p.own && (
-            <button className="btn-ghost" onClick={() => void saveTemplate(db, p.session, p.items.map((x) => x.id))}>Sätze neu berechnen</button>
+            <button className="btn-ghost" onClick={() => void saveTemplate(db, p.session, p.items.map((x) => x.id), undefined, undefined, toMinutes(p.items))}>Sätze neu berechnen</button>
           )}
         </section>
       ))}
@@ -144,6 +145,7 @@ function Detail({ ex, s, onClose, onEdit }: { ex: Exercise; s: Settings; onClose
   const best =
     sum.metric === 'oneRm' ? formatWeight(Math.round(sum.bestValue), s.weightUnit)
     : sum.metric === 'distance' ? formatDistance(sum.bestValue, s.distanceUnit)
+    : sum.metric === 'minutes' ? `${fmtInt(sum.bestValue)} min`
     : `${fmtInt(sum.bestValue)}${ex.timed ? ' s' : ' Wdh.'}`
   const typeText = ex.type === 'compound' ? 'Grundübung' : ex.type === 'isolation' ? 'Isolation' : ex.type === 'run' ? 'Ausdauer' : ex.timed ? 'Haltezeit' : 'Core'
 

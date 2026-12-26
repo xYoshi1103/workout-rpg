@@ -1,7 +1,7 @@
 import { getExercise } from '../config/exercises'
 import type { SetRecord, WorkoutRecord } from '../db/types'
 import { dayNumber } from '../lib/date'
-import { setVolume } from './strength'
+import { setVolume, isEndurance, machineKm } from './strength'
 import { workoutCounts } from './xp'
 
 /** Ein Workout, verdichtet für Saisons und Rückblicke. */
@@ -15,6 +15,7 @@ export interface WorkoutFact {
   share: number
   volumeKg: number
   km: number
+  machineKm?: number
   sets: number
   mobilitySets: number
   /** Übungen mit mindestens einem Arbeitssatz */
@@ -38,7 +39,8 @@ export function workoutFact(w: WorkoutRecord, allSets: readonly SetRecord[]): Wo
     share: w.share ?? 0.25,
     volumeKg: sets.reduce((a, s) => a + (s.distanceKm ? 0 : setVolume(s.weightKg, s.reps)), 0),
     km: sets.reduce((a, s) => a + (s.distanceKm ?? 0), 0),
-    sets: sets.filter((s) => !s.distanceKm).length,
+    machineKm: sets.reduce((a, s) => a + machineKm(s), 0),
+    sets: sets.filter((s) => !isEndurance(s)).length,
     mobilitySets: sets.filter((s) => getExercise(s.exerciseId).group === 'Mobility').length,
     exerciseIds: Object.keys(setsByExercise),
     setsByExercise,
