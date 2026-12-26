@@ -62,33 +62,14 @@ export function ProgressPage({ settings: s, profile }: { settings: Settings; pro
   return (
     <div className="app">
       <header className="header">
-        <div>
-          <div className="eyebrow">Entwicklung</div>
-          <h1>Fortschritt</h1>
-        </div>
+        <h1>Fortschritt</h1>
         <button className="icon-btn" aria-label="Zurück zum Dashboard" onClick={() => nav('/')}>✕</button>
       </header>
 
-      <Overview settings={s} profile={profile} />
-
-      <HubLinks
-        label="Fortschritt"
-        items={[
-          { to: '/meisterschaft', title: 'Karten', sub: 'Jede Übung hat Stufen und einen Rang' },
-          { to: '/ziele', title: 'Ziele', sub: 'Gewichte mit Etappen' },
-          { to: '/rueckblick', title: 'Rückblicke', sub: 'Woche, Monat, Jahr' },
-        ]}
-      />
-
-      {empty ? (
-        <div className="card">
-          <strong>Noch nichts zu sehen</strong>
-          <p className="muted" style={{ marginBottom: 0 }}>Nach deinem ersten abgeschlossenen Workout füllen sich hier die Diagramme.</p>
-        </div>
-      ) : (
-        <>
-          <section className="card">
+      {!empty && (
+          <section className="card feature">
             <div className="eyebrow">Letzte {WEEKS} Wochen</div>
+            <div className="feature-num num">{fmtBar(total)}</div>
             <div style={{ margin: '10px 0' }}>
               <Choice
                 label="Anzeige"
@@ -109,10 +90,29 @@ export function ProgressPage({ settings: s, profile }: { settings: Settings; pro
               summary={`${kindLabel} pro Woche, ${WEEKS} Wochen, insgesamt ${fmtBar(total)}`}
             />
             <div className="muted" style={{ fontSize: 14 }}>
-              Gesamt: {fmtBar(total)} · diese Woche: {fmtBar(barData[barData.length - 1]?.value ?? 0)}
+              Diese Woche: {fmtBar(barData[barData.length - 1]?.value ?? 0)}
             </div>
           </section>
+      )}
 
+      <Overview settings={s} profile={profile} />
+
+      <HubLinks
+        label="Fortschritt"
+        items={[
+          { to: '/meisterschaft', title: 'Karten', sub: 'Jede Übung hat Stufen und einen Rang' },
+          { to: '/ziele', title: 'Ziele', sub: 'Gewichte mit Etappen' },
+          { to: '/rueckblick', title: 'Rückblicke', sub: 'Woche, Monat, Jahr' },
+        ]}
+      />
+
+      {empty ? (
+        <div className="card">
+          <strong>Noch nichts zu sehen</strong>
+          <p className="muted" style={{ marginBottom: 0 }}>Nach deinem ersten abgeschlossenen Workout füllen sich hier die Diagramme.</p>
+        </div>
+      ) : (
+        <>
           <section className="card volume" aria-label="Sätze pro Muskelgruppe">
             <div className="eyebrow">Harte Sätze diese Woche</div>
             <p className="muted" style={{ margin: '6px 0 12px', fontSize: 14 }}>

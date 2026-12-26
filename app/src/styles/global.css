@@ -984,3 +984,7 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 
 .reward-level { display: flex; align-items: center; gap: 14px; }
 .reward-level strong { font-family: var(--font-head); font-size: 18px; }
+
+/* Hervorgehobene Karte wie auf der Startseite */
+.card.feature { background: radial-gradient(90% 60% at 90% 0%, var(--heroGlow), transparent 70%), linear-gradient(var(--hero), var(--card) 80%); }
+.feature-num { font: 600 44px/1.05 var(--font-head); margin-top: 6px; }
