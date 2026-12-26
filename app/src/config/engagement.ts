@@ -79,7 +79,9 @@ export const CHEST_ORDER: readonly ChestTier[] = ['wood', 'silver', 'gold']
  * garantierte Goldkiste, danach beginnt sie von vorn. So endet Pech nie endlos.
  */
 export const LUCK = {
-  goal: 10,
+  goal: 15,
+  /** So viel kosteten Glückskisten früher (Kisten ohne eigenen Eintrag) */
+  oldGoal: 10,
   perPlannedWorkout: 1,
   /** Zusatzpunkte für eine Rekord-Kiste */
   perChest: { wood: 1, silver: 2, gold: 3 },

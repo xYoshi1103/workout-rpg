@@ -189,16 +189,23 @@ describe('Rekord-Kisten', () => {
 })
 
 describe('Glücksleiste', () => {
-  it('nach 10 geplanten Workouts kommt eine garantierte Goldkiste, ohne Rekord', async () => {
+  it('nach 15 geplanten Workouts kommt eine garantierte Goldkiste, ohne Rekord', async () => {
     const d = await fresh()
-    for (let w = 0; w < 3; w++) for (const x of [0, 1, 3, 4]) await train(d, T0 + w * 7 * DAY + x * DAY, 80)
+    for (let w = 0; w < 4; w++) for (const x of [0, 1, 3, 4]) await train(d, T0 + w * 7 * DAY + x * DAY, 80)
     const chests = await d.chests.toArray()
     expect(chests.filter((c) => c.origin === 'luck')).toHaveLength(1)
-    expect(chests[0]).toMatchObject({ id: 'luck:1', tier: 'gold', origin: 'luck' })
+    expect(chests.find((c) => c.origin === 'luck')).toMatchObject({ id: 'luck:1', tier: 'gold', origin: 'luck' })
     const { luckState } = await import('./engagement')
     const st = await luckState(d)
-    expect(st.points).toBe(12)
-    expect(st.filled).toBe(2)
+    expect(st.points).toBe(16)
+    expect(st.filled).toBe(1)
+  })
+  it('alte Glückskisten zählen mit ihrem alten Preis, der Stand bleibt', async () => {
+    const d = await fresh()
+    for (let w = 0; w < 3; w++) for (const x of [0, 1, 3, 4]) await train(d, T0 + w * 7 * DAY + x * DAY, 80)
+    await d.chests.put({ id: 'luck:1', tier: 'gold', earnedAt: 1, workoutId: 1, exerciseId: '', improvement: 0, origin: 'luck' })
+    const { luckState } = await import('./engagement')
+    expect((await luckState(d)).filled).toBe(2)
   })
 
   it('Mehrtraining füllt die Leiste nicht', async () => {

@@ -7,14 +7,13 @@ import { TREASURE_BY_ID, TREASURE_RARITY, type TreasureRarity } from '../../conf
 import type { Opened } from '../../db/engagement'
 import { useTreasures, type Sale } from '../../db/mine'
 import type { Settings } from '../../db/types'
-import { treasureChance } from '../../game/mine'
+import { starsOf, treasureChance } from '../../game/mine'
 import { describeItem } from '../../game/rewards'
 import { buzz } from '../../lib/haptics'
 import { mineSound, warm } from '../../lib/mineSound'
 import { ChestArt } from './ChestArt'
 import { Sparks, type SparksHandle } from './Sparks'
-import { TreasureChoice } from './TreasureCard'
-import { TreasureIcon } from './TreasureIcon'
+import { TreasureArt, TreasureChoice, copiesOf } from './TreasureCard'
 
 export function lootInfo(item: string): { title: string; text: string; color: string } {
   if (item === 'freeze') return { title: 'Gratis-Freeze', text: 'Fängt eine verpasste Einheit ab', color: 'var(--orange)' }
@@ -49,7 +48,10 @@ export function ChestShow({ opened, settings: s, today, left, onNext, onClose, o
 }) {
   const reduce = s.reduceMotion
   const { chest, loot, treasure } = opened
-  const t = useTreasures()?.find((x) => x.id === treasure.id) ?? treasure
+  const all = useTreasures() ?? []
+  const t = all.find((x) => x.id === treasure.id) ?? treasure
+  const copies = copiesOf(all, treasure.item)
+  const first = !all.some((x) => x.item === treasure.item && x.id !== treasure.id && x.foundAt <= treasure.foundAt)
   const def = TREASURE_BY_ID[treasure.item]
   const rank = ORDER.indexOf(def.rarity)
   const [stage, setStage] = useState<Stage>(reduce ? 'done' : 'charge')
@@ -163,7 +165,7 @@ export function ChestShow({ opened, settings: s, today, left, onNext, onClose, o
             >
               {rank > 0 && <span className="cs-rays" aria-hidden="true" />}
               {rank > 1 && <span className="cs-rays two" aria-hidden="true" />}
-              <span className="cs-float"><TreasureIcon id={def.id} size={170} /></span>
+              <span className="cs-float"><TreasureArt id={def.id} size={170} stars={t.state === 'kept' ? starsOf(copies) : 0} pop={!reduce} /></span>
             </motion.div>
             <div className="cs-rarity" aria-label={r.label}>
               {[...r.label].map((ch, i) => (
@@ -172,7 +174,7 @@ export function ChestShow({ opened, settings: s, today, left, onNext, onClose, o
             </div>
             <motion.h2 initial={reduce ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 + rank * 0.25 }}>{def.name}</motion.h2>
             <motion.p className="muted" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 + rank * 0.25 }}>
-              Chance in dieser Kiste: {chance.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %
+              {first && <b className="cs-new">Neu!</b>} Chance in dieser Kiste: {chance.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %
             </motion.p>
           </>
         )}
@@ -183,7 +185,7 @@ export function ChestShow({ opened, settings: s, today, left, onNext, onClose, o
           const info = lootInfo(item)
           return <div key={item + i} className="cs-loot" style={{ '--c': info.color, '--i': i } as React.CSSProperties}><strong>{info.title}</strong><small>{info.text}</small></div>
         })}
-        <TreasureChoice t={t} settings={s} today={today} onSold={onSold} />
+        <TreasureChoice t={t} settings={s} today={today} onSold={onSold} copies={copies} />
         <button ref={foot} className="btn-primary" onClick={left > 0 ? onNext : onClose}>{left > 0 ? `Nächste Kiste (${left})` : 'Fertig'}</button>
         {left > 0 && <button className="cs-later" onClick={onClose}>Später weiter</button>}
       </div>

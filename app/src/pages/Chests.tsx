@@ -150,15 +150,15 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
             ))}
           </div>
           <span className="muted" style={{ fontSize: 13 }}>
-            Glücksleiste: Jedes geplante Workout füllt sie um 1, eine Rekord-Kiste um 1 bis 3 mehr. Bei {luck?.goal ?? 10} gibt es eine garantierte Goldkiste, ganz ohne Rekord.
+            Glücksleiste: Jedes geplante Workout füllt sie um 1, eine Rekord-Kiste um 1 bis 3 mehr. Bei {luck?.goal ?? 15} gibt es eine garantierte Goldkiste, ganz ohne Rekord.
             Mehrtraining füllt sie nicht und nichts davon verfällt.
           </span>
           <span className="muted" style={{ fontSize: 13 }}>
-            Dazu gibt es eine Holzkiste für jede Ziel-Etappe und für jeden besiegten Mini-Boss, und eine Goldkiste bei Level 25, 50, 75 und 100. In der Mine findest du nach etwa jedem dritten Plan-Workout eine Holzkiste.
+            Dazu gibt es eine Holzkiste für jede Ziel-Etappe und für jeden besiegten Mini-Boss, und eine Goldkiste bei Level 25, 50, 75 und 100. In der Mine findest du ganz selten eine Holzkiste.
           </span>
           <span className="muted" style={{ fontSize: 13 }}>
             Es gibt höchstens eine Rekord-Kiste je geplantem Workout. Der erste Satz einer Übung zählt nicht als Rekord.
-            Jede Kiste enthält einen Schatz, dazu Karten-Glanz, Sammelstücke und Freezes, nie XP. Mehrtraining bringt keine Kiste.
+            Jede Kiste enthält einen Schatz. Doppelte Schätze bekommen Sterne, wenn du sie behältst. Dazu gibt es Karten-Glanz, Sammelstücke und Freezes, nie XP. Mehrtraining bringt keine Kiste.
           </span>
         </div>
       </section>

@@ -1,6 +1,6 @@
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import {
-  MATERIALS, MINE, ORES, SMELT, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
+  MATERIALS, MINE, ORES, SMELT, STARS, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
   type Ore, type TreasureRarity, type UpgradeKind,
 } from '../config/mine'
 import type { SetRecord, WorkoutRecord } from '../db/types'
@@ -151,16 +151,23 @@ export function haulOf(
 export const priceMult = (upgrades: number, weeks: number, treasureBonus: number) =>
   upgrades * (1 + weeks * MINE.weekBonus) * (1 + treasureBonus)
 
+/** Sterne bei so vielen behaltenen Stücken: das erste hat keinen, jedes weitere bringt einen */
+export const starsOf = (copies: number) => Math.max(0, Math.min(STARS.max, copies - 1))
+/** Bonus des n-ten Stücks desselben Schatzes. Über dem letzten Stern bleibt er gleich hoch. */
+export const copyBonus = (id: string, n: number) => TREASURE_RARITY[TREASURE_BY_ID[id].rarity].bonus * (1 + STARS.step * starsOf(n))
+
 /** Wirkung aller behaltenen Schätze zusammen (0,12 = 12 % mehr). Große Funde wirken immer voll, kleine zählen zusammen. */
 export function treasureBonus(items: readonly string[]): number {
   let sum = 0
   let mult = 1
+  const copies = new Map<string, number>()
   for (const id of items) {
     const t = TREASURE_BY_ID[id]
     if (!t) continue
-    const r = TREASURE_RARITY[t.rarity]
-    if (r.full) mult *= 1 + r.bonus
-    else sum += r.bonus
+    const n = (copies.get(id) ?? 0) + 1
+    copies.set(id, n)
+    if (TREASURE_RARITY[t.rarity].full) mult *= 1 + copyBonus(id, n)
+    else sum += copyBonus(id, n)
   }
   return (1 + sum) * mult - 1
 }

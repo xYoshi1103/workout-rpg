@@ -24,7 +24,7 @@ export const MINE = {
   /** So viele Ruhetage sammeln sich höchstens an */
   maxRestDays: 3,
   /** Chance auf eine Minenkiste nach einem Plan-Workout */
-  chestChance: 0.3,
+  chestChance: 0.08,
   /** Wahrscheinlichkeiten: aktuelle Schicht, eine darüber, zwei darüber */
   layerWeights: [0.6, 0.28, 0.12],
   /** Obergrenze, damit die Zahl darstellbar bleibt */
@@ -179,8 +179,15 @@ export const TREASURE_RARITY: Record<TreasureRarity, {
 export const TREASURE_ODDS: Record<'wood' | 'silver' | 'gold', Record<TreasureRarity, number>> = {
   wood: { selten: 0.8, episch: 0.171, legendaer: 0.027, mythisch: 0.002 },
   silver: { selten: 0.6, episch: 0.332, legendaer: 0.06, mythisch: 0.008 },
-  gold: { selten: 0, episch: 0.82, legendaer: 0.15, mythisch: 0.03 },
+  gold: { selten: 0, episch: 0.78, legendaer: 0.18, mythisch: 0.04 },
 }
+
+/** Doppelte behaltene Schätze werden zu Sternen: jeder weitere bringt mehr als der vorige. */
+export const STARS = {
+  max: 5,
+  /** Zuwachs des Bonus je Stern (Anteil des Grundbonus) */
+  step: 0.25,
+} as const
 
 export interface Treasure {
   id: string
@@ -188,19 +195,32 @@ export interface Treasure {
   rarity: TreasureRarity
 }
 
+/** \u00ad = hier darf ein langes Wort getrennt werden */
 export const TREASURES: readonly Treasure[] = [
   { id: 'schallplatte', name: 'Schallplatte', rarity: 'selten' },
-  { id: 'namensschild', name: 'Namensschild', rarity: 'selten' },
+  { id: 'namensschild', name: 'Namens\u00adschild', rarity: 'selten' },
   { id: 'sattel', name: 'Sattel', rarity: 'selten' },
   { id: 'enderperle', name: 'Enderperle', rarity: 'selten' },
+  { id: 'kompass', name: 'Kompass', rarity: 'selten' },
+  { id: 'uhr', name: 'Uhr', rarity: 'selten' },
+  { id: 'trank', name: 'Heiltrank', rarity: 'selten' },
+  { id: 'laterne', name: 'Laterne', rarity: 'selten' },
   { id: 'goldapfel', name: 'Goldener Apfel', rarity: 'episch' },
   { id: 'dreizack', name: 'Dreizack', rarity: 'episch' },
   { id: 'herz', name: 'Herz des Meeres', rarity: 'episch' },
-  { id: 'totem', name: 'Totem der Unsterblichkeit', rarity: 'legendaer' },
+  { id: 'shulker', name: 'Shulkerkiste', rarity: 'episch' },
+  { id: 'enderauge', name: 'Enderauge', rarity: 'episch' },
+  { id: 'buch', name: 'Verzau\u00adbertes Buch', rarity: 'episch' },
+  { id: 'lohenrute', name: 'Lohenrute', rarity: 'episch' },
+  { id: 'totem', name: 'Totem der Unsterb\u00adlichkeit', rarity: 'legendaer' },
   { id: 'netherstern', name: 'Netherstern', rarity: 'legendaer' },
   { id: 'elytra', name: 'Elytra', rarity: 'legendaer' },
+  { id: 'drachenkopf', name: 'Drachen\u00adkopf', rarity: 'legendaer' },
+  { id: 'zauberapfel', name: 'Verzau\u00adberter Goldapfel', rarity: 'legendaer' },
+  { id: 'streitkolben', name: 'Streitkolben', rarity: 'legendaer' },
   { id: 'drachenei', name: 'Drachenei', rarity: 'mythisch' },
-  { id: 'meteorkern', name: 'Meteoritenkern', rarity: 'mythisch' },
+  { id: 'meteorkern', name: 'Meteoriten\u00adkern', rarity: 'mythisch' },
+  { id: 'endkristall', name: 'Endkristall', rarity: 'mythisch' },
 ]
 export const TREASURE_BY_ID: Record<string, Treasure> = Object.fromEntries(TREASURES.map((t) => [t.id, t]))
 

@@ -223,6 +223,8 @@ export interface ChestRecord {
   improvement: number
   /** Woher die Kiste kommt (fehlt = Rekord) */
   origin?: 'luck' | 'milestone' | 'goal' | 'mini' | 'spin' | 'run' | 'combo' | 'mine'
+  /** Glückskiste: so viele Punkte der Glücksleiste hat sie gekostet */
+  cost?: number
   openedAt?: number
   /** Funde: 'shine:<Übung>', Sammelstück oder 'freeze' */
   loot?: string[]

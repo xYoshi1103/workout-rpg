@@ -14,13 +14,13 @@ export function simulateMine(workouts: number, sets = 16) {
     const price = MINE.layerWeights.reduce((a, w, k) => a + w * ORES[Math.max(0, depth - k)].price, 0)
     // Rekorde: anfangs fast jedes Mal, später alle paar Workouts
     const veins = week < 8 ? 1 : week < 26 ? 0.5 : 0.25
-    // Große Schätze behalten (etwa 1 legendärer im Monat, 2 mythische im Jahr), die kleinen verkaufen
-    const treasures = 1.12 ** (week * 0.24) * 1.3 ** (week * 0.036) - 1
+    // Große Schätze behalten (etwa 10 legendäre und 1 bis 2 mythische im Jahr, dazu Sterne), die kleinen verkaufen
+    const treasures = 1.135 ** (week * 0.185) * 1.3 ** (week * 0.03) - 1
     const units = MINE.orePerSet * kindMult('erz', ups) * (sets + veins * (MINE.veinMult - 1)) * (1 + 0.75 * MINE.restShare)
     const income = units * price * priceMult(kindMult('preis', ups), Math.floor(week) * 0.85, treasures)
       // Der Ofen hat im Schnitt für etwa vier Fünftel genug Kohle
       * ((ups.ofen ?? 0) > 0 && depth > 0 ? 1 + SMELT.bonus * 0.8 : 1)
-    const treasure = income * 0.45
+    const treasure = income * 0.32
     money += income + treasure
     earned += income + treasure
     let bought = 0

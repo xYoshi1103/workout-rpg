@@ -98,7 +98,7 @@ export interface Luck {
 }
 
 /** Stand der Glücksleiste. Wird aus Plan-Workouts und Rekord-Kisten berechnet, ist also nie aus dem Takt. */
-export async function luckState(db: AppDB): Promise<Luck & { points: number }> {
+export async function luckState(db: AppDB): Promise<Luck & { points: number; spent: number }> {
   // Geplante Workouts: neue tragen das Merkmal selbst, ältere stehen als Dreh-Eintrag im Verlauf.
   const plannedIds = new Set<number | undefined>([
     ...(await db.spins.toArray()).filter((s) => s.source === 'workout').map((s) => s.workoutId),
@@ -109,20 +109,20 @@ export async function luckState(db: AppDB): Promise<Luck & { points: number }> {
   const bonus = chests.filter((c) => !c.origin).reduce((a, c) => a + LUCK.perChest[c.tier], 0)
   const cards = (await db.workouts.toArray()).filter((w) => w.draft?.played && plannedIds.has(w.id)).reduce((a, w) => a + (w.draft?.points ?? 1), 0)
   const points = planned * LUCK.perPlannedWorkout + bonus + cards * LUCK.perCard
-  const granted = chests.filter((c) => c.origin === 'luck').length
-  return { points, goal: LUCK.goal, granted, filled: Math.max(0, Math.min(LUCK.goal, points - granted * LUCK.goal)) }
+  const lucky = chests.filter((c) => c.origin === 'luck')
+  // Frühere Glückskisten kosteten weniger: Der Stand der Leiste bleibt so bei der Umstellung erhalten
+  const spent = lucky.reduce((a, c) => a + (c.cost ?? LUCK.oldGoal), 0)
+  return { points, spent, goal: LUCK.goal, granted: lucky.length, filled: Math.max(0, Math.min(LUCK.goal, points - spent)) }
 }
 
 /** Ist die Leiste voll, gibt es eine garantierte Goldkiste. Nur für Plan-Workouts aufrufen. */
 export async function grantLuck(db: AppDB, w: WorkoutRecord, at: number): Promise<number> {
   const st = await luckState(db)
-  let n = st.granted
+  let n = st.granted + 1
   let made = 0
-  while ((n + 1) * LUCK.goal <= st.points) {
-    n++
-    const id = `luck:${n}`
-    if (await db.chests.get(id)) continue
-    await db.chests.add({ id, tier: 'gold', earnedAt: at, workoutId: w.id!, exerciseId: '', improvement: 0, origin: 'luck' })
+  for (let rest = st.points - st.spent; rest >= LUCK.goal; rest -= LUCK.goal) {
+    while (await db.chests.get(`luck:${n}`)) n++
+    await db.chests.add({ id: `luck:${n}`, cost: LUCK.goal, tier: 'gold', earnedAt: at, workoutId: w.id!, exerciseId: '', improvement: 0, origin: 'luck' })
     made++
   }
   return made

@@ -845,8 +845,25 @@ h2 { font-size: 22px; }
 .treasure-btns button { display: grid; justify-items: center; align-content: center; min-height: 60px; line-height: 1.25; }
 .treasure-btns small { color: #ffd84d; font-size: 13px; }
 .treasure-btns .keep small { color: var(--lime); }
+/* Schätze mit Sternen: Bronze, Silber, Gold, Diamant, Regenbogen */
+.tart { position: relative; display: inline-grid; place-items: center; }
+.tart > svg { position: relative; }
+.tart-ring { position: absolute; width: calc(var(--sz) * 0.98); height: calc(var(--sz) * 0.98); border-radius: 50%; background: conic-gradient(var(--a), var(--b), #fff, var(--b), var(--a), var(--b), #fff, var(--b), var(--a)); mask: radial-gradient(closest-side, transparent 88%, #000 90%, #000 98%, transparent); -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 90%, #000 98%, transparent); animation: rays 7s linear infinite; }
+.st-1 { --a: #8a4a20; --b: #e39a5c; }
+.st-2 { --a: #69748f; --b: #d6e0f5; }
+.st-3 { --a: #a35f00; --b: #ffd23a; }
+.st-4 { --a: #0c7486; --b: #6ff5ff; }
+.st-5 { --a: #a78bfa; --b: #ff5d8f; }
+.st-5 .tart-ring { background: conic-gradient(#ff4d7d, #ffd84d, #7dffb0, #22d3ee, #a78bfa, #ff4d7d); }
+.st-3 > svg, .st-4 > svg, .st-5 > svg { filter: drop-shadow(0 0 calc(var(--sz) * 0.07) var(--b)); }
+.tart-stars { position: absolute; bottom: calc(var(--sz) * -0.07); display: flex; }
+.tart-stars svg { width: calc(var(--sz) * 0.2); height: calc(var(--sz) * 0.2); margin: 0 calc(var(--sz) * -0.008); fill: #ffd84d; stroke: #5a3000; stroke-width: 1.800; stroke-linejoin: round; paint-order: stroke; }
+.st-5 .tart-stars svg { fill: #fff3b5; stroke: #a8195a; }
+.reduce-motion .tart-ring { animation: none !important; }
+.cs-new { color: #0b0d1a; background: var(--lime); border-radius: 8px; padding: 1px 8px; margin-right: 4px; }
 .codex { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .codex > div { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 12px 6px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); text-align: center; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.codex .tart { margin-bottom: 6px; }
 .codex small { color: var(--rar); font-size: 12px; }
 .codex .unknown svg { filter: brightness(0) opacity(0.55); }
 .codex .unknown strong { color: var(--muted); }
@@ -906,7 +923,7 @@ h2 { font-size: 22px; }
 .cs-later { min-height: 44px; background: none; border: 0; color: var(--muted); }
 .cs-skip { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; }
 .reduce-motion .cs-rays, .reduce-motion .cs-float, .reduce-motion .cs-rarity span { animation: none !important; }
-@media (max-height: 700px) { .cs-treasure svg { width: 120px; height: 120px; } }
+@media (max-height: 700px) { .cs-treasure .tart { --sz: 120px !important; } .cs-treasure .tart > svg { width: 120px; height: 120px; } }
 .odds { display: grid; gap: 2px; margin: 4px 0; font-size: 14px; }
 .odds > div { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; padding: 5px 0; border-top: 1px solid var(--line); font-weight: 600; }
 .odds span:not(:first-child) { text-align: right; }

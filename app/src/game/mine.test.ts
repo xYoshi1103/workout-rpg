@@ -3,7 +3,7 @@ import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES } from '../config
 import type { SetRecord } from '../db/types'
 import {
   START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult,
-  restBag, restDays, rollTreasure, saleLines, seeded, treasureBonus, unlockedCount, upgradeCost, upgradeMult,
+  restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult,
 } from './mine'
 import { simulateMine } from './mineSim'
 import { formatMoney, fullMoney } from './money'
@@ -159,6 +159,10 @@ describe('Schätze', () => {
   it('eine Elytra bringt immer volle 12 %, kleine Funde zählen zusammen', () => {
     expect(treasureBonus([])).toBe(0)
     expect(treasureBonus(['sattel', 'dreizack', 'gibtsnicht'])).toBeCloseTo(0.07)
+    // Der zweite gleiche bringt einen Stern und ein Viertel mehr, ab fünf Sternen bleibt es gleich
+    expect(treasureBonus(['sattel', 'sattel'])).toBeCloseTo(0.02 + 0.025)
+    expect([1, 2, 6, 7, 40].map(starsOf)).toEqual([0, 1, 5, 5, 5])
+    expect(treasureBonus(['elytra', 'elytra'])).toBeCloseTo(1.12 * 1.15 - 1)
     const many = Array.from({ length: 50 }, () => 'dreizack')
     expect((1 + treasureBonus([...many, 'elytra'])) / (1 + treasureBonus(many))).toBeCloseTo(1.12)
   })
