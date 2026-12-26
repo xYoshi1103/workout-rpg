@@ -150,9 +150,9 @@ export function Summary({ settings: s }: { settings: Settings }) {
 
       {haul && stock && (
         <motion.section className="card store full" aria-label="Deine Ausbeute" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-          <div className="card-row"><span className="eyebrow">Deine Ausbeute</span><span className="store-value num">{formatMoney(haul.soldFor ?? saleLines(haul.ores, stock.mult).reduce((a, l) => a + l.value, 0))}</span></div>
+          <div className="card-row"><span className="eyebrow">Deine Ausbeute</span><span className="store-value num">{formatMoney(haul.soldFor ?? saleLines(haul.ores, stock.mult, stock.furnace).reduce((a, l) => a + l.value, 0))}</span></div>
           <div className="ore-row">
-            {saleLines(haul.ores, stock.mult).reverse().map((l, i) => (
+            {saleLines(haul.ores, stock.mult, stock.furnace).reverse().map((l, i) => (
               <motion.span key={l.ore.id} className="ore-chip" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.25 + i * 0.12, type: 'spring', stiffness: 320, damping: 14 }}>
                 <OreIcon id={l.ore.id} size={62} /><b className="num">{formatMoney(l.count, 1)}</b><small>{l.ore.name}</small>
               </motion.span>

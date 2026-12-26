@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { MINE, ORES, TREASURES, UPGRADES } from '../config/mine'
+import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES } from '../config/mine'
 import type { SetRecord } from '../db/types'
 import {
-  START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, nextDepth, nextJump, priceMult,
-  restBag, restDays, rollTreasure, saleLines, seeded, unlockedCount, upgradeCost, upgradeMult,
+  START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult,
+  restBag, restDays, rollTreasure, saleLines, seeded, treasureBonus, unlockedCount, upgradeCost, upgradeMult,
 } from './mine'
 import { simulateMine } from './mineSim'
 import { formatMoney, fullMoney } from './money'
@@ -103,6 +103,39 @@ describe('Verkauf und Ausbau', () => {
   })
 })
 
+describe('Schmelzen', () => {
+  it('ohne Ofen bleibt alles Erz, auch die Kohle wird verkauft', () => {
+    const l = saleLines({ kohle: 10, eisen: 80 }, 1)
+    expect(l.every((x) => !x.smelted && !x.heated && !x.burnt)).toBe(true)
+    expect(heatShare(l)).toBeNull()
+  })
+  it('ein Stück Kohle heizt acht Erze, der Rest wird verkauft', () => {
+    const [kohle, eisen] = saleLines({ kohle: 12, eisen: 80 }, 1, true)
+    expect(eisen).toMatchObject({ smelted: true, heated: 80, value: Math.round(80 * eisen.ore.price * (1 + SMELT.bonus)) })
+    expect(kohle).toMatchObject({ burnt: 10, value: 2 * kohle.ore.price })
+  })
+  it('knappe Kohle geht an das wertvollste Erz, ohne Kohle geht nichts verloren', () => {
+    const l = saleLines({ kohle: 1, kupfer: 100, gold: 20 }, 1, true)
+    expect(l.map((x) => x.heated)).toEqual([0, 0, 8])
+    expect(heatShare(l)).toBeCloseTo(8 / 120)
+    expect(bagValue({ gold: 20 }, 1, true)).toBe(bagValue({ gold: 20 }, 1))
+  })
+  it('Heizen lohnt sich immer', () => {
+    for (const o of ORES.slice(1)) expect(bagValue({ kohle: 5, [o.id]: 40 }, 3, true)).toBeGreaterThan(bagValue({ kohle: 5, [o.id]: 40 }, 3))
+  })
+  it('tief unten findet nur ein Ofenbesitzer Kohle, etwa so viel wie er braucht', () => {
+    expect(haulOf(plan, many(24), 1, 8).ores.kohle).toBeUndefined()
+    let coal = 0, ore = 0
+    for (let i = 0; i < 300; i++) {
+      const b = haulOf(plan, [set(i + 1)], 5, 8, true).ores
+      coal += b.kohle ?? 0
+      ore += bagCount(b) - (b.kohle ?? 0)
+    }
+    expect((coal * SMELT.oresPerCoal) / ore).toBeGreaterThan(0.7)
+    expect((coal * SMELT.oresPerCoal) / ore).toBeLessThan(1.3)
+  })
+})
+
 describe('Ruhetage', () => {
   it('nur abgeschlossene Tage ohne Training, höchstens drei', () => {
     expect(restDays(10, 13, new Set([11]))).toBe(1)
@@ -116,6 +149,19 @@ describe('Ruhetage', () => {
 })
 
 describe('Schätze', () => {
+  it('Chancen ergeben zusammen 100 %, bessere Kisten haben bessere Chancen', () => {
+    for (const o of Object.values(TREASURE_ODDS)) expect(Object.values(o).reduce((a, x) => a + x, 0)).toBeCloseTo(1)
+    for (const k of ['legendaer', 'mythisch'] as const) {
+      expect(TREASURE_ODDS.silver[k]).toBeGreaterThan(TREASURE_ODDS.wood[k])
+      expect(TREASURE_ODDS.gold[k]).toBeGreaterThan(TREASURE_ODDS.silver[k])
+    }
+  })
+  it('eine Elytra bringt immer volle 12 %, kleine Funde zählen zusammen', () => {
+    expect(treasureBonus([])).toBe(0)
+    expect(treasureBonus(['sattel', 'dreizack', 'gibtsnicht'])).toBeCloseTo(0.07)
+    const many = Array.from({ length: 50 }, () => 'dreizack')
+    expect((1 + treasureBonus([...many, 'elytra'])) / (1 + treasureBonus(many))).toBeCloseTo(1.12)
+  })
   it('Goldkisten geben nie nur Seltenes, jede Seltenheit kommt vor', () => {
     const rnd = seeded(7)
     const got = Array.from({ length: 2000 }, () => rollTreasure('gold', rnd))
@@ -131,15 +177,15 @@ describe('Meilensteine der Wirtschaft', () => {
     expect(r[0].earned).toBeGreaterThan(1e3)
     expect(r[0].earned).toBeLessThan(1e4)
   })
-  it('1 Mio. nach etwa 1 Monat', () => {
-    expect(r[11].earned).toBeLessThan(1e6)
-    expect(r[23].earned).toBeGreaterThan(1e6)
+  it('1 Mio. nach etwa 3 Wochen', () => {
+    expect(r[7].earned).toBeLessThan(1e6)
+    expect(r[15].earned).toBeGreaterThan(1e6)
   })
-  it('1 Mrd. nach etwa 2 Monaten, 1 Trillion nach etwa einem halben Jahr', () => {
+  it('1 Mrd. nach etwa eineinhalb Monaten, 1 Trillion nach etwa 4 Monaten', () => {
     expect(r[19].earned).toBeLessThan(1e9)
     expect(r[39].earned).toBeGreaterThan(1e9)
-    expect(r[69].earned).toBeLessThan(1e18)
-    expect(r[129].earned).toBeGreaterThan(1e18)
+    expect(r[55].earned).toBeLessThan(1e18)
+    expect(r[89].earned).toBeGreaterThan(1e18)
   })
   it('anfangs jede Woche Neues, nach anderthalb Jahren ist noch etwas übrig', () => {
     expect(r[7].open).toBeGreaterThanOrEqual(3)

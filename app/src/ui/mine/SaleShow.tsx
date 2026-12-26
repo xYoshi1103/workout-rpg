@@ -1,11 +1,13 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { SMELT } from '../../config/mine'
 import type { Sale } from '../../db/mine'
 import type { Settings } from '../../db/types'
+import { heatShare } from '../../game/mine'
 import { formatMoney } from '../../game/money'
 import { buzz } from '../../lib/haptics'
-import { saleEnd, saleTick, warmSounds } from '../../lib/mineSound'
+import { mineSound, saleEnd, saleTick, warmSounds } from '../../lib/mineSound'
 import { CoinIcon } from './Icons'
 import { CoinRain, type CoinRainHandle } from './CoinRain'
 import { Odometer, type OdometerHandle } from './Odometer'
@@ -28,7 +30,10 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
   const count = useRef<HTMLSpanElement>(null)
   const raf = useRef(0)
   const ended = useRef(false)
-  const rows = sale.lines
+  // Ganz verheizte Kohle bringt kein eigenes Geld und bekommt keinen Auftritt
+  const rows = sale.lines.filter((l) => l.value > 0)
+  const heat = heatShare(sale.lines)
+  const per = Math.min(1500, 5200 / Math.max(1, rows.length)) + (rows.length <= 1 ? 900 : 0)
   const row = rows[Math.min(active, rows.length - 1)]
 
   const finish = useCallback(() => {
@@ -50,13 +55,12 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
       return
     }
     const parts = Math.max(1, rows.length)
-    const per = Math.min(1500, 5200 / parts) + (parts === 1 ? 900 : 0)
     const total = per * parts
     const start = performance.now() + 450
     let nextCoin = 0
     let nextSound = 0
     let nextBuzz = 0
-    let shown = 0
+    let shown = -1
     const tick = (now: number) => {
       const t = Math.max(0, now - start)
       const k = Math.min(parts - 1, Math.floor(t / per))
@@ -68,7 +72,8 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
       if (k !== shown) {
         shown = k
         setActive(k)
-        rain.current?.burst(8, 0.5, 0.42)
+        if (k > 0) rain.current?.burst(8, 0.5, 0.42)
+        if (rows[k]?.smelted) mineSound(s.sound, 'smelt', { volume: 0.8 })
       }
       if (t > 0 && now >= nextSound && all < 1) nextSound = now + saleTick(s.sound, all)
       if (t > 0 && now >= nextCoin && all < 1) {
@@ -95,8 +100,14 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
         <div className="sale-item">
           {!done && row ? (
             <motion.div key={row.ore.id} className="sale-ore" initial={{ scale: 0.3, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 18 }}>
-              <span className="shake"><OreIcon id={row.ore.id} size={132} /></span>
-              <strong>{row.ore.name}</strong>
+              {row.smelted ? (
+                <span className="smelt" style={{ '--t': `${per}ms`, '--ore': row.ore.colors[3] } as React.CSSProperties}>
+                  <span className="smelt-fire" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+                  <span className="smelt-from"><OreIcon id={row.ore.id} size={132} /></span>
+                  <span className="smelt-to"><OreIcon id={row.ore.id} size={132} smelted /></span>
+                </span>
+              ) : <span className="shake"><OreIcon id={row.ore.id} size={132} /></span>}
+              <strong>{row.smelted ? row.ore.product : row.ore.name}</strong>
               <span className="num muted" ref={count}>{formatMoney(row.count)}</span>
             </motion.div>
           ) : !done && treasure ? (
@@ -122,9 +133,10 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
         </div>
         {done && rows.length > 0 && (
           <motion.ul className="sale-lines" initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
-            {[...rows].reverse().slice(0, 4).map((l) => (
-              <li key={l.ore.id}><OreIcon id={l.ore.id} size={28} glow={false} /><span>{formatMoney(l.count)} {l.ore.name}</span><b className="num">+{formatMoney(l.value)}</b></li>
+            {[...sale.lines].reverse().slice(0, 4).map((l) => (
+              <li key={l.ore.id}><OreIcon id={l.ore.id} size={28} glow={false} smelted={l.smelted} /><span>{formatMoney(l.count, 1)} {l.smelted ? l.ore.product : l.ore.name}</span><b className="num">{l.value > 0 ? `+${formatMoney(l.value)}` : 'verheizt'}</b></li>
             ))}
+            {heat != null && heat > 0 && <li className="sale-heat">Mit Kohle geheizt: {Math.max(1, Math.round(heat * 100))} % der Ware, dafür {Math.round(SMELT.bonus * 100)} % mehr Geld</li>}
           </motion.ul>
         )}
       </div>

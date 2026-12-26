@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MINE, ORES } from '../config/mine'
+import { MINE, ORES, SMELT } from '../config/mine'
 import { db } from '../db/db'
 import { useChests, useLuck } from '../db/engagement'
 import { useMetrics } from '../db/history'
@@ -10,7 +10,7 @@ import { updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
 import { useToday } from '../db/workouts'
 import { almostThere } from '../game/achievements'
-import { nextDepth } from '../game/mine'
+import { heatShare, nextDepth } from '../game/mine'
 import { formatMoney, fullMoney } from '../game/money'
 import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
@@ -40,6 +40,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
   if (!stock) return null
 
   const { mine, lines, value } = stock
+  const heat = heatShare(lines)
   const deep = nextDepth(mine.depth, mine.money, stock.level)
   const kept = (treasures ?? []).filter((t) => t.state === 'kept').length
   const fresh = (treasures ?? []).filter((t) => t.state === 'new').length
@@ -89,6 +90,14 @@ export function MinePage({ settings: s }: { settings: Settings }) {
           </div>
         ) : (
           <p className="muted">Leer. Jeder Arbeitssatz und jeder Kilometer nach Plan bringt Erz.</p>
+        )}
+        {heat != null && (
+          <p className="muted heat-note">
+            <OreIcon id="kohle" size={30} glow={false} />
+            <span>{heat > 0
+              ? <>Beim Verkauf schmilzt der Ofen dein Erz. Die Kohle heizt <b>{Math.max(1, Math.round(heat * 100))} %</b> davon, das bringt {Math.round(SMELT.bonus * 100)} % mehr Geld.</>
+              : 'Beim Verkauf schmilzt der Ofen dein Erz. Mit Kohle gäbe es dafür mehr Geld.'}</span>
+          </p>
         )}
         {stock.restDays > 0 && <p className="muted">Darin: Erz aus {stock.restDays} {stock.restDays === 1 ? 'Ruhetag' : 'Ruhetagen'}. Während du dich erholt hast, lief die Mine weiter.</p>}
         {value > 0

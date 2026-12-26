@@ -1,6 +1,6 @@
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import {
-  MATERIALS, MINE, ORES, TREASURES, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
+  MATERIALS, MINE, ORES, SMELT, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
   type Ore, type TreasureRarity, type UpgradeKind,
 } from '../config/mine'
 import type { SetRecord, WorkoutRecord } from '../db/types'
@@ -114,9 +114,10 @@ type HaulSet = Pick<SetRecord, 'id' | 'loggedAt' | 'exerciseId' | 'warmup' | 'di
 /**
  * Ausbeute eines Workouts, Satz für Satz. `sets` in der Reihenfolge des Trainings.
  * Läufe zählen je Kilometer. Über MINE.maxSets hinaus kommt nichts mehr dazu.
+ * `furnace` = Schmelzofen vorhanden: unterhalb der Kohleschicht kommt dann Brennstoff als Beifund dazu.
  */
 export function haulOf(
-  w: Pick<WorkoutRecord, 'share' | 'xpFactor'>, sets: readonly HaulSet[], oreMult: number, depth: number,
+  w: Pick<WorkoutRecord, 'share' | 'xpFactor'>, sets: readonly HaulSet[], oreMult: number, depth: number, furnace = false,
 ): { ores: OreBag; bySet: Map<number, SetHaul> } {
   const factor = mineFactor(w)
   const bySet = new Map<number, SetHaul>()
@@ -139,6 +140,7 @@ export function haulOf(
       const n = Math.max(1, Math.round((MINE.orePerSet * eq * factor * oreMult * jitter * (vein && p === 0 ? MINE.veinMult : 1)) / parts))
       const ore = pickLayer(depth, rnd)
       ores[ore.id] = (ores[ore.id] ?? 0) + n
+      if (furnace && depth >= MINE.layerWeights.length && rnd() < SMELT.coalChance) ores.kohle = (ores.kohle ?? 0) + Math.ceil(n * SMELT.coalShare)
     }
     bySet.set(s.id ?? 0, { ores, vein })
   }
@@ -149,17 +151,60 @@ export function haulOf(
 export const priceMult = (upgrades: number, weeks: number, treasureBonus: number) =>
   upgrades * (1 + weeks * MINE.weekBonus) * (1 + treasureBonus)
 
+/** Wirkung aller behaltenen Schätze zusammen (0,12 = 12 % mehr). Große Funde wirken immer voll, kleine zählen zusammen. */
+export function treasureBonus(items: readonly string[]): number {
+  let sum = 0
+  let mult = 1
+  for (const id of items) {
+    const t = TREASURE_BY_ID[id]
+    if (!t) continue
+    const r = TREASURE_RARITY[t.rarity]
+    if (r.full) mult *= 1 + r.bonus
+    else sum += r.bonus
+  }
+  return (1 + sum) * mult - 1
+}
+
 export interface SaleLine {
   ore: Ore
+  /** Menge im Lager */
   count: number
   value: number
+  /** Wird im Ofen zu ore.product */
+  smelted: boolean
+  /** Davon mit Kohle beheizt (mit Aufpreis) */
+  heated: number
+  /** Nur bei Kohle: so viel davon verheizt der Ofen */
+  burnt: number
 }
 
 /** Verkaufszeilen, billigstes Erz zuerst (das Beste kommt zum Schluss). */
-export const saleLines = (bag: OreBag, mult: number): SaleLine[] =>
-  ORES.filter((o) => (bag[o.id] ?? 0) > 0).map((ore) => ({ ore, count: bag[ore.id], value: Math.round(bag[ore.id] * ore.price * mult) }))
+export function saleLines(bag: OreBag, mult: number, furnace = false): SaleLine[] {
+  const coal = bag.kohle ?? 0
+  // Die Kohle geht zuerst an das wertvollste Erz
+  let heat = furnace ? coal * SMELT.oresPerCoal : 0
+  let used = 0
+  const lines: SaleLine[] = []
+  for (const ore of [...ORES].reverse()) {
+    const count = bag[ore.id] ?? 0
+    if (count <= 0) continue
+    const smelted = furnace && !!ore.product
+    const heated = smelted ? Math.min(count, heat) : 0
+    heat -= heated
+    used += heated
+    const burnt = ore.product ? 0 : Math.min(count, Math.ceil(used / SMELT.oresPerCoal))
+    lines.push({ ore, count, smelted, heated, burnt, value: Math.round((count - burnt + heated * SMELT.bonus) * ore.price * mult) })
+  }
+  return lines.reverse()
+}
 
-export const bagValue = (bag: OreBag, mult: number) => saleLines(bag, mult).reduce((a, l) => a + l.value, 0)
+/** Anteil der geschmolzenen Ware, für den die Kohle reicht. null = es gibt nichts zu schmelzen. */
+export function heatShare(lines: readonly SaleLine[]): number | null {
+  const all = lines.reduce((a, l) => a + (l.smelted ? l.count : 0), 0)
+  return all > 0 ? lines.reduce((a, l) => a + l.heated, 0) / all : null
+}
+
+export const bagValue = (bag: OreBag, mult: number, furnace = false) => saleLines(bag, mult, furnace).reduce((a, l) => a + l.value, 0)
 
 /** Ruhetage-Schicht: abgeschlossene Tage ohne Training seit der letzten Abrechnung. */
 export function restDays(paidUntil: number, today: number, trainedDays: ReadonlySet<number>): number {
@@ -186,6 +231,12 @@ export function rollTreasure(tier: 'wood' | 'silver' | 'gold', rnd: () => number
   const rarity = list.find((k) => (r -= odds[k]) < 0) ?? list[list.length - 1]
   const pool = TREASURES.filter((t) => t.rarity === rarity)
   return pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))]
+}
+
+/** Chance auf genau diesen Schatz in dieser Kiste */
+export const treasureChance = (tier: keyof typeof TREASURE_ODDS, id: string): number => {
+  const rarity = TREASURE_BY_ID[id].rarity
+  return TREASURE_ODDS[tier][rarity] / TREASURES.filter((t) => t.rarity === rarity).length
 }
 
 /** Verkaufswert eines Schatzes beim Fund. Er bleibt fest, deshalb lohnt sich die Entscheidung. */

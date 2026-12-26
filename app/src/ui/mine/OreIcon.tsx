@@ -54,6 +54,18 @@ const cube = (x: number, y: number, s: number): Facet[] => [
 ]
 const DUST: Facet[] = [...cube(32, 19, 9), ...cube(18, 33, 10), ...cube(46, 34, 10), ...cube(32, 44, 12)]
 
+/** Barren und Block aus dem Schmelzofen */
+const INGOT: Facet[] = [
+  [0, '16,24 40,15 55,22 31,32'], [1, '16,24 31,32 29,53 6,42'], [2, '31,32 55,22 60,40 29,53'],
+  ['m', '20,24.500 40,17 50,21.500 30,29.500'], ['hl', '16,24 40,15 42,16 19,25.300'], ['hl', '31,32 32.500,31.400 31,50 29.500,51'],
+]
+const BLOCK: Facet[] = [
+  ...cube(32, 32, 25),
+  ['m', '32,11 48,19 32,27 16,19'], [0, '32,14 42,19 32,24 22,19'],
+  ['m', '11,26 28,34.500 28,50 11,41.500'], [0, '14.500,31 24.500,36 24.500,44.500 14.500,39.500'],
+  [1, '53,26 36,34.500 36,50 53,41.500'], ['m', '49.500,31 39.500,36 39.500,44.500 49.500,39.500'],
+]
+
 const SHAPES: Record<Exclude<OreShape, 'orb'>, Facet[]> = { nugget: NUGGET, lump: LUMP, gem: GEM, shard: SHARD, scrap: SCRAP, star: star(), dust: DUST }
 
 /** Funkeln: vierzackiger Stern */
@@ -61,11 +73,12 @@ const spark = (x: number, y: number, r: number) =>
   `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`
 
 /** Gezeichnetes Erz mit Facetten, Glanz und eigenem Leuchten. */
-export function OreIcon({ id, size = 40, glow = true }: { id: string; size?: number; glow?: boolean }) {
+export function OreIcon({ id, size = 40, glow = true, smelted = false }: { id: string; size?: number; glow?: boolean; /** Als Barren oder Block zeigen */ smelted?: boolean }) {
   const u = useId()
   const ore = ORE_BY_ID[id]
   if (!ore) return null
   const [light, base, dark, shine] = ore.colors
+  const facets = smelted && ore.product ? (ore.product.endsWith('barren') ? INGOT : BLOCK) : ore.shape === 'orb' ? null : SHAPES[ore.shape]
   const fill = (t: Tone) => (t === 'hl' ? '#ffffff' : `url(#${u}${t})`)
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="ore-icon">
@@ -79,7 +92,7 @@ export function OreIcon({ id, size = 40, glow = true }: { id: string; size?: num
       </defs>
       {glow && <circle cx="32" cy="34" r="32" fill={`url(#${u}g)`} />}
       <ellipse cx="32" cy="57.500" rx="19" ry="3.500" fill="#000" opacity=".38" />
-      {ore.shape === 'orb' ? (
+      {!facets ? (
         <>
           <circle cx="32" cy="32" r="21" fill={`url(#${u}o)`} />
           <path d="M18 24q9 5 8 14t9 13M37 13q-3 9 6 13t8 12M26 38q9-4 17 2" fill="none" stroke={light} strokeWidth="2" strokeLinecap="round" opacity=".85" />
@@ -88,7 +101,7 @@ export function OreIcon({ id, size = 40, glow = true }: { id: string; size?: num
         </>
       ) : (
         <g strokeLinejoin="round">
-          {SHAPES[ore.shape].map(([t, pts], i) => (
+          {facets.map(([t, pts], i) => (
             <polygon key={i} points={pts} fill={fill(t)} opacity={t === 'hl' ? 0.6 : 1} stroke={t === 'hl' ? 'none' : fill(t)} strokeWidth=".5" />
           ))}
         </g>

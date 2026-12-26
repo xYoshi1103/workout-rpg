@@ -1,7 +1,7 @@
 /**
  * DIE MINE: das Hauptspiel. Arbeitssätze und Kilometer bringen Erz, Erz bringt Geld, Geld bringt Ausbauten.
  * Alle Zahlen stehen hier. mine.test.ts prüft mit einer Simulation, ob die Meilensteine noch stimmen
- * (1 Mio. nach etwa einem Monat, 1 Mrd. nach etwa zwei Monaten, 1 Trillion nach etwa einem halben Jahr).
+ * (1 Mio. nach etwa drei Wochen, 1 Mrd. nach etwa eineinhalb Monaten, 1 Trillion nach etwa vier Monaten).
  * Nichts hier gibt XP. Mehrtraining über den Plan bringt kein Erz, und Geld geht nie verloren.
  */
 export const MINE = {
@@ -31,11 +31,28 @@ export const MINE = {
   maxMoney: 1e300,
 } as const
 
+/**
+ * SCHMELZEN: Mit dem Schmelzofen wird jedes Erz außer Kohle beim Verkauf zum Barren oder Block.
+ * Kohle ist der Brennstoff. Beheizte Ware bringt mehr Geld, ohne Kohle geht aber nichts verloren.
+ */
+export const SMELT = {
+  /** So viele Erze schmilzt ein Stück Kohle (wie in Minecraft) */
+  oresPerCoal: 8,
+  /** Aufpreis für beheizte Ware */
+  bonus: 0.25,
+  /** Tief unten gibt es keine Kohleschicht mehr. Mit Ofen findet dann ein Satz mit dieser Chance ... */
+  coalChance: 0.3,
+  /** ... zusätzlich Kohle, so viel Anteil an der Erzmenge des Satzes */
+  coalShare: 0.4,
+} as const
+
 export type OreShape = 'lump' | 'nugget' | 'dust' | 'gem' | 'scrap' | 'star' | 'shard' | 'orb'
 
 export interface Ore {
   id: string
   name: string
+  /** Was der Schmelzofen daraus macht. Kohle hat keins, sie ist der Brennstoff. */
+  product?: string
   /** Verkaufspreis je Stück vor allen Boni */
   price: number
   /** Nötiges Level für diese Schicht */
@@ -49,25 +66,25 @@ export interface Ore {
 
 const LAYERS: ReadonlyArray<Omit<Ore, 'price' | 'cost'>> = [
   { id: 'kohle', name: 'Kohle', level: 1, shape: 'lump', colors: ['#7d869c', '#363c4d', '#12151f', '#8d9bc4'] },
-  { id: 'kupfer', name: 'Kupfer', level: 2, shape: 'nugget', colors: ['#ffc59a', '#e07a45', '#7c3216', '#ff9a5c'] },
-  { id: 'eisen', name: 'Eisen', level: 4, shape: 'nugget', colors: ['#fff1e2', '#d8b295', '#7d5d49', '#ffe0c4'] },
-  { id: 'gold', name: 'Gold', level: 7, shape: 'nugget', colors: ['#fff6b0', '#ffc928', '#a35f00', '#ffd84d'] },
-  { id: 'redstone', name: 'Redstone', level: 10, shape: 'dust', colors: ['#ff9c9c', '#f01f2e', '#6d0210', '#ff3b3b'] },
-  { id: 'lapis', name: 'Lapislazuli', level: 14, shape: 'dust', colors: ['#9fc0ff', '#2a5cf0', '#0c1f78', '#4a7dff'] },
-  { id: 'smaragd', name: 'Smaragd', level: 18, shape: 'gem', colors: ['#c4ffd9', '#17d865', '#04602c', '#2dff86'] },
-  { id: 'diamant', name: 'Diamant', level: 23, shape: 'gem', colors: ['#eaffff', '#3fe6ea', '#0c7486', '#5ff5ff'] },
-  { id: 'netherit', name: 'Netherit', level: 28, shape: 'scrap', colors: ['#c9a896', '#5b4a4c', '#1f1719', '#ff7a4d'] },
-  { id: 'sternchenerz', name: 'Sternchenerz', level: 34, shape: 'star', colors: ['#fffce0', '#ffe14d', '#c77a00', '#fff38a'] },
-  { id: 'mondquarz', name: 'Mondquarz', level: 40, shape: 'shard', colors: ['#ffffff', '#c6cdfb', '#5e68ad', '#dfe4ff'] },
-  { id: 'glutherz', name: 'Glutherz', level: 46, shape: 'orb', colors: ['#fff0a8', '#ff6a1f', '#7d0f00', '#ff8a3d'] },
-  { id: 'leerenkristall', name: 'Leerenkristall', level: 52, shape: 'shard', colors: ['#e8c4ff', '#8a2be8', '#2a0a5e', '#b45cff'] },
-  { id: 'kometenstahl', name: 'Kometenstahl', level: 59, shape: 'scrap', colors: ['#d8f7ff', '#4c93b8', '#122f4a', '#6fe0ff'] },
-  { id: 'drachenglas', name: 'Drachenglas', level: 66, shape: 'gem', colors: ['#ffc4f1', '#e022a8', '#560740', '#ff4fd0'] },
-  { id: 'zeitsplitter', name: 'Zeitsplitter', level: 73, shape: 'shard', colors: ['#dcfff3', '#1fcfa0', '#07503f', '#4dffcf'] },
-  { id: 'schwarzlicht', name: 'Schwarzlicht', level: 80, shape: 'orb', colors: ['#b9a2ff', '#3b1a9e', '#07031c', '#7a4dff'] },
-  { id: 'sonnenkern', name: 'Sonnenkern', level: 87, shape: 'orb', colors: ['#ffffff', '#ffd21f', '#d94800', '#ffe14d'] },
-  { id: 'urknallerz', name: 'Urknallerz', level: 94, shape: 'star', colors: ['#ffffff', '#ff6bd6', '#4b1ad1', '#ff9cf0'] },
-  { id: 'unendlichkeit', name: 'Unendlichkeitserz', level: 100, shape: 'star', colors: ['#ffffff', '#7dfff0', '#6a3cff', '#b9fff6'] },
+  { id: 'kupfer', name: 'Kupfer', product: 'Kupferbarren', level: 2, shape: 'nugget', colors: ['#ffc59a', '#e07a45', '#7c3216', '#ff9a5c'] },
+  { id: 'eisen', name: 'Eisen', product: 'Eisenbarren', level: 4, shape: 'nugget', colors: ['#fff1e2', '#d8b295', '#7d5d49', '#ffe0c4'] },
+  { id: 'gold', name: 'Gold', product: 'Goldbarren', level: 7, shape: 'nugget', colors: ['#fff6b0', '#ffc928', '#a35f00', '#ffd84d'] },
+  { id: 'redstone', name: 'Redstone', product: 'Redstoneblock', level: 10, shape: 'dust', colors: ['#ff9c9c', '#f01f2e', '#6d0210', '#ff3b3b'] },
+  { id: 'lapis', name: 'Lapislazuli', product: 'Lapisblock', level: 14, shape: 'dust', colors: ['#9fc0ff', '#2a5cf0', '#0c1f78', '#4a7dff'] },
+  { id: 'smaragd', name: 'Smaragd', product: 'Smaragdblock', level: 18, shape: 'gem', colors: ['#c4ffd9', '#17d865', '#04602c', '#2dff86'] },
+  { id: 'diamant', name: 'Diamant', product: 'Diamantblock', level: 23, shape: 'gem', colors: ['#eaffff', '#3fe6ea', '#0c7486', '#5ff5ff'] },
+  { id: 'netherit', name: 'Netherit', product: 'Netheritbarren', level: 28, shape: 'scrap', colors: ['#c9a896', '#5b4a4c', '#1f1719', '#ff7a4d'] },
+  { id: 'sternchenerz', name: 'Sternchenerz', product: 'Sternchenblock', level: 34, shape: 'star', colors: ['#fffce0', '#ffe14d', '#c77a00', '#fff38a'] },
+  { id: 'mondquarz', name: 'Mondquarz', product: 'Mondquarzblock', level: 40, shape: 'shard', colors: ['#ffffff', '#c6cdfb', '#5e68ad', '#dfe4ff'] },
+  { id: 'glutherz', name: 'Glutherz', product: 'Glutherzblock', level: 46, shape: 'orb', colors: ['#fff0a8', '#ff6a1f', '#7d0f00', '#ff8a3d'] },
+  { id: 'leerenkristall', name: 'Leerenkristall', product: 'Leerenkristallblock', level: 52, shape: 'shard', colors: ['#e8c4ff', '#8a2be8', '#2a0a5e', '#b45cff'] },
+  { id: 'kometenstahl', name: 'Kometenstahl', product: 'Kometenstahlbarren', level: 59, shape: 'scrap', colors: ['#d8f7ff', '#4c93b8', '#122f4a', '#6fe0ff'] },
+  { id: 'drachenglas', name: 'Drachenglas', product: 'Drachenglasblock', level: 66, shape: 'gem', colors: ['#ffc4f1', '#e022a8', '#560740', '#ff4fd0'] },
+  { id: 'zeitsplitter', name: 'Zeitsplitter', product: 'Zeitsplitterblock', level: 73, shape: 'shard', colors: ['#dcfff3', '#1fcfa0', '#07503f', '#4dffcf'] },
+  { id: 'schwarzlicht', name: 'Schwarzlicht', product: 'Schwarzlichtblock', level: 80, shape: 'orb', colors: ['#b9a2ff', '#3b1a9e', '#07031c', '#7a4dff'] },
+  { id: 'sonnenkern', name: 'Sonnenkern', product: 'Sonnenkernblock', level: 87, shape: 'orb', colors: ['#ffffff', '#ffd21f', '#d94800', '#ffe14d'] },
+  { id: 'urknallerz', name: 'Urknallerz', product: 'Urknallblock', level: 94, shape: 'star', colors: ['#ffffff', '#ff6bd6', '#4b1ad1', '#ff9cf0'] },
+  { id: 'unendlichkeit', name: 'Unendlichkeitserz', product: 'Unendlichkeitsblock', level: 100, shape: 'star', colors: ['#ffffff', '#7dfff0', '#6a3cff', '#b9fff6'] },
 ]
 
 const nice = (x: number) => {
@@ -115,7 +132,7 @@ export interface Upgrade {
 export const UPGRADES: readonly Upgrade[] = [
   { id: 'pick', label: 'Spitzhacke', kind: 'erz', text: 'Mehr Erz je Satz', cost: 120 },
   { id: 'cart', label: 'Lore', kind: 'preis', text: 'Besserer Preis', cost: 400 },
-  { id: 'ofen', label: 'Schmelzofen', kind: 'preis', text: 'Barren statt Erz', cost: 3000 },
+  { id: 'ofen', label: 'Schmelzofen', kind: 'preis', text: 'Schmilzt Erz, heizt mit Kohle', cost: 3000 },
   { id: 'bohrer', label: 'Bohrer', kind: 'erz', text: 'Bohrt fleißig mit', cost: 1.5e5 },
   { id: 'haendler', label: 'Händler', kind: 'preis', text: 'Zahlt dir mehr', cost: 4e7 },
   { id: 'golem', label: 'Golem', kind: 'erz', text: 'Trägt Erz raus', cost: 4e10 },
@@ -123,8 +140,8 @@ export const UPGRADES: readonly Upgrade[] = [
   { id: 'zauber', label: 'Zaubertisch', kind: 'erz', text: 'Glück für deine Erze', cost: 2e18 },
   { id: 'feuer', label: 'Leuchtfeuer', kind: 'preis', text: 'Lockt reiche Käufer an', cost: 4e22 },
   { id: 'truhe', label: 'Endertruhe', kind: 'preis', text: 'Liefert in jede Welt', cost: 5e27 },
-  { id: 'drache', label: 'Enderdrache', kind: 'erz', text: 'Brennt ganze Adern frei', cost: 6e31 },
-  { id: 'loch', label: 'Schwarzes Loch', kind: 'erz', text: 'Zieht Erz aus dem All', cost: 1e36 },
+  { id: 'drache', label: 'Enderdrache', kind: 'erz', text: 'Brennt ganze Adern frei', cost: 5e34 },
+  { id: 'loch', label: 'Schwarzes Loch', kind: 'erz', text: 'Zieht Erz aus dem All', cost: 1e40 },
 ]
 export const UPGRADE_BY_ID: Record<string, Upgrade> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]))
 
@@ -149,18 +166,20 @@ export const TREASURE_RARITY: Record<TreasureRarity, {
   hauls: number
   /** Behalten: so viel höher ist der Verkaufspreis dauerhaft */
   bonus: number
+  /** true = wirkt immer voll (malnehmen), false = zählt mit den anderen zusammen */
+  full: boolean
 }> = {
-  selten: { label: 'Selten', color: '#22d3ee', hauls: 0.5, bonus: 0.02 },
-  episch: { label: 'Episch', color: '#a78bfa', hauls: 1.5, bonus: 0.05 },
-  legendaer: { label: 'Legendär', color: '#ffb52e', hauls: 4, bonus: 0.12 },
-  mythisch: { label: 'Mythisch', color: '#ff4d7d', hauls: 12, bonus: 0.3 },
+  selten: { label: 'Gewöhnlich', color: '#a9bbdc', hauls: 0.3, bonus: 0.02, full: false },
+  episch: { label: 'Episch', color: '#a78bfa', hauls: 0.7, bonus: 0.05, full: false },
+  legendaer: { label: 'Legendär', color: '#ffb52e', hauls: 2, bonus: 0.12, full: true },
+  mythisch: { label: 'Mythisch', color: '#ff4d7d', hauls: 5, bonus: 0.3, full: true },
 }
 
 /** Chancen je Kiste */
 export const TREASURE_ODDS: Record<'wood' | 'silver' | 'gold', Record<TreasureRarity, number>> = {
-  wood: { selten: 0.72, episch: 0.22, legendaer: 0.055, mythisch: 0.005 },
-  silver: { selten: 0.5, episch: 0.36, legendaer: 0.12, mythisch: 0.02 },
-  gold: { selten: 0, episch: 0.62, legendaer: 0.31, mythisch: 0.07 },
+  wood: { selten: 0.8, episch: 0.171, legendaer: 0.027, mythisch: 0.002 },
+  silver: { selten: 0.6, episch: 0.332, legendaer: 0.06, mythisch: 0.008 },
+  gold: { selten: 0, episch: 0.82, legendaer: 0.15, mythisch: 0.03 },
 }
 
 export interface Treasure {

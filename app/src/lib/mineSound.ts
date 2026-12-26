@@ -5,7 +5,7 @@ import { audio } from './sound'
  * vorbereitet. So können beim Verkauf viele Münzen gleichzeitig klingen, ohne dass das Handy ruckelt.
  */
 type Coin = 'coin0' | 'coin1' | 'coin2' | 'coin3' | 'coin4' | 'coin5' | 'coin6' | 'coin7'
-type Kind = Coin | 'pour' | 'pick' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal'
+type Kind = Coin | 'pour' | 'pick' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal' | 'smelt' | 'charge' | 'riser' | 'open0' | 'open1' | 'open2' | 'open3'
 
 const TAU = Math.PI * 2
 const RATE = 44100
@@ -102,7 +102,7 @@ const coins = Object.fromEntries(
   SIZES.map((f, i) => [`coin${i}`, [0.55, (o: Float32Array) => { drop(o, 0, f, 0.8, 1 + (i % 3)); if (i % 2) hit(o, rnd(0.02, 0.04), SIZES[(i + 3) % 8], 0.4, 0.7) }]]),
 ) as Record<Coin, [number, (o: Float32Array) => void]>
 
-const RENDER: Record<Kind, [number, (o: Float32Array) => void]> = {
+const RENDER = {
   ...coins,
   // Zum Schluss: ein ganzer Schwall Münzen prasselt auf den Haufen, die letzte kreiselt aus
   pour: [2.6, (o) => {
@@ -156,7 +156,131 @@ const RENDER: Record<Kind, [number, (o: Float32Array) => void]> = {
     ;[523, 784, 1047, 1319, 1568, 2093].forEach((f, i) => tones(o, [[f, 0.14, 0.7, i * 0.06], [f * 1.003, 0.09, 0.6, i * 0.06], [f * 3.01, 0.03, 0.2, i * 0.06]]))
     for (let i = 0; i < 18; i++) tones(o, [[2600 + ((i * 1777) % 4200), 0.03, 0.1, 0.4 + i * 0.05]])
   }],
+} as Record<Kind, [number, (o: Float32Array) => void]>
+
+/** Eine Schwingung als Tabelle: Klangfarbe aus Obertönen, danach kostet jeder Ton fast nichts */
+function wave(harmonics: readonly number[]): Float32Array {
+  const t = new Float32Array(2049)
+  for (let i = 0; i <= 2048; i++) harmonics.forEach((a, k) => { t[i] += a * Math.sin((TAU * (k + 1) * i) / 2048) })
+  return t
 }
+const BRASS = wave([1, 0.72, 0.55, 0.4, 0.28, 0.2, 0.13, 0.08, 0.05])
+const CHOIR = wave([1, 0.45, 0.16, 0.2, 0.06, 0.03])
+/** Gehaltener Akkord: je Ton drei leicht verstimmte Stimmen, das klingt nach vielen */
+function chord(o: Float32Array, wav: Float32Array, at: number, freqs: readonly number[], amp: number, attack: number, hold: number, release: number) {
+  const from = Math.floor(at * RATE)
+  const to = Math.min(o.length, from + Math.floor((hold + release * 5) * RATE))
+  for (const f of freqs) for (const [det, vib] of [[1, 5.1], [1.0045, 4.6], [0.9958, 5.6]] as const) {
+    let ph = Math.random() * 2048
+    let env = 0
+    // Lautstärke und Vibrato nur alle 64 Werte neu rechnen, das hört man nicht und das Handy dankt es
+    for (let i = from; i < to; i += 64) {
+      const t = (i + 64 - from) / RATE
+      const next = amp * Math.min(1, t / attack) * (t > hold ? Math.exp(-(t - hold) / release) : 1)
+      const step = ((f * det * 2048) / RATE) * (1 + 0.003 * Math.sin(TAU * vib * t))
+      const slope = (next - env) / 64
+      const end = Math.min(to, i + 64)
+      for (let j = i; j < end; j++) {
+        ph += step
+        if (ph >= 2048) ph -= 2048
+        env += slope
+        o[j] += wav[ph | 0] * env
+      }
+    }
+  }
+}
+/** Klare Glocke */
+function bell(o: Float32Array, at: number, f: number, amp: number, tau: number) {
+  ping(o, at, f, amp, tau)
+  ping(o, at, f * 1.002, amp * 0.6, tau)
+  ping(o, at, f * 2.01, amp * 0.35, tau * 0.6)
+  ping(o, at, f * 3.02, amp * 0.18, tau * 0.35)
+}
+/** Tiefer Einschlag mit Druckwelle und Becken */
+function boom(o: Float32Array, at: number, amp: number, tau: number, crash: number) {
+  thump(o, at, 190, 36, amp, tau)
+  thump(o, at, 95, 52, amp * 0.6, tau * 0.6)
+  noise(o, at, 0.02, amp * 1.4, 4000, 150)
+  noise(o, at, crash, amp * 0.5, 14000, 4500)
+  noise(o, at, crash * 0.7, amp * 0.55, 1100, 60)
+}
+/** Glitzern: viele kleine Glöckchen, die nach oben laufen */
+function glitter(o: Float32Array, at: number, len: number, n: number, amp: number) {
+  const scale = [1047, 1175, 1319, 1568, 1760]
+  for (let i = 0; i < n; i++) {
+    const p = i / n
+    bell(o, at + p * len + rnd(0, 0.03), scale[(i * 3) % 5] * 2 ** Math.min(2, Math.floor(p * 3)), amp * (1 - p * 0.6) * rnd(0.6, 1), rnd(0.12, 0.3))
+  }
+}
+
+Object.assign(RENDER, {
+  // Erz im Ofen: Zischen, Knistern und ein warmer Ton, wenn der Barren fertig ist
+  smelt: [1.1, (o) => {
+    noise(o, 0, 0.16, 0.5, 7000, 2200)
+    for (let i = 0; i < 9; i++) noise(o, rnd(0.02, 0.45), 0.003, rnd(0.4, 1), 6000, 900)
+    thump(o, 0, 90, 60, 0.4, 0.12)
+    hit(o, 0.46, 1240, 0.6, 2.6)
+    bell(o, 0.46, 988, 0.16, 0.3)
+  }],
+  // Schlag von innen gegen den Deckel
+  charge: [1.1, (o) => {
+    thump(o, 0, 170, 48, 1, 0.14)
+    noise(o, 0, 0.012, 1.4, 3200, 250)
+    noise(o, 0.03, 0.05, 0.4, 1800, 300)
+    ping(o, 0, 311, 0.28, 0.1)
+    for (const [f, a] of [[523, 0.2], [784, 0.15], [1047, 0.1]]) bell(o, 0.02, f, a, 0.32)
+  }],
+  // Spannung: Rauschen und Ton steigen an und brechen ab
+  riser: [1.3, (o) => {
+    let ph = 0, lp = 0, hp = 0
+    for (let i = 0; i < o.length; i++) {
+      const p = i / o.length
+      ph += (110 * 2 ** (p * 3.2)) / RATE
+      const n = Math.random() * 2 - 1
+      lp += (0.04 + 0.5 * p * p) * (n - lp)
+      hp += (0.01 + 0.2 * p) * (lp - hp)
+      const pulse = 0.6 + 0.4 * Math.sin(TAU * (5 * p + 11 * p * p) * 1.3)
+      o[i] += ((lp - hp) * 0.75 + BRASS[((ph % 1) * 2048) | 0] * 0.1 + BRASS[(((ph * 1.5) % 1) * 2048) | 0] * 0.07) * p ** 1.6 * pulse
+    }
+  }],
+  // Gewöhnlich: Deckel auf, kurzer heller Dreiklang
+  open0: [1.6, (o) => {
+    thump(o, 0, 150, 62, 0.7, 0.1)
+    noise(o, 0, 0.02, 0.8, 2600, 200)
+    ;[523, 659, 784].forEach((f, i) => bell(o, 0.05 + i * 0.075, f, 0.28, 0.32))
+  }],
+  // Episch: Einschlag, Lauf nach oben, Glitzern
+  open1: [2.8, (o) => {
+    boom(o, 0, 0.8, 0.22, 0.16)
+    ;[392, 523, 659, 784, 988, 1319].forEach((f, i) => bell(o, 0.06 + i * 0.07, f, 0.26, 0.5))
+    chord(o, CHOIR, 0.05, [262, 392, 494, 659], 0.045, 0.08, 0.7, 0.35)
+    glitter(o, 0.5, 0.9, 14, 0.09)
+  }],
+  // Legendär: Fanfare mit Bläsern
+  open2: [4.2, (o) => {
+    boom(o, 0, 1.1, 0.38, 0.34)
+    chord(o, BRASS, 0.02, [196, 392, 494, 587], 0.05, 0.012, 0.13, 0.04)
+    chord(o, BRASS, 0.24, [196, 392, 494, 587], 0.05, 0.012, 0.1, 0.04)
+    boom(o, 0.46, 0.85, 0.4, 0.4)
+    chord(o, BRASS, 0.46, [131, 262, 523, 659, 784, 1047], 0.05, 0.02, 1.3, 0.35)
+    chord(o, CHOIR, 0.46, [262, 330, 392, 523], 0.035, 0.1, 1.6, 0.4)
+    ;[1047, 1319, 1568, 2093].forEach((f, i) => bell(o, 0.5 + i * 0.09, f, 0.18, 0.7))
+    glitter(o, 0.9, 1.7, 30, 0.1)
+  }],
+  // Mythisch: drei große Akkorde mit Chor, der letzte bricht auf
+  open3: [6.4, (o) => {
+    boom(o, 0, 1.4, 0.7, 0.5)
+    const steps: ReadonlyArray<readonly [number, readonly number[], number]> = [[0, [104, 208, 415, 523, 622], 0.78], [0.9, [117, 233, 466, 587, 698], 0.78], [1.8, [131, 262, 523, 659, 784, 1047, 1319], 2.3]]
+    for (const [at, notes, hold] of steps) {
+      if (at) boom(o, at, at > 1 ? 1.4 : 0.8, at > 1 ? 0.7 : 0.35, at > 1 ? 0.6 : 0.25)
+      chord(o, BRASS, at, notes, 0.045, 0.03, hold, 0.12 + at * 0.16)
+      chord(o, CHOIR, at, notes.map((f) => f * 2), 0.024, 0.14, hold, 0.2 + at * 0.2)
+    }
+    ;[1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => bell(o, 1.85 + i * 0.1, f, 0.2, 0.9))
+    glitter(o, 0.2, 1.4, 18, 0.07)
+    glitter(o, 2.4, 2.8, 56, 0.11)
+  }],
+} satisfies Partial<Record<Kind, [number, (o: Float32Array) => void]>>)
 
 function buffer(c: AudioContext, kind: Kind): AudioBuffer {
   let b = buffers.get(kind)
@@ -165,6 +289,8 @@ function buffer(c: AudioContext, kind: Kind): AudioBuffer {
     b = c.createBuffer(1, Math.ceil(sec * RATE), RATE)
     const data = b.getChannelData(0)
     draw(data)
+    // Große Einschläge weich begrenzen: laut und voll, aber ohne Kratzen
+    if (kind === 'charge' || kind.startsWith('open')) for (let i = 0; i < data.length; i++) data[i] = 1.15 * Math.tanh(data[i] / 1.15)
     // Ende weich ausblenden, damit nichts knackt
     const fade = Math.min(data.length, 900)
     for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade

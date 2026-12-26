@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { MINE, ORES, TREASURE_BY_ID, TREASURE_RARITY, UPGRADES } from '../config/mine'
+import { MINE, ORES, UPGRADES } from '../config/mine'
 import {
   START_LEVELS, addBags, bagValue, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure,
-  saleLines, treasureValue, unlockedCount, upgradeCost,
+  saleLines, treasureBonus, treasureValue, unlockedCount, upgradeCost,
   type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
 import { levelFromXp } from '../game/level'
@@ -30,9 +30,7 @@ async function bestLevel(db: AppDB): Promise<number> {
 
 async function bonuses(db: AppDB) {
   const weeks = (await db.questLog.toArray()).filter((q) => q.id.startsWith('weekly-plan:')).length
-  const treasures = (await db.treasures.toArray())
-    .filter((t) => t.state === 'kept')
-    .reduce((a, t) => a + (TREASURE_BY_ID[t.item] ? TREASURE_RARITY[TREASURE_BY_ID[t.item].rarity].bonus : 0), 0)
+  const treasures = treasureBonus((await db.treasures.toArray()).filter((t) => t.state === 'kept').map((t) => t.item))
   return { weeks, treasures }
 }
 
@@ -40,6 +38,8 @@ export interface Stock {
   mine: Mine
   /** Erz-Faktor aller Ausbauten */
   oreMult: number
+  /** Schmelzofen vorhanden */
+  furnace: boolean
   hauls: HaulRecord[]
   /** Erz aus Workouts, noch nicht verkauft */
   mined: OreBag
@@ -56,22 +56,25 @@ export interface Stock {
   lastValue: number
 }
 
+const hasFurnace = (m: Mine) => (m.ups.ofen ?? 0) > 0
+
 export async function loadStock(db: AppDB, today: number): Promise<Stock> {
   const mine = await getMine(db, today)
   const hauls = (await db.hauls.toArray()).sort((a, b) => a.at - b.at)
   const { weeks, treasures } = await bonuses(db)
   const mult = priceMult(kindMult('preis', mine.ups), weeks, treasures)
+  const furnace = hasFurnace(mine)
   const mined = addBags(...hauls.filter((h) => h.soldFor == null).map((h) => h.ores))
   const trained = new Set((await db.workouts.toArray()).filter((w) => w.counted).map((w) => dayNumber(w.startedAt)))
   const last = hauls[hauls.length - 1]
   const days = last ? restDays(Math.max(mine.shiftDay, dayNumber(last.at)), today, trained) : 0
   const rested = restBag(last?.ores, days)
-  const lines = saleLines(addBags(mined, rested), mult)
+  const lines = saleLines(addBags(mined, rested), mult, furnace)
   return {
-    mine, oreMult: kindMult('erz', mine.ups), hauls, mined, rested, restDays: days, lines, mult, weeks, treasureBonus: treasures,
+    mine, oreMult: kindMult('erz', mine.ups), furnace, hauls, mined, rested, restDays: days, lines, mult, weeks, treasureBonus: treasures,
     value: lines.reduce((a, l) => a + l.value, 0),
     level: await bestLevel(db),
-    lastValue: last ? bagValue(last.ores, mult) : 0,
+    lastValue: last ? bagValue(last.ores, mult, furnace) : 0,
   }
 }
 
@@ -80,7 +83,7 @@ export async function settleMine(db: AppDB, w: WorkoutRecord, at: number, rnd: (
   if (await db.hauls.get(w.id!)) return
   const mine = await getMine(db, dayNumber(at))
   if (!(await db.mine.get('main'))) await db.mine.put(mine)
-  const { ores } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), kindMult('erz', mine.ups), mine.depth)
+  const { ores } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), kindMult('erz', mine.ups), mine.depth, hasFurnace(mine))
   if (!Object.keys(ores).length) return
   await db.hauls.put({ workoutId: w.id!, at, ores })
   const id = `mine:${w.id}`
@@ -103,7 +106,7 @@ export async function sellAll(db: AppDB, today: number): Promise<Sale | null> {
   return db.transaction('rw', db.tables, async () => {
     const s = await loadStock(db, today)
     if (s.value <= 0) return null
-    for (const h of s.hauls) if (h.soldFor == null) await db.hauls.update(h.workoutId, { soldFor: bagValue(h.ores, s.mult) })
+    for (const h of s.hauls) if (h.soldFor == null) await db.hauls.update(h.workoutId, { soldFor: bagValue(h.ores, s.mult, s.furnace) })
     const after = cap(s.mine.money + s.value)
     await db.mine.put({ ...s.mine, money: after, earned: cap(s.mine.earned + s.value), shiftDay: today - 1 })
     return { lines: s.lines, total: s.value, before: s.mine.money, after }
