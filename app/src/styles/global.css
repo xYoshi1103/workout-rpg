@@ -973,3 +973,11 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .world-card:disabled .world-pic { opacity: 0.45; }
 .world-pic { height: 74px; margin-bottom: 8px; border-radius: 16px; display: flex; align-items: flex-end; gap: 6px; padding: 10px; }
 .world-pic i { width: 16px; height: 16px; border-radius: 50%; }
+
+/* Einstellungen als kurze Liste */
+.set-group { font-size: 13px; color: var(--muted); margin: 0 4px 6px; }
+.set-row { min-height: 52px; padding: 6px 16px; }
+.set-row strong { font-weight: 500; }
+.set-value { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-sheet { display: flex; flex-direction: column; gap: 24px; }
+.set-sheet .section:only-child > .section-title h2 { display: none; }
