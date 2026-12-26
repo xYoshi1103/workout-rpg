@@ -647,16 +647,12 @@ h2 { font-size: 22px; }
 
 .chest-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; border-color: color-mix(in srgb, var(--chest) 60%, var(--line)); background: radial-gradient(100% 80% at 50% 0%, color-mix(in srgb, var(--chest) 18%, #151933), #151933 70%); box-shadow: 0 0 30px color-mix(in srgb, var(--chest) 22%, transparent); }
 .chest-card .btn-primary { width: 100%; }
-.chest-art { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
+.chest-art { overflow: visible; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
 .loot { width: 100%; display: grid; gap: 8px; }
 .loot-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--c) 12%, #0b0d1a); border: 1.5px solid var(--c); text-align: left; }
 .reduce-motion .xcard.shiny::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { .xcard.shiny::after { animation: none; } }
 
-/* Behalten oder nochmal */
-.decide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
-.decide .btn-primary, .decide .btn-ghost { min-height: 60px; }
-.decide .btn-primary { font-size: 17px; }
 /* Phase 10: Glücksleiste, Kraftstandards, Aufwärmen, leichte Woche */
 .notice.cyan { border-color: rgba(34, 211, 238, 0.55); }
 .notice-actions { display: flex; flex-direction: column; gap: 6px; }
@@ -670,57 +666,16 @@ h2 { font-size: 22px; }
 .std-fill { display: block; height: 100%; border-radius: 999px; background: var(--cyan); }
 .warm-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: rgba(167, 139, 250, 0.45); }
 
-/* Phase 11: Draft-Karten */
-.dcards { display: grid; gap: 10px; }
-.dcard {
-  display: grid; gap: 4px; text-align: left; width: 100%; min-height: 96px; padding: 14px 16px; color: var(--text);
-  border-radius: 18px; border: 1.5px solid var(--rar, var(--line));
-  background: linear-gradient(160deg, color-mix(in srgb, var(--rar, var(--line)) 16%, var(--card)), var(--card));
-  box-shadow: 0 0 18px color-mix(in srgb, var(--rar, var(--line)) 22%, transparent);
-}
-.dcard.static { min-height: 0; }
-.dcard-rarity { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rar); font-weight: 700; }
-.dcard-name { font-family: 'Space Grotesk', sans-serif; font-size: 20px; }
-.dcard-text { color: var(--muted); font-size: 14px; line-height: 1.35; }
-.dcard-label { color: var(--lime); font-size: 13px; font-weight: 600; }
-.draft-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: color-mix(in srgb, var(--rar) 55%, transparent); }
-
 /* Phase 11: Fingerabdruck */
 .print-big { display: grid; gap: 10px; justify-items: center; }
 .print-big .eyebrow { justify-self: start; }
 .print-stage { width: 100%; display: grid; place-items: center; padding: 6px 0; background: radial-gradient(circle at center, rgba(167, 139, 250, 0.14), transparent 65%); }
-.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 4px; }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .legend-item i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .print-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
 .print-tile { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; min-height: 44px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); color: var(--text); font-size: 12px; }
 .print-tile.on { border-color: var(--lime); }
-
-/* Phase 13: Runs */
-.run-map { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.run-node { display: grid; justify-items: center; gap: 6px; padding: 10px 2px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--bg); text-align: center; font-size: 11.5px; color: var(--muted); }
-.run-node b { font-family: var(--font-head); font-size: 20px; color: var(--muted); }
-.run-node.past { border-color: color-mix(in srgb, var(--lime) 45%, var(--line)); }
-.run-node.past b { color: var(--lime); }
-.run-node.now { border-color: var(--violet); color: var(--text); box-shadow: 0 0 16px rgba(167, 139, 250, 0.35); }
-.run-node.now b { color: var(--violet); }
-.run-node.boss.now { border-color: var(--pink); box-shadow: 0 0 16px rgba(255, 77, 125, 0.35); }
-.run-node.boss b { color: var(--pink); }
-.run-line { font-size: 14px; color: var(--muted); padding: 0 4px; }
-.run-line strong { color: var(--violet); }
-.run-boss { display: grid; gap: 8px; border-color: rgba(255, 77, 125, 0.45); }
-.run-boss .btn-ghost.small { flex: none; }
-.run-list { display: grid; gap: 10px; }
-.run-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); text-align: left; }
-.run-pick.on { border-color: var(--pink); }
-.relic { display: grid; gap: 2px; text-align: left; width: 100%; min-height: 56px; padding: 12px 16px; border-radius: 16px; border: 1.5px solid rgba(34, 211, 238, 0.45); background: color-mix(in srgb, var(--cyan) 7%, var(--card)); color: var(--text); }
-.relic span { color: var(--muted); font-size: 14px; line-height: 1.35; }
-.combo-dots { display: flex; gap: 6px; }
-.combo-dots i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line); }
-.combo-dots i.on { background: var(--lime); border-color: var(--lime); }
-.deck-row { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
-.deck-row:first-of-type { border-top: 0; }
-.draft-banner .chip { flex: none; white-space: nowrap; }
 
 /* Phase 15: Workout auf einem Bildschirm */
 .app.wk { gap: 10px; min-height: 100vh; min-height: 100dvh; padding-top: calc(14px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
@@ -730,8 +685,6 @@ h2 { font-size: 22px; }
 .wk-status { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; background: transparent; border: 0; color: var(--text); font-size: 13px; font-weight: 700; text-align: left; }
 .wk-status .bar { flex: 1 1 0; min-width: 24px; height: 7px; }
 .wk-status .bar > div { height: 100%; }
-.wk-card { max-width: 42%; padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--cyan); color: var(--cyan); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-card.on { border-color: var(--lime); color: var(--lime); }
 .wk-sets { display: flex; align-items: center; gap: 8px; }
 .wk-setsbtn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; background: transparent; border: 0; color: var(--text); text-align: left; }
 .wk-setsbtn strong { color: var(--violet); white-space: nowrap; }
@@ -764,3 +717,103 @@ h2 { font-size: 22px; }
   .wk .big-btn { height: 76px; }
   .wk .big-num .num { font-size: 58px !important; }
 }
+
+/* ---------- Phase 16: die Mine ---------- */
+.ore-icon, .coin-icon { flex: none; display: block; }
+.btn-primary.gold, .btn-ghost.gold { background: linear-gradient(180deg, #ffe26b, #ffb51c 60%, #e98d00); color: #2b1600; border-color: #ffd84d; box-shadow: 0 6px 24px rgba(255, 170, 20, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+.wealth { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.wealth > div { min-width: 0; }
+.wealth-num { font-size: clamp(22px, calc(480px / max(var(--len), 8)), 48px); font-weight: 700; line-height: 1.1; color: #ffd84d; white-space: nowrap; letter-spacing: -0.02em; }
+@media (max-width: 420px) { .wealth-num { font-size: clamp(20px, calc(118vw / max(var(--len), 8)), 44px); } }
+.store { display: grid; gap: 14px; }
+.store p, .boni p { margin: 0; font-size: 14px; }
+.store.full { border-color: rgba(255, 216, 77, 0.45); background: radial-gradient(120% 90% at 50% 0, rgba(255, 190, 40, 0.13), transparent 70%), var(--card); }
+.store-value { color: #ffd84d; font-size: 22px; font-weight: 700; }
+.ore-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 4px; }
+.ore-chip { display: grid; justify-items: center; min-width: 68px; line-height: 1.25; }
+.ore-chip b { font-size: 17px; }
+.ore-chip small, .up-text small, .layer small { color: var(--muted); font-size: 13px; }
+.ups { display: grid; gap: 4px; }
+.up-row { display: flex; align-items: center; gap: 12px; min-height: 76px; }
+.up-row + .up-row { border-top: 1px solid var(--line); }
+.up-icon { flex: none; width: 56px; height: 56px; }
+.up-text { flex: 1; min-width: 0; display: grid; gap: 2px; line-height: 1.3; }
+.buy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-height: 48px; min-width: 92px; padding: 0 12px; border-radius: 14px; border: 1.5px solid var(--line); background: transparent; color: var(--muted); font-family: var(--font-head); font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; cursor: default; }
+.buy.ok { cursor: pointer; color: #2b1600; border-color: #ffd84d; background: linear-gradient(180deg, #ffe26b, #ffb51c 60%, #e98d00); box-shadow: 0 4px 16px rgba(255, 170, 20, 0.28); }
+.buy.ok:active { transform: scale(0.95); }
+.buy.ok .coin-icon { display: none; }
+.shaft { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: #0f1225; }
+.layer { display: flex; align-items: center; gap: 14px; padding: 8px 18px; min-height: 62px; }
+.layer > span:nth-of-type(1) { flex: 1; display: grid; line-height: 1.3; }
+.layer + .layer { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.layer.now { background: linear-gradient(90deg, color-mix(in srgb, var(--ore) 24%, transparent), transparent 85%); box-shadow: inset 4px 0 0 var(--ore); }
+.layer.next { background: #090b16; }
+.layer.next .ore-icon { filter: brightness(0.35) saturate(0.5); }
+.layer.next strong { color: var(--muted); }
+.layer-price { color: #ffd84d; }
+.layer.next .layer-price { color: var(--muted); }
+.boni { display: grid; gap: 8px; }
+.boni b { color: var(--lime); }
+.mine-strip { display: grid; gap: 12px; padding: 14px 18px; border-color: rgba(255, 216, 77, 0.35); }
+.mine-money { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; background: none; border: 0; text-align: left; }
+.mine-money .num { flex: 1; font-size: clamp(19px, 6.4vw, 28px); font-weight: 700; color: #ffd84d; white-space: nowrap; }
+.mine-ores { display: flex; align-items: center; gap: 4px; }
+.mine-ores b { margin-left: 6px; font-size: 17px; }
+.wk-ore { display: inline-flex; align-items: center; gap: 4px; color: #ffd84d; white-space: nowrap; }
+.xp-fly { display: grid; justify-items: center; gap: 4px; }
+.fly-ore { display: flex; align-items: center; gap: 8px; text-shadow: 0 2px 10px #000; }
+.fly-xp { font-size: 16px; color: var(--muted); text-shadow: 0 2px 8px #000; }
+.vein { color: #ffd84d; font-size: 30px; text-shadow: 0 0 22px rgba(255, 200, 40, 0.8), 0 2px 8px #000; }
+
+/* Verkauf */
+.sale { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: radial-gradient(90% 55% at 50% 34%, #3a2708, #120d12 62%, #07080f); overflow: hidden; }
+.coin-rain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sale-in { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: calc(16px + env(safe-area-inset-top)) 14px 0; text-align: center; }
+.sale-item { height: 206px; display: grid; place-items: center; }
+.sale-ore { position: relative; display: grid; justify-items: center; gap: 2px; font-size: 20px; }
+.sale-ore .coin-icon { position: relative; filter: drop-shadow(0 10px 26px rgba(255, 170, 20, 0.5)); }
+.sale-rays { position: absolute; inset: -110px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 216, 77, 0.2) 0 9deg, transparent 9deg 24deg); mask: radial-gradient(circle, #000 25%, transparent 68%); -webkit-mask: radial-gradient(circle, #000 25%, transparent 68%); animation: rays 16s linear infinite; }
+@keyframes rays { to { transform: rotate(360deg); } }
+.shake { animation: shake 0.11s linear infinite alternate; }
+@keyframes shake { from { transform: translate(-1.5px, 1px) rotate(-1.4deg); } to { transform: translate(1.5px, -1px) rotate(1.4deg); } }
+.sale-money { position: relative; color: #ffe27a; }
+.sale-money::before { content: ''; position: absolute; inset: -30% 0; background: radial-gradient(closest-side, rgba(255, 180, 40, 0.28), transparent); }
+.sale-money .odo { position: relative; }
+.sale-money.done { color: #fff1b0; }
+.sale-in > .eyebrow { position: relative; text-shadow: 0 1px 6px #000; }
+.odo { --s: min(58px, calc((100vw - 34px) / (var(--len) * 0.72))); display: inline-flex; align-items: baseline; font-size: var(--s); font-weight: 700; line-height: 1.2; }
+.odo-cell { display: inline-block; height: 1.2em; width: 0.64em; overflow: hidden; vertical-align: bottom; }
+.odo-strip { display: block; will-change: transform; }
+.odo-strip i { display: block; height: 1.2em; font-style: normal; text-align: center; }
+.odo-sep { width: 0.24em; text-align: center; align-self: flex-end; }
+.odo-unit { font-size: 0.6em; margin-left: 0.3em; align-self: flex-end; }
+.sale-plus { min-height: 40px; font-size: 30px; font-weight: 700; color: var(--lime); }
+.sale-lines { list-style: none; margin: 4px 0 0; padding: 10px 14px; width: min(100%, 340px); display: grid; gap: 4px; border-radius: 18px; background: rgba(8, 9, 18, 0.78); }
+.sale-lines li { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 15px; }
+.sale-lines span { flex: 1; }
+.sale-lines b { color: #ffd84d; }
+.sale-foot { position: relative; padding: 14px 20px calc(20px + env(safe-area-inset-bottom)); width: min(100%, 480px); margin: 0 auto; min-height: 104px; }
+.sale-skip { width: 100%; min-height: 48px; background: rgba(8, 7, 14, 0.72); border: 1px solid rgba(255, 210, 120, 0.25); border-radius: 16px; color: #f0e6d2; }
+
+/* Schätze */
+.treasure { display: grid; gap: 10px; justify-items: center; width: 100%; padding: 16px; text-align: center; border-radius: var(--radius); border: 1.5px solid color-mix(in srgb, var(--rar) 60%, transparent); background: radial-gradient(90% 70% at 50% 20%, color-mix(in srgb, var(--rar) 20%, transparent), transparent), var(--card); }
+.treasure-text { display: grid; gap: 2px; }
+.treasure-text .eyebrow { color: var(--rar); }
+.treasure-text strong { font-family: var(--font-head); font-size: 22px; }
+.treasure-btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; width: 100%; }
+.treasure-btns button { display: grid; justify-items: center; align-content: center; min-height: 60px; line-height: 1.25; }
+.treasure-btns small { color: #ffd84d; font-size: 13px; }
+.treasure-btns .keep small { color: var(--lime); }
+.codex { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.codex > div { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 12px 6px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); text-align: center; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.codex small { color: var(--rar); font-size: 12px; }
+.codex .unknown svg { filter: brightness(0) opacity(0.55); }
+.codex .unknown strong { color: var(--muted); }
+.reduce-motion .shake, .reduce-motion .sale-rays { animation: none; }
+@media (prefers-reduced-motion: reduce) { .shake, .sale-rays { animation: none; } }
+@media (max-height: 700px) { .sale-item { height: 160px; } .sale-ore svg { width: 100px; height: 100px; } }
+.celebrate-ore { width: 100%; margin-top: 10px; padding: 8px 14px; border-radius: 18px; border: 1.5px solid var(--line); background: rgba(11, 13, 26, 0.6); display: grid; gap: 2px; justify-items: center; }
+.celebrate-ore.is-vein { border-color: #ffcf4a; background: radial-gradient(90% 140% at 50% 0%, rgba(255, 190, 40, 0.3), rgba(11, 13, 26, 0.7)); box-shadow: 0 0 26px rgba(255, 190, 40, 0.3); }
+.celebrate-ore strong { color: #ffd84d; font-family: var(--font-head); font-size: 21px; }
+.celebrate-ore > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
+.celebrate-ore span { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }

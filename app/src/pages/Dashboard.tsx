@@ -1,17 +1,17 @@
 import { motion } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { RUN } from '../config/run'
-import { getExercise } from '../config/exercises'
-import { bossHp } from '../game/run'
 import { BACKUP_REMINDER_DAYS, DELOAD, SEASON, STATS, type StatId } from '../config/balance'
 import { backupDue } from '../db/backup'
 import { db } from '../db/db'
 import { useChests } from '../db/engagement'
 import { useQuestSnapshot, useStatPoints } from '../db/history'
 import { endDeload, snoozeDeload, startDeload, useDeload, useDeloadWeek } from '../db/insights'
-import { tickRun, useRun } from '../db/run'
+import { useStock } from '../db/mine'
+import { formatMoney, fullMoney } from '../game/money'
+import { CoinIcon } from '../ui/mine/Icons'
+import { OreIcon } from '../ui/mine/OreIcon'
+import { useSale } from '../ui/mine/useSale'
 import { useSeason } from '../db/seasons'
 import { useRewardState } from '../db/settings'
 import { useActiveWorkout, useStreak, useToday, useWorkoutCount } from '../db/workouts'
@@ -91,10 +91,8 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const season = useSeason(dayNo)
   const seasonOpen = featureOpen('seasons', lv.level, profile.prestige)
   const review = useFreshReview(dayNo, profile, lv.level)
-  const run = useRun(dayNo)
-  useEffect(() => {
-    void tickRun(db, dayNo) // neuer Tag: abgelaufenen Run abrechnen, neues Relikt anbieten
-  }, [dayNo])
+  const stock = useStock(dayNo)
+  const { sell, show } = useSale(s, dayNo)
   const chestsOpen = useChests()?.waiting.length ?? 0
   const dailyShare = daily ? Math.min(1, daily.target > 0 ? daily.progress / daily.target : 0) : 0
 
@@ -163,7 +161,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
           </div>
           {chestsOpen > 0 && (
             <button className="spin-pill chest" onClick={() => nav('/truhen')}>
-              {chestsOpen === 1 ? 'Truhe wartet' : `${chestsOpen} Truhen warten`}
+              {chestsOpen === 1 ? 'Kiste wartet' : `${chestsOpen} Kisten warten`}
             </button>
           )}
         </div>
@@ -190,6 +188,25 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
           </div>
         </div>
       </motion.section>
+
+      {stock && (
+        <motion.section className="card mine-strip" {...rise(1)} aria-label="Deine Mine">
+          <button className="mine-money" onClick={() => nav('/mine')} aria-label={`Zur Mine, dein Geld: ${formatMoney(stock.mine.money)}`}>
+            <CoinIcon size={36} />
+            <span className="num">{fullMoney(stock.mine.money)}</span>
+            <span aria-hidden="true" className="muted">›</span>
+          </button>
+          {stock.value > 0 && (
+            <div className="card-row">
+              <span className="mine-ores">
+                {[...stock.lines].reverse().slice(0, 3).map((l) => <OreIcon key={l.ore.id} id={l.ore.id} size={32} glow={false} />)}
+                <b className="num">{formatMoney(stock.value)}</b>
+              </span>
+              <button className="btn-ghost small gold" onClick={() => void sell()}>Verkaufen</button>
+            </div>
+          )}
+        </motion.section>
+      )}
 
       {notice && <motion.div {...rise(1)}>{notice}</motion.div>}
 
@@ -236,25 +253,8 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
         </motion.section>
       )}
 
-      {(run || boss || (season && seasonOpen)) && (
+      {(boss || (season && seasonOpen)) && (
         <motion.section className="card bosses" {...rise(4)}>
-          {run && (
-            <button className="boss-row" onClick={() => nav('/run')}>
-              <span className="card-row">
-                <span className="eyebrow" style={{ color: 'var(--violet)' }}>Run · Woche {run.moment.week} von {RUN.weeks.length} · {run.moment.name}</span>
-                <span aria-hidden="true">›</span>
-              </span>
-              <span className="boss-name">{run.moment.phase === 'boss' ? `Boss: ${getExercise(run.run.bossExerciseId).name}` : `Noch ${RUN.weeks.length - run.moment.week} ${RUN.weeks.length - run.moment.week === 1 ? 'Woche' : 'Wochen'} bis zum Boss`}</span>
-              {run.moment.phase === 'boss' && (
-                <span className="bar boss slim" style={{ display: 'block' }} role="progressbar" aria-valuenow={bossHp(run.score, run.run.startBest)} aria-valuemin={0} aria-valuemax={100} aria-label="Lebenspunkte des Run-Bosses">
-                  <motion.div initial={false} animate={{ width: `${bossHp(run.score, run.run.startBest)}%` }} />
-                </span>
-              )}
-              <span className="muted" style={{ fontSize: 13, color: run.pending ? 'var(--lime)' : undefined }}>
-                {run.canFinish ? 'Boss herausgefordert, du kannst den Run abschließen' : run.pending ? 'Eine Auswahl für dein Deck wartet' : run.moment.text}
-              </span>
-            </button>
-          )}
           {season && seasonOpen && (
             <button className="boss-row" style={{ '--season': season.info.def.color } as React.CSSProperties} onClick={() => nav('/saison')}>
               <span className="card-row">
@@ -296,6 +296,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
           )
         })}
       </motion.section>
+      {show}
     </div>
   )
 }

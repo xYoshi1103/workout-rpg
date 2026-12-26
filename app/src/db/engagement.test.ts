@@ -40,7 +40,7 @@ describe('Plan-Workouts', () => {
     expect((await d.workouts.get(extra))!.planned).toBeFalsy()
   })
 
-  it('Workouts geben keine XP für die Truhen', async () => {
+  it('Workouts geben keine XP für die Kisten', async () => {
     const d = await fresh()
     const id = await train(d, T0, 60)
     const before = (await d.profile.get('main'))!.xp
@@ -50,7 +50,7 @@ describe('Plan-Workouts', () => {
 })
 
 describe('Früheres Glücksrad', () => {
-  it('offene Drehs werden einmalig zu Holztruhen', async () => {
+  it('offene Drehs werden einmalig zu Holzkisten', async () => {
     const d = await fresh()
     await d.spins.add({ id: 'goal:9:0', source: 'goal', earnedAt: 5 })
     await d.spins.add({ id: 'workout:7', source: 'workout', earnedAt: 6, workoutId: 7, rolled: { prize: 'freeze', kind: 'f', segment: 2 } })
@@ -93,7 +93,7 @@ describe('Ziele', () => {
     expect(g.startKg).toBe(60)
   })
 
-  it('Etappen geben je eine Truhe, jede nur einmal; Ziel erreicht wird vermerkt', async () => {
+  it('Etappen geben je eine Kiste, jede nur einmal; Ziel erreicht wird vermerkt', async () => {
     const d = await fresh()
     await train(d, T0, 60)
     await addGoal(d, 'bankdruecken', 80)
@@ -115,8 +115,8 @@ describe('Ziele', () => {
   })
 })
 
-describe('Rekord-Truhen', () => {
-  it('Rekord im Plan-Workout gibt eine Truhe, der erste Satz nicht', async () => {
+describe('Rekord-Kisten', () => {
+  it('Rekord im Plan-Workout gibt eine Kiste, der erste Satz nicht', async () => {
     const d = await fresh()
     const first = await train(d, T0, 60)
     expect(await d.chests.count()).toBe(0) // keine Vorleistung, kein Rekord
@@ -127,14 +127,14 @@ describe('Rekord-Truhen', () => {
     expect(first).not.toBe(id)
   })
 
-  it('kein Rekord, keine Truhe', async () => {
+  it('kein Rekord, keine Kiste', async () => {
     const d = await fresh()
     await train(d, T0, 70)
     await train(d, T0 + DAY, 60)
     expect(await d.chests.count()).toBe(0)
   })
 
-  it('Mehrtraining gibt keine Truhe', async () => {
+  it('Mehrtraining gibt keine Kiste', async () => {
     const d = await fresh()
     for (const [i, x] of [0, 1, 3, 4].entries()) await train(d, T0 + x * DAY, 60 + i)
     const before = await d.chests.count()
@@ -162,7 +162,7 @@ describe('Rekord-Truhen', () => {
     expect(out?.loot).toEqual(['shine:bankdruecken'])
   })
 
-  it('Workout löschen: wartende Truhe verfällt, geöffnete bleibt samt Funden', async () => {
+  it('Workout löschen: wartende Kiste verfällt, geöffnete bleibt samt Funden', async () => {
     const d = await fresh()
     await train(d, T0, 60)
     const a = await train(d, T0 + DAY, 70)
@@ -175,7 +175,7 @@ describe('Rekord-Truhen', () => {
     expect(left[0].openedAt).toBeDefined()
   })
 
-  it('Backup und Zurücksetzen enthalten Truhen', async () => {
+  it('Backup und Zurücksetzen enthalten Kisten', async () => {
     const d = await fresh()
     await train(d, T0, 60)
     await train(d, T0 + DAY, 70)
@@ -189,7 +189,7 @@ describe('Rekord-Truhen', () => {
 })
 
 describe('Glücksleiste', () => {
-  it('nach 10 geplanten Workouts kommt eine garantierte Goldtruhe, ohne Rekord', async () => {
+  it('nach 10 geplanten Workouts kommt eine garantierte Goldkiste, ohne Rekord', async () => {
     const d = await fresh()
     for (let w = 0; w < 3; w++) for (const x of [0, 1, 3, 4]) await train(d, T0 + w * 7 * DAY + x * DAY, 80)
     const chests = await d.chests.toArray()
@@ -210,17 +210,17 @@ describe('Glücksleiste', () => {
     expect((await luckState(d)).points).toBe(before)
   })
 
-  it('Rekord-Truhen geben Zusatzpunkte', async () => {
+  it('Rekord-Kisten geben Zusatzpunkte', async () => {
     const d = await fresh()
     await train(d, T0, 60)
-    await train(d, T0 + DAY, 70) // Goldtruhe: +1 Workout +3 Bonus
+    await train(d, T0 + DAY, 70) // Goldkiste: +1 Workout +3 Bonus
     const { luckState } = await import('./engagement')
     expect((await luckState(d)).points).toBe(1 + 1 + 3)
   })
 })
 
 describe('Meilenstein-Jackpot', () => {
-  it('Level 25 gibt einmalig eine Jackpot-Goldtruhe, keinen Dreh', async () => {
+  it('Level 25 gibt einmalig eine Jackpot-Goldkiste, keinen Dreh', async () => {
     const d = await fresh(totalXpForLevel(25) + 10)
     await train(d, T0, 80)
     await train(d, T0 + DAY, 80)
@@ -244,7 +244,7 @@ describe('Meilenstein-Jackpot', () => {
 })
 
 describe('Sicherung und Zurücksetzen', () => {
-  it('Backup enthält Ziele, Truhen und alte Drehs', async () => {
+  it('Backup enthält Ziele, Kisten und alte Drehs', async () => {
     const d = await fresh()
     await train(d, T0, 60)
     await addGoal(d, 'bankdruecken', 100)
@@ -256,7 +256,7 @@ describe('Sicherung und Zurücksetzen', () => {
     expect(await d2.spins.count()).toBe(await d.spins.count())
   })
 
-  it('Fortschritt zurücksetzen leert Ziele, Truhen und alte Drehs', async () => {
+  it('Fortschritt zurücksetzen leert Ziele, Kisten und alte Drehs', async () => {
     const d = await fresh()
     await train(d, T0, 60)
     await d.spins.add({ id: 'workout:99', source: 'workout', earnedAt: 1, spunAt: 2, prize: 'freeze' })

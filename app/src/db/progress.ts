@@ -10,7 +10,7 @@ import { dayNumber, weekStart } from '../lib/date'
 import type { AppDB } from './db'
 import { loadMetrics, loadStreak, questContext } from './history'
 import { settleCollectibles } from './seasons'
-import { dropReward } from './run'
+import { dropHaul } from './mine'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { SetRecord, WorkoutRecord, XpEntry, XpSource } from './types'
 
@@ -62,6 +62,7 @@ export async function createWorkout(db: AppDB, session: string, exerciseIds: str
 
 export interface SetResult {
   setId: number
+  loggedAt: number
   xp: SetXp
   prs: PersonalRecord[]
   /** Erster Rekord dieser Übung im Workout: große Feier */
@@ -101,7 +102,7 @@ async function awardSet(db: AppDB, w: WorkoutRecord, set: SetRecord): Promise<Se
     { at: set.loggedAt, workoutId: w.id, setId: set.id },
     { set: xp.set, pr: xp.pr, streak: xp.streak, comeback: xp.comeback, prestigeBonus: xp.prestigeBonus },
   )
-  return { setId: set.id!, xp, prs, bigMoment, ...totals }
+  return { setId: set.id!, loggedAt: set.loggedAt, xp, prs, bigMoment, ...totals }
 }
 
 export async function addSet(db: AppDB, input: Omit<SetRecord, 'id' | 'loggedAt' | 'prs'>, at = Date.now()): Promise<SetResult> {
@@ -131,7 +132,7 @@ export async function removeWorkout(db: AppDB, id: number): Promise<void> {
     // Schon gedrehte Drehs und ihre Gewinne bleiben, offene verfallen mit dem Workout
     await db.spins.where('workoutId').equals(id).filter((s) => s.spunAt == null).delete()
     await db.chests.where('workoutId').equals(id).filter((c) => c.openedAt == null).delete()
-    await dropReward(db, id)
+    await dropHaul(db, id)
     await db.sets.where('workoutId').equals(id).delete()
     await db.workouts.delete(id)
   })

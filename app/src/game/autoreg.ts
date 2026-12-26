@@ -63,23 +63,3 @@ export function adjustNext(i: AdjustInput): Adjustment | null {
   }
   return same
 }
-
-/**
- * Startvorschlag in einer Aufbauwoche: der normale Vorschlag, aber so, dass das Tank-Ziel der Woche passt.
- * Ohne Tank-Angaben aus der letzten Einheit bleibt der normale Vorschlag.
- */
-export function fitToTank<T extends { weightKg: number; reps: number }>(
-  next: T, last: ReadonlyArray<{ weightKg: number; reps: number; rir?: number }>, i: Omit<AdjustInput, 'set'>,
-): (T | { weightKg: number; reps: number }) {
-  const top = Math.max(...last.map((s) => s.weightKg))
-  const hard = last.filter((s) => s.weightKg === top && typeof s.rir === 'number').sort((a, b) => a.reps + a.rir! - (b.reps + b.rir!))[0]
-  if (!hard) return next
-  // Was mit dem vorgeschlagenen Gewicht heute im Tank bliebe, eine Wiederholung Fortschritt eingerechnet
-  const body = i.bodyKg ?? 0
-  if (next.weightKg + body <= 0) return next
-  const max = epley1RM(top + body, hard.reps + hard.rir! + 1)
-  const rir = Math.floor((max / (next.weightKg + body) - 1) * 30 + 1e-6) - next.reps
-  if (rir >= i.targetRir) return next
-  const a = adjustNext({ ...i, set: { weightKg: next.weightKg, reps: Math.max(1, next.reps + Math.min(0, rir)), rir: Math.max(0, rir) } })
-  return a && a.kind !== 'up' ? { weightKg: a.weightKg, reps: a.reps } : next
-}

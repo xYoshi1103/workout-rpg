@@ -1,0 +1,147 @@
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
+import { describe, expect, it } from 'vitest'
+import { dayNumber } from '../lib/date'
+import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
+import { createDb, type AppDB } from './db'
+import { openChestNow } from './engagement'
+import { buyUpgrade, digDeeper, keepTreasure, loadStock, openMine, retireRuns, sellAll, sellTreasure } from './mine'
+import { addSet, completeWorkout, createWorkout, removeWorkout } from './progress'
+import { DEFAULT_SETTINGS } from './settings-defaults'
+
+let n = 0
+const T0 = new Date(2026, 5, 8, 10).getTime() // Montag
+const DAY = 86400000
+const D0 = dayNumber(T0)
+
+async function fresh(): Promise<AppDB> {
+  const d = createDb(`mine-${n++}`)
+  await d.settings.put({ ...DEFAULT_SETTINGS, trainingDays: [0, 1, 3, 4] })
+  await d.profile.put({ id: 'main', xp: 0, createdAt: T0 })
+  await d.planHistory.put({ day: 0, trainingDays: [0, 1, 3, 4] })
+  return d
+}
+async function train(d: AppDB, at: number, kg = 80, rnd = () => 0.99) {
+  const id = await createWorkout(d, 'Push', ['bankdruecken'], at)
+  for (let i = 0; i < 6; i++) await addSet(d, { workoutId: id, exerciseId: 'bankdruecken', warmup: false, weightKg: kg, reps: 8 }, at + i * 60000)
+  await completeWorkout(d, id, at + 600000, rnd)
+  return id
+}
+
+describe('Erz und Verkauf', () => {
+  it('Workout bringt Erz, Verkauf bringt Geld, genau einmal', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    const s = await loadStock(d, D0)
+    expect(s.value).toBeGreaterThan(0)
+    const sale = (await sellAll(d, D0))!
+    expect(sale).toMatchObject({ before: 0, total: s.value, after: s.value })
+    expect(await sellAll(d, D0)).toBeNull()
+    expect(await d.mine.get('main')).toMatchObject({ money: s.value, earned: s.value })
+  })
+  it('zweimal gleichzeitig getippt: nur ein Verkauf', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    const out = await Promise.all([sellAll(d, D0), sellAll(d, D0)])
+    expect(out.filter(Boolean)).toHaveLength(1)
+  })
+  it('Mehrtraining bringt weder Erz noch Kiste', async () => {
+    const d = await fresh()
+    for (const x of [0, 1, 3, 4]) await train(d, T0 + x * DAY)
+    const id = await train(d, T0 + 5 * DAY + 3600000, 80, () => 0)
+    expect(await d.hauls.get(id)).toBeUndefined()
+    expect(await d.chests.get(`mine:${id}`)).toBeUndefined()
+  })
+  it('gelöschtes Workout nimmt Erz oder Erlös mit, nie unter null', async () => {
+    const d = await fresh()
+    const a = await train(d, T0)
+    const b = await train(d, T0 + DAY)
+    await removeWorkout(d, a)
+    expect((await loadStock(d, D0 + 1)).hauls).toHaveLength(1)
+    await sellAll(d, D0 + 1)
+    await d.mine.update('main', { money: 5 })
+    await removeWorkout(d, b)
+    expect((await d.mine.get('main'))!.money).toBe(0)
+  })
+  it('Ruhetage arbeiten weiter, abgerechnet nur einmal', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    await sellAll(d, D0)
+    expect((await loadStock(d, D0 + 1)).restDays).toBe(0)
+    expect((await loadStock(d, D0 + 3)).restDays).toBe(2)
+    expect((await sellAll(d, D0 + 3))!.total).toBeGreaterThan(0)
+    expect(await sellAll(d, D0 + 3)).toBeNull()
+  })
+})
+
+describe('Ausbauten', () => {
+  it('nur mit genug Geld', async () => {
+    const d = await fresh()
+    await openMine(d, T0)
+    expect(await buyUpgrade(d, 'pick', D0)).toBe(false)
+    await d.mine.update('main', { money: 1000 })
+    expect(await buyUpgrade(d, 'pick', D0)).toBe(true)
+    expect(await d.mine.get('main')).toMatchObject({ pick: 1, money: 400 })
+  })
+  it('neue Schicht braucht Geld und Level, Prestige verschließt nichts', async () => {
+    const d = await fresh()
+    await openMine(d, T0)
+    await d.mine.update('main', { money: 1e6 })
+    expect(await digDeeper(d, D0)).toBe(false)
+    await d.profile.update('main', { maxLevel: 3 })
+    expect(await digDeeper(d, D0)).toBe(true)
+    expect((await d.mine.get('main'))!.depth).toBe(1)
+    expect(await digDeeper(d, D0)).toBe(false) // Eisen ab Level 4
+  })
+})
+
+describe('Schätze', () => {
+  it('Kiste gibt einen Schatz: behalten erhöht den Preis, später verkaufen geht einmal', async () => {
+    const d = await fresh()
+    const id = await train(d, T0, 80, () => 0)
+    const out = (await openChestNow(d, `mine:${id}`, () => 0.5, T0))!
+    expect(out.treasure).toMatchObject({ state: 'new', id: `mine:${id}` })
+    const before = (await loadStock(d, D0)).mult
+    await keepTreasure(d, out.treasure.id)
+    expect((await loadStock(d, D0)).mult).toBeGreaterThan(before)
+    const sale = (await sellTreasure(d, out.treasure.id, D0))!
+    expect(sale.total).toBe(out.treasure.value)
+    expect(await sellTreasure(d, out.treasure.id, D0)).toBeNull()
+    expect((await loadStock(d, D0)).mult).toBe(before)
+  })
+})
+
+describe('Umstieg', () => {
+  it('Daten aus Version 9 bleiben, alte Workouts bringen nachträglich Erz, nur einmal', async () => {
+    const src = await fresh()
+    await train(src, T0)
+    const name = `mine-old-${n++}`
+    const old = new Dexie(name)
+    old.version(9).stores({ settings: 'id', profile: 'id', workouts: '++id, startedAt', sets: '++id, workoutId, exerciseId, loggedAt', runs: '++id' })
+    await old.table('workouts').bulkPut(await src.workouts.toArray())
+    await old.table('sets').bulkPut(await src.sets.toArray())
+    await old.table('runs').put({ id: 1, startDay: D0, bossExerciseId: 'x', startBest: 1, deck: [], relics: [], relicOffers: [], rewards: [] })
+    await old.table('profile').put({ id: 'main', xp: 5, createdAt: 1, deloads: [{ from: D0 + 21, to: D0 + 27, run: 1 }, { from: 1, to: 7 }] })
+    old.close()
+    const d = createDb(name)
+    await retireRuns(d, D0 + 2)
+    await openMine(d, T0 + 2 * DAY)
+    await openMine(d, T0 + 2 * DAY)
+    expect(await d.sets.count()).toBe(6)
+    expect(await d.hauls.count()).toBe(1)
+    expect((await d.runs.get(1))!.abandoned).toBe(true)
+    expect((await d.profile.get('main'))!.deloads).toEqual([{ from: 1, to: 7 }])
+  })
+  it('Sicherung und Zurücksetzen umfassen die Mine', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    await sellAll(d, D0)
+    const file = parseBackup(JSON.stringify(await buildBackup(d)))
+    const money = (await d.mine.get('main'))!.money
+    await resetData(d, 'progress')
+    expect(await d.mine.count()).toBe(0)
+    await restoreBackup(d, file)
+    expect((await d.mine.get('main'))!.money).toBe(money)
+    expect(await d.hauls.count()).toBe(1)
+  })
+})

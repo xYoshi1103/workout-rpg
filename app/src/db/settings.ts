@@ -7,7 +7,7 @@ import { db } from './db'
 import { convertOpenSpins } from './engagement'
 import { syncCustomExercises } from './library'
 import { backfillXp, ensurePlanHistory, unlockAchievements } from './progress'
-import { tickRun } from './run'
+import { openMine, retireRuns } from './mine'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 import type { Profile, Settings } from './types'
 
@@ -24,8 +24,9 @@ export async function ensureDefaults(): Promise<void> {
   await syncCustomExercises(db)
   await ensurePlanHistory(db)
   await backfillXp(db)
-  await tickRun(db, dayNumber(Date.now()))
-  await convertOpenSpins(db) // Das Glücksrad gibt es nicht mehr: offene Drehs werden Truhen
+  await retireRuns(db, dayNumber(Date.now()))
+  await openMine(db)
+  await convertOpenSpins(db) // Das Glücksrad gibt es nicht mehr: offene Drehs werden Kisten
   // Abzeichen für schon vorhandene Daten still nachtragen (ohne Feier)
   if ((await db.workouts.count()) > 0) await unlockAchievements(db, Date.now())
 }

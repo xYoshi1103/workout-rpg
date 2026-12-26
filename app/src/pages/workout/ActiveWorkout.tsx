@@ -4,14 +4,14 @@ import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
 import { evaluateSet } from '../../db/progress'
 import { AUTOREG, DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
-import { CARD_BY_ID, RARITY } from '../../config/draft'
 import { db } from '../../db/db'
-import { ensureDraft, pickCard, redrawOffer, setCardPlayed, skipDraft } from '../../db/draft'
-import { activeRun, useRun } from '../../db/run'
-import { RELIC_FX } from '../../config/run'
-import { adjustNext, fitToTank, type Adjustment } from '../../game/autoreg'
-import { bossHp, bossTarget, runMoment, withPatience } from '../../game/run'
-import { DraftCardFace } from '../../ui/DraftCardFace'
+import { ORE_BY_ID } from '../../config/mine'
+import { useStock } from '../../db/mine'
+import { adjustNext, type Adjustment } from '../../game/autoreg'
+import { haulOf, saleLines, type OreBag } from '../../game/mine'
+import { formatMoney } from '../../game/money'
+import { mineSound } from '../../lib/mineSound'
+import { OreIcon } from '../../ui/mine/OreIcon'
 import { lightWorkoutIds } from '../../db/insights'
 import { dayNumber } from '../../lib/date'
 import { deloadTarget, inDeload } from '../../game/deload'
@@ -27,13 +27,12 @@ import {
 import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
 import { levelFromXp } from '../../game/level'
 import { epley1RM, paceSecPerKm, setVolume } from '../../game/strength'
-import { detectStall, suggestNext, type SuggestionKind } from '../../game/suggest'
+import { detectStall, suggestNext } from '../../game/suggest'
 import {
   displayToKm, formatClock, formatPace, formatVolume, formatWeight, fromDisplayWeight, fmt, kmToDisplay,
   stepInKg, toDisplayWeight, weightStepDisplay,
 } from '../../lib/format'
 import { buzz } from '../../lib/haptics'
-import { playSound } from '../../lib/sound'
 import { Celebration, type CelebrationData } from '../../ui/Celebration'
 import { Sheet } from '../../ui/Sheet'
 import { BossBar } from '../../ui/BossBar'
@@ -50,7 +49,6 @@ const SUGGEST_NOTE = {
   'more-reps': 'Ziel für heute',
   hold: 'Letztes Mal war es am Limit, halte das Niveau',
   'less-weight': 'Etwas leichter, saubere Wiederholungen zuerst',
-  tank: 'passend zum Tank-Ziel dieser Run-Woche',
 } as const
 
 const ADJUST_NOTE = {
@@ -110,7 +108,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const sets = useWorkoutSets(wid)
   const profile = useProfile()
   const streak = useStreak()
-  const boss = useQuestSnapshot(useToday())?.boss
+  const today = useToday()
+  const boss = useQuestSnapshot(today)?.boss
+  const stock = useStock(today)
   const [hit, setHit] = useState<{ id: number; text: string } | null>(null)
   const [swap, setSwap] = useState(false)
 
@@ -122,14 +122,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const isRun = ex?.type === 'run'
   const history = useExerciseHistory(exId)
   const ghost = history && ex && !isRun ? ghostFor(history, ex.id, wid, workout.startedAt) : null
-  const draft = workout.draft
-  useEffect(() => {
-    if (!draft) void ensureDraft(db, wid)
-  }, [draft, wid])
-  const choosing = !!draft && !draft.picked && !draft.skipped && sets.length === 0
-  const myCard = draft?.picked ? CARD_BY_ID[draft.picked] : undefined
-  const run = useRun(dayNumber(workout.startedAt))
-  const relic = (id: string) => !!run?.run.relics.includes(id)
+  const haul = haulOf(workout, sets, stock?.mine.pick ?? 0, stock?.mine.depth ?? 0)
   const [lightIds, setLightIds] = useState<ReadonlySet<number>>(() => new Set())
   const lightNow = inDeload(profile?.deloads, dayNumber(workout.startedAt))
   const stall = history && ex && !isRun && !lightNow ? detectStall(history.filter((x) => !lightIds.has(x.workoutId)), wid) : null
@@ -150,7 +143,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [flash, setFlash] = useState(0)
-  const [fly, setFly] = useState<{ id: number; text: string } | null>(null)
+  const [fly, setFly] = useState<{ id: number; text: string; ores?: OreBag; vein?: boolean } | null>(null)
   const [party, setParty] = useState<CelebrationData | null>(null)
   const busy = useRef(false)
 
@@ -167,12 +160,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   }
 
   /** Nächster Satz nach `set`. In leichten Wochen wird nicht angepasst. */
-  const nextAfter = (id: string, set: Pick<SetRecord, 'weightKg' | 'reps' | 'rir'>, targetRir: number, patient: boolean): Adjustment | 'ask' | null => {
+  const nextAfter = (id: string, set: Pick<SetRecord, 'weightKg' | 'reps' | 'rir'>, targetRir = AUTOREG.targetRir): Adjustment | 'ask' | null => {
     const e = getExercise(id)
     if (lightNow || e.timed || e.type === 'run') return null
-    const a = adjustNext({ set, type: e.type, goal: s.goal, stepKg: stepInKg(e.stepKg, s.weightUnit), targetRir, bodyKg: e.bodyKg }) ?? 'ask'
-    // Relikt Geduld: mehr Gewicht erst in der nächsten Einheit
-    return patient && a !== 'ask' && a.kind === 'up' ? { weightKg: set.weightKg, reps: set.reps, kind: 'same' } : a
+    return adjustNext({ set, type: e.type, goal: s.goal, stepKg: stepInKg(e.stepKg, s.weightUnit), targetRir, bodyKg: e.bodyKg }) ?? 'ask'
   }
 
   // Startwerte: Werte aus diesem Workout, sonst Vorschlag aus der letzten Einheit, sonst Standard.
@@ -180,7 +171,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (!exId) return
     const e = getExercise(exId)
     let alive = true
-    void Promise.all([getExerciseHistory(exId), lightWorkoutIds(db), activeRun(db, dayNumber(workout.startedAt))]).then(([all, light, r]) => {
+    void Promise.all([getExerciseHistory(exId), lightWorkoutIds(db)]).then(([all, light]) => {
       if (!alive) return
       setLightIds(light)
       const current = all.filter((x) => x.workoutId === wid && !x.warmup)
@@ -197,18 +188,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         return
       }
       const step = stepInKg(e.stepKg, s.weightUnit)
-      let next: { weightKg: number; reps: number; kind: SuggestionKind | 'tank' } | null = suggestNext(previous, e.type, s.goal, step, e.timed)
-      if (next && r?.relics.includes('geduld')) {
-        const older = lastSessionSets(all.filter((x) => !light.has(x.workoutId) && x.workoutId !== previous[0].workoutId), wid)
-        next = withPatience(suggestNext(previous, e.type, s.goal, step, e.timed), suggestNext(older, e.type, s.goal, step, e.timed), previous)
-      }
-      const m = r && runMoment(r.startDay, dayNumber(workout.startedAt))
-      const targetRir = m ? m.rir : AUTOREG.targetRir
-      if (next && m?.phase === 'build' && !e.timed) {
-        const fit = fitToTank(next, previous, { type: e.type, goal: s.goal, stepKg: step, targetRir, bodyKg: e.bodyKg })
-        if (fit.weightKg !== next.weightKg || fit.reps !== next.reps) next = { ...fit, kind: 'tank' }
-      }
-      const adj = current.length && latest ? nextAfter(exId, latest, targetRir, !!r?.relics.includes('geduld')) : null
+      const next = suggestNext(previous, e.type, s.goal, step, e.timed)
+      const adj = current.length && latest ? nextAfter(exId, latest) : null
       setAdjust(adj)
       const lightGoal = lightNow ? deloadTarget(previous, e.stepKg, DELOAD.suggestedLoad) : null
       const start = current.length ? (adj && adj !== 'ask' ? adj : latest) : (lightGoal ?? next ?? latest)
@@ -216,7 +197,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         lightGoal
           ? `Leichte Woche: ${setText(lightGoal, exId)} · etwa ${Math.round(DELOAD.suggestedLoad * 100)} % deines letzten Gewichts, saubere Technik`
           : next
-            ? `Vorschlag: ${setText(next, exId)} · ${next.kind === 'hold' && r?.relics.includes('geduld') ? 'Halte das Niveau, bis es sicher sitzt' : SUGGEST_NOTE[next.kind]}`
+            ? `Vorschlag: ${setText(next, exId)} · ${SUGGEST_NOTE[next.kind]}`
             : null,
       )
       const w0 = start?.weightKg ?? e.startKg
@@ -268,8 +249,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     // Sofortige Rückmeldung, ohne auf die Datenbank zu warten: Blitz, Pausentimer, Aufwärm-Schalter.
     setFlash((f) => f + 1)
     if (ex.type !== 'run') {
-      const factor = ex.type === 'compound' && relic('sanduhr') ? RELIC_FX.sanduhr : ex.type === 'isolation' && relic('taktgeber') ? RELIC_FX.taktgeber : 1
-      const adv = recommendedRest({ baseSec: s.restSeconds[ex.type], reps, rir: warmup ? null : rir, warmup, timed: ex.timed, factor })
+      const adv = recommendedRest({ baseSec: s.restSeconds[ex.type], reps, rir: warmup ? null : rir, warmup, timed: ex.timed })
       setRest({ endsAt: Date.now() + adv.sec * 1000, total: adv.sec, note: `${adv.note} (${formatClock(adv.sec)})` })
     }
     const damage = isRun ? distanceKm * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
@@ -280,7 +260,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     }
     if (!isRun && !warmup) {
       // Direkt den nächsten Satz einstellen. Der Tank wird je Satz neu abgefragt, ein alter Wert würde falsch rechnen.
-      const adj = nextAfter(ex.id, { weightKg, reps, ...(rir !== null ? { rir } : {}) }, run ? run.moment.rir : AUTOREG.targetRir, relic('geduld'))
+      const adj = nextAfter(ex.id, { weightKg, reps, ...(rir !== null ? { rir } : {}) })
       setAdjust(adj)
       setRir(null)
       if (adj && adj !== 'ask') {
@@ -295,6 +275,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       setHit({ id: r.setId, text: formatWeight(damage, s.weightUnit) })
       setTimeout(() => setHit((h) => (h?.id === r.setId ? null : h)), 1200)
     }
+    // Derselbe feste Zufall wie bei der Abrechnung: was hier fliegt, liegt nachher auch im Lager
+    const logged: SetRecord = { ...entry, id: r.setId, loggedAt: r.loggedAt, prs: r.prs.map((p) => p.type) }
+    const found = haulOf(workout, [...sets, logged], stock?.mine.pick ?? 0, stock?.mine.depth ?? 0).bySet.get(r.setId)
     const leveled = levelFromXp(r.xpAfter).level > levelFromXp(r.xpBefore).level
     if (r.bigMoment || leveled) {
       setParty({
@@ -303,11 +286,14 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         xpBefore: r.xpBefore,
         xpAfter: r.xpAfter,
         streakDays: streak?.days ?? 0,
+        ores: found?.ores,
+        vein: found?.vein,
       })
-    } else if (r.xp.total > 0) {
-      playSound(s.sound, 'set')
-      setFly({ id: r.setId, text: `+${r.xp.total} XP${r.prs.length ? ' · Rekord!' : ''}` })
     }
+    if (!r.bigMoment && !leveled) mineSound(s.sound, 'pick', { rate: 0.95 + Math.random() * 0.1 })
+    else if (found?.vein) mineSound(s.sound, 'vein')
+    // Beim Rekord-Bildschirm steht das Erz dort, sonst fliegt es kurz ein
+    if (!r.bigMoment && !leveled && (found || r.xp.total > 0)) setFly({ id: r.setId, text: `+${r.xp.total} XP`, ores: found?.ores, vein: found?.vein })
   }
 
   const onFinish = async () => {
@@ -331,14 +317,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     !isRun && !ex?.bodyKg && weightKg > 0 ? formatWeight(Math.round(epley1RM(weightKg, reps)), s.weightUnit) : undefined
   const nextSetNo = exSets.filter((x) => !x.warmup).length + 1
   const warmSteps =
-    ex && !isRun && ex.type === 'compound' && !ex.bodyKg && !ex.timed && workTarget ? warmupPlan(workTarget.weightKg, ex.stepKg, relic('anlauf') ? RELIC_FX.anlauf : undefined) : []
+    ex && !isRun && ex.type === 'compound' && !ex.bodyKg && !ex.timed && workTarget ? warmupPlan(workTarget.weightKg, ex.stepKg) : []
   const warmDone = exSets.filter((x) => x.warmup).length
   const warmNext = exSets.every((x) => x.warmup) && warmDone < warmSteps.length ? warmSteps[warmDone] : null
 
-  const runBoss = run?.moment.phase === 'boss' && ex && run.run.bossExerciseId === ex.id ? bossTarget(run.run.startBest, stepInKg(ex.stepKg, s.weightUnit)) : null
-
-  const bossSet = runBoss && workTarget?.weightKg === runBoss.weightKg && workTarget.reps === runBoss.reps
-  const tip = bossSet && runBoss ? `Boss-Satz eingestellt: ${formatWeight(runBoss.weightKg, s.weightUnit)} × ${runBoss.reps}` : hint
   const noWork = exSets.every((x) => x.warmup)
   const adjustText = adjust === 'ask'
     ? 'Tippe vor dem Abschließen auf „Noch im Tank“, dann passt sich der nächste Satz an.'
@@ -348,28 +330,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const coach: { title: string; small?: string | null; action?: { label: string; run: () => void } } | null =
     !ex || isRun
       ? null
-      : runBoss && run?.outcome === 'won'
-        ? { title: 'Boss besiegt!', small: 'Beende dein Workout und schließe danach den Run ab.' }
-        : runBoss && !bossSet
-          ? {
-              title: `Boss: ${formatWeight(runBoss.weightKg, s.weightUnit)} × ${runBoss.reps} schlägt dein altes Ich`,
-              small: (!noWork && adjustText) || 'Nur sauber und gut aufgewärmt. Fühlt es sich heute nicht gut an, lass es.',
-              action: {
-                label: 'Einstellen',
-                run: () => {
-                  setWarmup(false)
-                  setWeightKg(runBoss.weightKg)
-                  setReps(runBoss.reps)
-                  setWorkTarget(runBoss)
-                },
-              },
-            }
           : warmup
             ? workTarget && { title: `Danach weiter mit ${setText(workTarget, ex.id)}` }
             : warmNext
               ? {
                   title: `Aufwärmen ${warmDone + 1} von ${warmSteps.length}: ${formatWeight(warmNext.weightKg, s.weightUnit)} × ${warmNext.reps}`,
-                  small: tip,
+                  small: hint,
                   action: {
                     label: 'Laden',
                     run: () => {
@@ -381,28 +347,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                 }
               : !noWork
                 ? adjustText ? { title: adjustText } : null
-                : tip
-                  ? { title: tip, action: stall ? { label: 'Tipps', run: () => setPanel('sets') } : undefined }
+                : hint
+                  ? { title: hint, action: stall ? { label: 'Tipps', run: () => setPanel('sets') } : undefined }
                   : null
 
-  const cardBanner = myCard && (
-    <section className="card draft-banner" style={{ '--rar': RARITY[myCard.rarity].color } as React.CSSProperties} aria-label="Deine Karte">
-      <div>
-        <div className="eyebrow" style={{ color: 'var(--rar)' }}>Deine Karte</div>
-        <strong>{myCard.name}</strong>
-        <div className="muted" style={{ fontSize: 14 }}>{myCard.text}</div>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={!!draft?.played}
-        className={`chip ${draft?.played ? 'on' : ''}`}
-        onClick={() => void setCardPlayed(db, wid, !draft?.played)}
-      >
-        {draft?.played ? 'Erfüllt ✓' : 'Erfüllt?'}
-      </button>
-    </section>
-  )
+  const mined = saleLines(haul.ores, stock?.mult ?? 1).reverse()
+  const minedValue = mined.reduce((a, l) => a + l.value, 0)
+  const topOre = mined[0]
   const lv = levelFromXp(profile?.xp ?? 0)
 
   return (
@@ -443,7 +394,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           </nav>
         )}
 
-        <button type="button" className="wk-status" aria-label="Level, Boss und Karte ansehen" onClick={() => setPanel('status')}>
+        <button type="button" className="wk-status" aria-label="Level, Boss und Ausbeute ansehen" onClick={() => setPanel('status')}>
           <span className="num">Lv {lv.level}</span>
           <span className="bar xp"><motion.div initial={false} animate={{ width: `${lv.progress * 100}%` }} transition={{ duration: 0.6 }} /></span>
           {boss && (
@@ -452,7 +403,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
               <span className="bar boss"><motion.div initial={false} animate={{ width: `${boss.hpPercent}%` }} transition={{ duration: 0.5 }} /></span>
             </>
           )}
-          {myCard && <span className={`wk-card ${draft?.played ? 'on' : ''}`}>{draft?.played ? '✓ ' : ''}{myCard.name}</span>}
+          {topOre && (
+            <motion.span key={mined.length + haul.bySet.size} className="wk-ore" initial={{ scale: 1.35 }} animate={{ scale: 1 }}>
+              <OreIcon id={topOre.ore.id} size={22} glow={false} /><b className="num">{formatMoney(minedValue)}</b>
+            </motion.span>
+          )}
           <span aria-hidden="true" className="muted">›</span>
           <AnimatePresence>
             {hit && (
@@ -599,11 +554,15 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             className="xp-fly"
             aria-hidden="true"
             initial={{ opacity: 0, y: 0, scale: 0.7 }}
-            animate={{ opacity: [0, 1, 1, 0], y: 270 - window.innerHeight, scale: [0.7, 1.25, 1, 0.6] }}
-            transition={{ duration: 0.85, ease: 'easeInOut' }}
+            animate={{ opacity: [0, 1, 1, 0], y: [0, -150, -190, -260], scale: [0.5, 1.15, 1, 0.8] }}
+            transition={{ duration: 1.25, ease: 'easeInOut', times: [0, 0.2, 0.8, 1] }}
             onAnimationComplete={() => setFly(null)}
           >
-            {fly.text}
+            {fly.vein && <strong className="vein">Goldader!</strong>}
+            {fly.ores && Object.entries(fly.ores).map(([oreId, n]) => (
+              <span key={oreId} className="fly-ore"><OreIcon id={oreId} size={fly.vein ? 64 : 48} />+{formatMoney(n)} {ORE_BY_ID[oreId]?.name}</span>
+            ))}
+            <span className="fly-xp">{fly.text}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -638,31 +597,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         }}
       />
 
-      <Sheet open={choosing} locked title="Zieh deine Karte" onClose={() => void skipDraft(db, wid)}>
-        <p className="muted" style={{ margin: 0 }}>
-          {run ? 'Aus deinem Run-Deck. Eine kleine Aufgabe, ohne mehr Training.' : 'Eine kleine Aufgabe für diese Einheit, ohne mehr Training. Wähle eine, du kannst es auch lassen.'}
-        </p>
-        <div className="dcards">
-          {(draft?.offer ?? []).map((id) => CARD_BY_ID[id] && (
-            <DraftCardFace key={id} card={CARD_BY_ID[id]} label={run?.run.deck.some((c) => c.id === id && c.plus) ? 'Verbessert: zählt doppelt für die Glücksleiste' : undefined} onClick={() => void pickCard(db, wid, id)} />
-          ))}
-        </div>
-        {relic('zweiter-blick') && !draft?.redrawn && (
-          <button className="btn-ghost" onClick={() => void redrawOffer(db, wid)}>Neue Karten ziehen (1×)</button>
-        )}
-        <button className="btn-ghost" onClick={() => void skipDraft(db, wid)}>Ohne Karte starten</button>
-      </Sheet>
-
       <Sheet open={panel === 'status'} title="Stand" onClose={() => setPanel(null)}>
         {profile && <XpBar xp={profile.xp} />}
         {boss && <BossBar boss={boss} hit={null} />}
-        {run && (
-          <div className="run-line" style={{ padding: 0 }}>
-            <strong>Run · Woche {run.moment.week}</strong> {run.moment.text}
-            {runBoss && ` Der Boss hat noch ${bossHp(run.score, run.run.startBest)} LP.`}
-          </div>
-        )}
-        {cardBanner}
+        <div className="eyebrow">Heute abgebaut{mined.length ? ` · Wert ${formatMoney(minedValue)}` : ''}</div>
+        {mined.length > 0
+          ? <div className="ore-row">{mined.map((l) => <span key={l.ore.id} className="ore-chip"><OreIcon id={l.ore.id} size={48} /><b className="num">{formatMoney(l.count, 1)}</b><small>{l.ore.name}</small></span>)}</div>
+          : <p className="muted" style={{ margin: 0 }}>Jeder Arbeitssatz bringt Erz, ein Rekord öffnet eine Goldader. Mehrtraining über den Wochenplan bringt keins.</p>}
         <button className="btn-ghost" onClick={() => setPanel(null)}>Schließen</button>
       </Sheet>
 
@@ -704,7 +645,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             ? 'Du hast noch keinen Satz geloggt. Das Workout wird verworfen.'
             : `${working.length} ${working.length === 1 ? 'Arbeitssatz' : 'Arbeitssätze'} · ${formatVolume(totalVolume, s.weightUnit)} Volumen · ${formatClock(elapsed)}`}
         </p>
-        {sets.length > 0 && cardBanner}
+        {mined.length > 0 && <div className="ore-row">{mined.map((l) => <span key={l.ore.id} className="ore-chip"><OreIcon id={l.ore.id} size={48} /><b className="num">{formatMoney(l.count, 1)}</b><small>{l.ore.name}</small></span>)}</div>}
         <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => void onFinish()}>
           {sets.length === 0 ? 'Verwerfen' : 'Workout beenden'}
         </button>

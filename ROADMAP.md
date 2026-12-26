@@ -166,3 +166,21 @@ Tabelle `runs` ab Datenbank-Version 9, im Backup enthalten. Später möglich: Wo
 | Genau eine Hinweiszeile (Boss, Aufwärmen, nächster Satz, Vorschlag) | Workout |
 | Sätze von heute und vom letzten Mal per Antippen der Satz-Zeile, dort auch löschen | Workout |
 | Karte bestätigen auch beim Beenden | Workout |
+
+## Phase 16: Die Mine (Hauptspiel)
+
+Ersetzt Karten und Runs (Phasen 11 und 13). Trainingsverlauf und Gewichtsvorschläge bleiben unverändert. Die Mine gibt nie XP.
+
+| Neu | Wo | Zahlen in |
+|---|---|---|
+| Jeder Arbeitssatz und jeder Kilometer nach Plan bringt Erz, höchstens 24 Sätze je Workout. Mehrtraining bringt keins | Workout, `game/mine.ts` | MINE |
+| Rekord öffnet eine Goldader (10-mal so viel Erz, höchstens 2 je Workout) | Workout, Rekord-Bildschirm | MINE.veinMult, maxVeins |
+| Verkaufen mit Zählwerk, Münzregen und Tönen. Alles selbst gezeichnet und im Browser erzeugt | `/mine`, Zusammenfassung, Dashboard | `ui/mine/`, `lib/mineSound.ts` |
+| 20 Erze, von Kohle bis Netherit, danach erfundene ab Sternchenerz | `/mine` | ORES |
+| Ausbau: Spitzhacke (mehr Erz), Lore (besserer Preis), Stollen (nächstes Erz) | `/mine` | UPGRADES |
+| 12 Schätze aus Kisten: verkaufen oder behalten (dauerhaft besserer Preis) | `/truhen`, `/schatzkammer` | TREASURES, TREASURE_ODDS |
+| Erfüllte Planwochen erhöhen den Preis, Ruhetage bringen etwas Erz (höchstens 3 am Stück) | `/mine` | MINE |
+| Alte Workouts bringen einmalig rückwirkend Erz, ein laufender Run endet ohne Nachteil | beim Start | `openMine`, `retireRuns` |
+
+Richtwerte aus der Simulation (`game/mineSim.ts`): 1 Mio. nach rund 1 Monat, 1 Mrd. nach rund 4 Monaten, 1 Bio. nach rund 1 Jahr.
+Datenbank-Version 10 mit `mine`, `hauls`, `treasures`, alles im Backup enthalten. `runs` bleibt nur als Verlauf.

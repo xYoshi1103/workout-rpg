@@ -10,7 +10,7 @@ const Icon = ({ d }: { d: string }) => (
 
 const TABS = [
   { to: '/', label: 'Heute', d: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6' },
-  { to: '/held', label: 'Glück', d: 'M12 2l2.9 6.600 7.100.700-5.400 4.700 1.600 7L12 17.300 5.800 21l1.600-7L2 9.300l7.100-.700z' },
+  { to: '/mine', label: 'Mine', d: 'M3 9C8 2.500 16 2.500 21 9 15.500 6.500 8.500 6.500 3 9zM12 7v14' },
   { to: '/fortschritt', label: 'Fortschritt', d: 'M4 20V10M10 20V4M16 20v-8M22 20H2' },
   { to: '/mehr', label: 'Mehr', d: 'M5 12h.01M12 12h.01M19 12h.01' },
 ] as const
@@ -36,7 +36,7 @@ export function TabBar() {
         <button key={t.to} className={pathname === t.to ? 'on' : ''} aria-current={pathname === t.to ? 'page' : undefined} onClick={() => nav(t.to)}>
           <span className="tab-icon">
             <Icon d={t.d} />
-            {t.to === '/held' && waiting > 0 && <span className="tab-dot" aria-label="Etwas wartet auf dich" />}
+            {t.to === '/mine' && waiting > 0 && <span className="tab-dot" aria-label="Etwas wartet auf dich" />}
           </span>
           {t.label}
         </button>

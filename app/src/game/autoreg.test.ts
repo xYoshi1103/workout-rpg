@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AUTOREG, REP_RANGES } from '../config/balance'
-import { adjustNext, fitToTank, type AdjustInput } from './autoreg'
+import { adjustNext, type AdjustInput } from './autoreg'
 
 const base = { type: 'compound', goal: 'muscle', stepKg: 2.5, targetRir: 1 } as const // Bereich 6 bis 10
 const after = (weightKg: number, reps: number, rir?: number, extra: Partial<AdjustInput> = {}) =>
@@ -56,22 +56,5 @@ describe('Gewicht nach jedem Satz', () => {
   it('Zeit- und Laufübungen bleiben unberührt', () => {
     expect(after(0, 30, 0, { timed: true, type: 'core' })).toBeNull()
     expect(after(0, 1, 0, { type: 'run' })).toBeNull()
-  })
-})
-
-describe('Startgewicht in Aufbauwochen', () => {
-  const next = { weightKg: 80, reps: 9 }
-  it('knapp letztes Mal, Woche 1 will 3 im Tank: leichter starten', () => {
-    const f = fitToTank(next, [{ weightKg: 80, reps: 8, rir: 0 }], { ...base, targetRir: 3 })
-    expect(f.weightKg * (1 + f.reps / 30)).toBeLessThan(80 * 1.3)
-    expect(f.reps).toBe(6)
-  })
-  it('genug Reserve: normaler Vorschlag bleibt, auch mehr Gewicht', () => {
-    expect(fitToTank(next, [{ weightKg: 80, reps: 8, rir: 3 }], { ...base, targetRir: 3 })).toEqual(next)
-    const more = { weightKg: 82.5, reps: 6 }
-    expect(fitToTank(more, [{ weightKg: 80, reps: 10, rir: 2 }], { ...base, targetRir: 3 })).toEqual(more)
-  })
-  it('ohne Tank-Angabe bleibt der normale Vorschlag', () => {
-    expect(fitToTank(next, [{ weightKg: 80, reps: 8 }], { ...base, targetRir: 3 })).toEqual(next)
   })
 })

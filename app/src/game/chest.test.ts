@@ -7,7 +7,7 @@ const set = (exerciseId: string, weightKg: number, reps: number, extra: Partial<
   ({ workoutId: 2, exerciseId, loggedAt: 2, warmup: false, weightKg, reps, ...extra })
 const seq = (...v: number[]) => { let i = 0; return () => v[Math.min(i++, v.length - 1)] }
 
-describe('Truhen-Stufe', () => {
+describe('Kisten-Stufe', () => {
   it('nach Größe des Sprungs', () => {
     expect(chestTierFor(0.001)).toBe('wood')
     expect(chestTierFor(0.02)).toBe('silver')
@@ -19,7 +19,7 @@ describe('Truhen-Stufe', () => {
 describe('chestForWorkout', () => {
   const noRun = () => false
   const before = [set('bankdruecken', 60, 8, { workoutId: 1, loggedAt: 1 })]
-  it('echter Rekord gibt eine Truhe nach Größe', () => {
+  it('echter Rekord gibt eine Kiste nach Größe', () => {
     const mine = [set('bankdruecken', 70, 8, { prs: ['weight'] })]
     const c = chestForWorkout(mine, before, noRun)!
     expect(c.tier).toBe('gold')

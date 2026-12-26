@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Exercise } from '../config/exercises'
 import type {
-  AchievementEntry, ChestRecord, GoalRecord, PlanEntry, RunRecord, SpinRecord, Profile, QuestLogEntry, SetRecord, Settings, TemplateRecord, UnlockEntry, WorkoutRecord, XpEntry,
+  AchievementEntry, ChestRecord, GoalRecord, HaulRecord, MineRecord, PlanEntry, RunRecord, SpinRecord, Profile, QuestLogEntry, SetRecord, Settings, TemplateRecord, TreasureRecord, UnlockEntry, WorkoutRecord, XpEntry,
 } from './types'
 
 /**
@@ -11,7 +11,7 @@ import type {
  * So zerstoeren Updates nie vorhandene Daten.
  * SCHEMA_VERSION muss immer die hoechste version() sein (ein Test prueft das).
  */
-export const SCHEMA_VERSION = 9
+export const SCHEMA_VERSION = 10
 
 export type AppDB = Dexie & {
   settings: Table<Settings, string>
@@ -29,6 +29,9 @@ export type AppDB = Dexie & {
   spins: Table<SpinRecord, string>
   runs: Table<RunRecord, number>
   chests: Table<ChestRecord, string>
+  mine: Table<MineRecord, string>
+  hauls: Table<HaulRecord, number>
+  treasures: Table<TreasureRecord, string>
 }
 
 export function createDb(name: string): AppDB {
@@ -77,7 +80,7 @@ export function createDb(name: string): AppDB {
     spins: 'id, workoutId',
   })
 
-  // Phase 9: Rekord-Truhen. Karten-Glanz liegt in unlocks ('shine:<Übung>').
+  // Phase 9: Rekord-Kisten. Karten-Glanz liegt in unlocks ('shine:<Übung>').
   d.version(8).stores({
     chests: 'id, workoutId',
   })
@@ -85,6 +88,13 @@ export function createDb(name: string): AppDB {
   // Phase 13: Runs (Trainingsblöcke mit Deck und Relikten).
   d.version(9).stores({
     runs: '++id',
+  })
+
+  // Phase 16: die Mine. `hauls` = Ausbeute je Workout, `treasures` = Schatz je Kiste. `runs` bleibt nur als Verlauf.
+  d.version(10).stores({
+    mine: 'id',
+    hauls: 'workoutId',
+    treasures: 'id',
   })
 
   return d

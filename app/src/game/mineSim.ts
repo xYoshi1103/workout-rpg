@@ -1,0 +1,35 @@
+import { MINE, ORES } from '../config/mine'
+import { weeksToLevels } from './simulate'
+import { nextDepth, priceMult, trackCost, trackMult } from './mine'
+
+/** Gesamtverdienst nach jedem Workout bei 4 Einheiten je Woche, 16 Sätzen und sofortigem Kauf der billigsten Ausbaustufe. */
+export function simulateMine(workouts: number, sets = 16) {
+  const levelWeeks = weeksToLevels(ORES.map((o) => o.level), 4)
+  let money = 0, earned = 0, pick = 0, cart = 0, depth = 0
+  const out: Array<{ earned: number; pick: number; cart: number; depth: number }> = []
+  for (let i = 0; i < workouts; i++) {
+    const week = i / 4
+    const level = ORES.reduce((a, o, k) => (levelWeeks[k] <= week || k === 0 ? o.level : a), 1)
+    const price = MINE.layerWeights.reduce((a, w, k) => a + w * ORES[Math.max(0, depth - k)].price, 0)
+    // Rekorde: anfangs fast jedes Mal, später alle paar Workouts
+    const veins = week < 8 ? 1 : week < 26 ? 0.5 : 0.25
+    const units = MINE.orePerSet * trackMult('pick', pick) * (sets + veins * (MINE.veinMult - 1)) * (1 + 0.75 * MINE.restShare)
+    const income = units * price * priceMult(cart, Math.floor(week) * 0.85, 0.02 * week * 0.5)
+    const treasure = income * 0.25
+    money += income + treasure
+    earned += income + treasure
+    for (;;) {
+      const d = nextDepth(depth, money, level)
+      const options = [
+        { cost: trackCost('pick', pick), buy: () => pick++ },
+        { cost: trackCost('cart', cart), buy: () => cart++ },
+        ...(d.next && d.levelOk ? [{ cost: d.next.cost, buy: () => depth++ }] : []),
+      ].sort((a, b) => a.cost - b.cost)
+      if (options[0].cost > money) break
+      money -= options[0].cost
+      options[0].buy()
+    }
+    out.push({ earned, pick, cart, depth })
+  }
+  return out
+}

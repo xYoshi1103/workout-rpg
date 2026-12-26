@@ -37,7 +37,7 @@ export function chestForWorkout(
   return best
 }
 
-/** Ein Fund aus der Truhe: 'shine:<Übung>', ein Sammelstück oder 'freeze'. */
+/** Ein Fund aus der Kiste: 'shine:<Übung>', ein Sammelstück oder 'freeze'. */
 export type Loot = string
 
 export interface OpenInput {
@@ -52,7 +52,7 @@ export interface OpenInput {
 
 const pickOf = <T,>(list: readonly T[], rnd: () => number) => list[Math.min(list.length - 1, Math.floor(rnd() * list.length))]
 
-/** Würfelt den Inhalt. Keine Dopplungen innerhalb einer Truhe. Ist alles gesammelt, bleibt sie leer. */
+/** Würfelt den Inhalt. Keine Dopplungen innerhalb einer Kiste. Ist alles gesammelt, bleibt sie leer. */
 export function openChest(i: OpenInput): Loot[] {
   const def = CHESTS.tiers[i.tier]
   const owned = new Set(i.owned)

@@ -6,10 +6,16 @@ import { getExercise } from '../config/exercises'
 
 import { db } from '../db/db'
 import { openChestNow, useChests, useLuck } from '../db/engagement'
+import type { Sale } from '../db/mine'
+import { useTreasures } from '../db/mine'
 import type { ChestRecord, Settings } from '../db/types'
+import { useToday } from '../db/workouts'
+import { TREASURE_BY_ID } from '../config/mine'
 import { describeItem } from '../game/rewards'
 import { buzz } from '../lib/haptics'
-import { playSound } from '../lib/sound'
+import { mineSound, warmSounds } from '../lib/mineSound'
+import { TreasureCard } from '../ui/mine/TreasureCard'
+import { useSale } from '../ui/mine/useSale'
 
 export const CHEST_COLOR: Record<ChestTier, { main: string; dark: string; glow: string }> = {
   wood: { main: '#c98f55', dark: '#6b4423', glow: '#ff8a3d' },
@@ -17,7 +23,7 @@ export const CHEST_COLOR: Record<ChestTier, { main: string; dark: string; glow: 
   gold: { main: '#ffd84d', dark: '#9a6a05', glow: '#ffd84d' },
 }
 
-/** Gezeichnete Truhe. `open` hebt den Deckel. */
+/** Gezeichnete Kiste. `open` hebt den Deckel. */
 export function ChestArt({ tier, open, size = 132 }: { tier: ChestTier; open: boolean; size?: number }) {
   const c = CHEST_COLOR[tier]
   return (
@@ -51,7 +57,8 @@ export function lootInfo(item: string): { title: string; text: string; color: st
 
 const pct = (x: number) => `${Math.max(0.1, Math.round(x * 1000) / 10).toLocaleString('de-DE')} %`
 
-function ChestCard({ chest, s, onStart }: { chest: ChestRecord; s: Settings; onStart: (c: ChestRecord) => void }) {
+function ChestCard({ chest, s, today, onStart, onSold }: { chest: ChestRecord; s: Settings; today: number; onStart: (c: ChestRecord) => void; onSold: (sale: Sale, item: string) => void }) {
+  const treasure = useTreasures()?.find((t) => t.id === chest.id)
   const [loot, setLoot] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
   const def = CHESTS.tiers[chest.tier]
@@ -62,12 +69,14 @@ function ChestCard({ chest, s, onStart }: { chest: ChestRecord; s: Settings; onS
     setBusy(true)
     onStart(chest) // bleibt sichtbar, auch wenn sie in der Datenbank schon als geöffnet gilt
     buzz(s.haptics, [30, 40, 30])
+    warmSounds(s.sound, ['reveal'])
+    mineSound(s.sound, 'creak')
     const out = await openChestNow(db, chest.id)
     // kurze Spannung, dann der Deckel
     await new Promise((r) => setTimeout(r, s.reduceMotion ? 0 : 650))
     setLoot(out?.loot ?? [])
     buzz(s.haptics, [40, 40, 90])
-    playSound(s.sound, 'record')
+    mineSound(s.sound, 'reveal')
   }
 
   return (
@@ -97,8 +106,8 @@ function ChestCard({ chest, s, onStart }: { chest: ChestRecord; s: Settings; onS
           {busy ? 'Öffnet …' : 'Öffnen'}
         </button>
       ) : (
-        <div className="loot" role="status" aria-label="Inhalt der Truhe">
-          {loot.length === 0 && <div className="muted" style={{ textAlign: 'center' }}>Leer. Du hast schon alles, was drin sein könnte.</div>}
+        <div className="loot" role="status" aria-label="Inhalt der Kiste">
+          {treasure && <TreasureCard t={treasure} settings={s} today={today} onSold={onSold} reveal />}
           <AnimatePresence>
             {loot.map((item, i) => {
               const info = lootInfo(item)
@@ -127,6 +136,9 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
   const nav = useNavigate()
   const data = useChests()
   const luck = useLuck()
+  const today = useToday()
+  const { show, play } = useSale(s, today)
+  const treasures = useTreasures() ?? []
   const [revealing, setRevealing] = useState<ChestRecord[]>([])
   const mine = new Set(revealing.map((c) => c.id))
   const waiting = [...(data?.waiting ?? []).filter((c) => !mine.has(c.id)), ...revealing]
@@ -137,8 +149,8 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
     <div className="app">
       <header className="header">
         <div>
-          <div className="eyebrow">Für echte Rekorde</div>
-          <h1>Truhen</h1>
+          <div className="eyebrow">In jeder steckt ein Schatz</div>
+          <h1>Kisten</h1>
         </div>
         <button className="icon-btn" aria-label="Zurück" onClick={() => nav(-1)}>✕</button>
       </header>
@@ -160,19 +172,19 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
             <motion.span className="luck-fill" initial={false} animate={{ width: `${(luck.filled / luck.goal) * 100}%` }} transition={{ duration: s.reduceMotion ? 0 : 0.6 }} />
           </div>
           <span className="muted" style={{ fontSize: 14 }}>
-            {luck.goal - luck.filled === 1 ? 'Noch ein Schritt bis zur garantierten Goldtruhe.' : `Noch ${luck.goal - luck.filled} Schritte bis zur garantierten Goldtruhe.`}
+            {luck.goal - luck.filled === 1 ? 'Noch ein Schritt bis zur garantierten Goldkiste.' : `Noch ${luck.goal - luck.filled} Schritte bis zur garantierten Goldkiste.`}
           </span>
         </section>
       )}
 
       {waiting.length === 0 && (
         <div className="card muted">
-          Keine Truhe wartet. Stelle in einem geplanten Workout eine neue Bestleistung auf, dann bekommst du eine.
-          Je größer der Sprung, desto besser die Truhe.
+          Keine Kiste wartet. Eine neue Bestleistung im geplanten Workout bringt sicher eine, je größer der Sprung, desto besser.
+          Manchmal findest du auch einfach so eine beim Abbauen.
         </div>
       )}
       {waiting.map((c) => (
-        <ChestCard key={c.id} chest={c} s={s} onStart={(x) => setRevealing((r) => (r.some((y) => y.id === x.id) ? r : [...r, x]))} />
+        <ChestCard key={c.id} chest={c} s={s} today={today} onSold={play} onStart={(x) => setRevealing((r) => (r.some((y) => y.id === x.id) ? r : [...r, x]))} />
       ))}
 
       <section className="section">
@@ -187,15 +199,15 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
             </div>
           ))}
           <span className="muted" style={{ fontSize: 13 }}>
-            Glücksleiste: Jedes geplante Workout füllt sie um 1, eine Rekord-Truhe um 1 bis 3 mehr. Bei {luck?.goal ?? 10} gibt es eine garantierte Goldtruhe, ganz ohne Rekord.
+            Glücksleiste: Jedes geplante Workout füllt sie um 1, eine Rekord-Kiste um 1 bis 3 mehr. Bei {luck?.goal ?? 10} gibt es eine garantierte Goldkiste, ganz ohne Rekord.
             Mehrtraining füllt sie nicht und nichts davon verfällt.
           </span>
           <span className="muted" style={{ fontSize: 13 }}>
-            Dazu gibt es eine Holztruhe für jede Ziel-Etappe und für jeden besiegten Mini-Boss, und eine Goldtruhe bei Level 25, 50, 75 und 100. Im Run bringen Kombos und der Abschluss weitere Truhen.
+            Dazu gibt es eine Holzkiste für jede Ziel-Etappe und für jeden besiegten Mini-Boss, und eine Goldkiste bei Level 25, 50, 75 und 100. In der Mine findest du nach etwa jedem dritten Plan-Workout eine Holzkiste.
           </span>
           <span className="muted" style={{ fontSize: 13 }}>
-            Es gibt höchstens eine Rekord-Truhe je geplantem Workout. Der erste Satz einer Übung zählt nicht als Rekord.
-            Funde sind Karten-Glanz, Sammelstücke und Freezes, nie XP. Mehrtraining bringt keine Truhe.
+            Es gibt höchstens eine Rekord-Kiste je geplantem Workout. Der erste Satz einer Übung zählt nicht als Rekord.
+            Jede Kiste enthält einen Schatz, dazu Karten-Glanz, Sammelstücke und Freezes, nie XP. Mehrtraining bringt keine Kiste.
           </span>
         </div>
       </section>
@@ -210,12 +222,13 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
                 <span className="muted" style={{ fontSize: 13 }}>{c.origin ? CHEST_ORIGIN[c.origin].short : getExercise(c.exerciseId).name}</span>
               </div>
               <span className="muted" style={{ fontSize: 14 }}>
-                {(c.loot ?? []).length ? (c.loot ?? []).map((l) => lootInfo(l).title).join(' · ') : 'Leer'}
+                {[...treasures.filter((t) => t.id === c.id).map((t) => TREASURE_BY_ID[t.item]?.name ?? 'Schatz'), ...(c.loot ?? []).map((l) => lootInfo(l).title)].join(' · ') || 'Leer'}
               </span>
             </div>
           ))}
         </section>
       )}
+      {show}
     </div>
   )
 }

@@ -1,5 +1,13 @@
 let ctx: AudioContext | null = null
 
+/** Gemeinsamer Tonausgang. null, wenn das Gerät keinen hat. */
+export function audio(): AudioContext | null {
+  if (typeof AudioContext === 'undefined') return null
+  ctx ??= new AudioContext()
+  if (ctx.state === 'suspended') void ctx.resume()
+  return ctx
+}
+
 /** Kurze, im Gerät erzeugte Töne. Keine Audiodateien, funktioniert offline. */
 const TUNES = {
   set: [660],
@@ -9,10 +17,8 @@ const TUNES = {
 } as const
 
 export function playSound(enabled: boolean, tune: keyof typeof TUNES): void {
-  if (!enabled || typeof AudioContext === 'undefined') return
-  ctx ??= new AudioContext()
-  void ctx.resume()
-  const c = ctx
+  const c = enabled ? audio() : null
+  if (!c) return
   TUNES[tune].forEach((freq, i) => {
     const at = c.currentTime + i * 0.11
     const osc = c.createOscillator()

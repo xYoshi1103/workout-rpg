@@ -9,9 +9,10 @@ import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
 import { db as appDb } from './db'
 import { loadStreak } from './history'
-import type { ChestRecord, GoalRecord, WorkoutRecord } from './types'
+import { findTreasure } from './mine'
+import type { ChestRecord, GoalRecord, TreasureRecord, WorkoutRecord } from './types'
 
-/** Zusätzliche Truhe (Ziel-Etappe, Mini-Boss, Meilenstein). Jeder Anlass nur einmal, auch gegenüber früheren Drehs gleicher ID. */
+/** Zusätzliche Kiste (Ziel-Etappe, Mini-Boss, Meilenstein). Jeder Anlass nur einmal, auch gegenüber früheren Drehs gleicher ID. */
 export async function grantBonusChest(
   db: AppDB, id: string, origin: ChestOrigin, tier: ChestRecord['tier'], at: number, workoutId: number, exerciseId = '',
 ): Promise<boolean> {
@@ -21,7 +22,7 @@ export async function grantBonusChest(
 }
 
 /**
- * Nach einem gezählten Workout: Glücksleiste, Rekord-Truhe, Truhen für Mini-Boss und Ziel-Etappen
+ * Nach einem gezählten Workout: Glücksleiste, Rekord-Kiste, Kisten für Mini-Boss und Ziel-Etappen
  * und der Stand der Ziele. `planned` = das Workout zählt voll in den Wochenplan (kein Mehrtraining).
  * Nur innerhalb einer Transaktion über alle Tabellen aufrufen.
  */
@@ -53,7 +54,7 @@ export async function settleEngagement(db: AppDB, w: WorkoutRecord, at: number, 
 }
 
 /**
- * Das Glücksrad gibt es nicht mehr. Offene Drehs werden einmalig zu Holztruhen.
+ * Das Glücksrad gibt es nicht mehr. Offene Drehs werden einmalig zu Holzkisten.
  * Sicher mehrfach aufrufbar. Gibt zurück, wie viele umgewandelt wurden.
  */
 export async function convertOpenSpins(db: AppDB, now = Date.now()): Promise<number> {
@@ -70,9 +71,9 @@ export async function convertOpenSpins(db: AppDB, now = Date.now()): Promise<num
   })
 }
 
-/* ---------- Rekord-Truhen ---------- */
+/* ---------- Rekord-Kisten ---------- */
 
-/** Truhe für ein Workout mit echtem Rekord (höchstens eine). Nur für Plan-Workouts aufrufen. */
+/** Kiste für ein Workout mit echtem Rekord (höchstens eine). Nur für Plan-Workouts aufrufen. */
 export async function grantChest(db: AppDB, w: WorkoutRecord, at: number): Promise<ChestRecord | null> {
   const id = `chest:${w.id}`
   if (await db.chests.get(id)) return null
@@ -89,14 +90,14 @@ export async function grantChest(db: AppDB, w: WorkoutRecord, at: number): Promi
 /* ---------- Glücksleiste und Meilensteine ---------- */
 
 export interface Luck {
-  /** Punkte seit der letzten Glückstruhe */
+  /** Punkte seit der letzten Glückskiste */
   filled: number
   goal: number
-  /** Schon ausgegebene Glückstruhen */
+  /** Schon ausgegebene Glückskisten */
   granted: number
 }
 
-/** Stand der Glücksleiste. Wird aus Plan-Workouts und Rekord-Truhen berechnet, ist also nie aus dem Takt. */
+/** Stand der Glücksleiste. Wird aus Plan-Workouts und Rekord-Kisten berechnet, ist also nie aus dem Takt. */
 export async function luckState(db: AppDB): Promise<Luck & { points: number }> {
   // Geplante Workouts: neue tragen das Merkmal selbst, ältere stehen als Dreh-Eintrag im Verlauf.
   const plannedIds = new Set<number | undefined>([
@@ -112,7 +113,7 @@ export async function luckState(db: AppDB): Promise<Luck & { points: number }> {
   return { points, goal: LUCK.goal, granted, filled: Math.max(0, Math.min(LUCK.goal, points - granted * LUCK.goal)) }
 }
 
-/** Ist die Leiste voll, gibt es eine garantierte Goldtruhe. Nur für Plan-Workouts aufrufen. */
+/** Ist die Leiste voll, gibt es eine garantierte Goldkiste. Nur für Plan-Workouts aufrufen. */
 export async function grantLuck(db: AppDB, w: WorkoutRecord, at: number): Promise<number> {
   const st = await luckState(db)
   let n = st.granted
@@ -127,7 +128,7 @@ export async function grantLuck(db: AppDB, w: WorkoutRecord, at: number): Promis
   return made
 }
 
-/** Jackpot bei einem Level-Meilenstein: eine Goldtruhe. Einmal je Spielstand. */
+/** Jackpot bei einem Level-Meilenstein: eine Goldkiste. Einmal je Spielstand. */
 export async function grantMilestone(db: AppDB, w: WorkoutRecord, at: number, level: number, prestige: number): Promise<boolean> {
   return grantBonusChest(db, `milestone:${prestige}:${level}`, 'milestone', 'gold', at, w.id!)
 }
@@ -135,9 +136,11 @@ export async function grantMilestone(db: AppDB, w: WorkoutRecord, at: number, le
 export interface Opened {
   chest: ChestRecord
   loot: string[]
+  /** Jede Kiste enthält genau einen Schatz: verkaufen oder behalten */
+  treasure: TreasureRecord
 }
 
-/** Öffnet eine Truhe und bucht die Funde. */
+/** Öffnet eine Kiste und bucht die Funde. */
 export async function openChestNow(db: AppDB, id: string, rnd: () => number = Math.random, now = Date.now()): Promise<Opened | null> {
   return db.transaction('rw', db.tables, async () => {
     const chest = await db.chests.get(id)
@@ -151,7 +154,7 @@ export async function openChestNow(db: AppDB, id: string, rnd: () => number = Ma
     for (const [n, item] of loot.entries()) await db.unlocks.add({ id: `${id}:${n}`, item, at: now })
     const opened = { ...chest, openedAt: now, loot }
     await db.chests.put(opened)
-    return { chest: opened, loot }
+    return { chest: opened, loot, treasure: await findTreasure(db, opened, rnd, now) }
   })
 }
 

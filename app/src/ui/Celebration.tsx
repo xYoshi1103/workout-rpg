@@ -9,6 +9,10 @@ import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
 import { recordText } from '../lib/records'
 import { playSound } from '../lib/sound'
+import { MINE, ORE_BY_ID } from '../config/mine'
+import type { OreBag } from '../game/mine'
+import { formatMoney } from '../game/money'
+import { OreIcon } from './mine/OreIcon'
 
 export interface CelebrationData {
   /** Fehlt bei einem reinen Level-Up */
@@ -17,6 +21,10 @@ export interface CelebrationData {
   xpBefore: number
   xpAfter: number
   streakDays: number
+  /** Erz aus diesem Satz (fehlt bei Mehrtraining) */
+  ores?: OreBag
+  /** Goldader: der Satz hat ein Vielfaches gebracht */
+  vein?: boolean
 }
 
 /** Stern mit n Zacken (Rangstufen bekommen mehr Zacken). */
@@ -158,6 +166,22 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
         <div className="celebrate-sub">
           {text ? `${text.label} · ${text.diff}` : rankUp ? rank.blurb : `Du hast Level ${after.level} erreicht`}
         </div>
+
+        {data.ores && (
+          <motion.div
+            className={`celebrate-ore${data.vein ? ' is-vein' : ''}`}
+            initial={reduce ? false : { scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ delay: reduce ? 0 : IMPACT + 0.15, type: 'spring', stiffness: 260, damping: 14 }}
+          >
+            {data.vein && <strong>Goldader! {MINE.veinMult}× Erz</strong>}
+            <div>
+              {Object.entries(data.ores).map(([id, n]) => (
+                <span key={id}><OreIcon id={id} size={40} />+{formatMoney(n)} {ORE_BY_ID[id]?.name}</span>
+              ))}
+            </div>
+          </motion.div>
+        )}
 
         <div className="card celebrate-xp">
           <div className="card-row">

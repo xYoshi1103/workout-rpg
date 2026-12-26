@@ -75,7 +75,7 @@ export interface WorkoutRecord {
   counted?: boolean
   /** Zählte als geplantes Workout (Plan-Einheit, kein Mehrtraining). Grundlage der Glücksleiste. */
   planned?: boolean
-  /** Draft-Karten: das Angebot steht beim Start fest (kein Neuwürfeln durch Neuladen) */
+  /** Frühere Draft-Karten (gibt es nicht mehr). Erfüllte zählen weiter für die Glücksleiste. */
   draft?: DraftState
 }
 
@@ -108,7 +108,7 @@ export interface RunResult {
   unlocked: string[]
 }
 
-/** Ein Run: 5 Wochen Trainingsblock ab startDay. Ohne endedDay läuft er noch. */
+/** Früherer Run (gibt es nicht mehr, bleibt als Verlauf in der Sicherung). */
 export interface RunRecord {
   id?: number
   startDay: number
@@ -192,7 +192,7 @@ export interface GoalRecord {
 
 /**
  * Früherer Dreh am Glücksrad. Das Rad gibt es nicht mehr, die Einträge bleiben als Verlauf:
- * Offene werden zu Truhen, Einträge mit Quelle 'workout' zählen weiter für die Glücksleiste.
+ * Offene werden zu Kisten, Einträge mit Quelle 'workout' zählen weiter für die Glücksleiste.
  */
 export interface SpinRecord {
   id: string
@@ -210,7 +210,7 @@ export interface SpinRecord {
   skipped?: string
 }
 
-/** Rekord-Truhe. Ohne openedAt wartet sie noch. */
+/** Rekord-Kiste. Ohne openedAt wartet sie noch. */
 export interface ChestRecord {
   id: string
   tier: 'wood' | 'silver' | 'gold'
@@ -219,11 +219,41 @@ export interface ChestRecord {
   exerciseId: string
   /** Anteil, um den die Bestleistung stieg */
   improvement: number
-  /** Woher die Truhe kommt (fehlt = Rekord) */
-  origin?: 'luck' | 'milestone' | 'goal' | 'mini' | 'spin' | 'run' | 'combo'
+  /** Woher die Kiste kommt (fehlt = Rekord) */
+  origin?: 'luck' | 'milestone' | 'goal' | 'mini' | 'spin' | 'run' | 'combo' | 'mine'
   openedAt?: number
   /** Funde: 'shine:<Übung>', Sammelstück oder 'freeze' */
   loot?: string[]
+}
+
+/** Stand der Mine. Geld als normale Zahl (reicht bis 10^300). */
+export interface MineRecord {
+  id: 'main'
+  money: number
+  /** Insgesamt verdient, sinkt nie durch Käufe */
+  earned: number
+  pick: number
+  cart: number
+  depth: number
+  /** Ruhetage sind bis zu diesem Tag (Tageszahl) abgerechnet */
+  shiftDay: number
+}
+
+/** Ausbeute eines Workouts. `soldFor` fehlt, solange das Erz im Lager liegt. */
+export interface HaulRecord {
+  workoutId: number
+  at: number
+  ores: Record<string, number>
+  soldFor?: number
+}
+
+/** Schatz aus einer Kiste (id = Kiste). `value` steht seit dem Fund fest. */
+export interface TreasureRecord {
+  id: string
+  item: string
+  foundAt: number
+  value: number
+  state: 'new' | 'kept' | 'sold'
 }
 
 /** Eigene Übungsliste einer Einheit (ersetzt die Vorlage aus config/exercises.ts). */

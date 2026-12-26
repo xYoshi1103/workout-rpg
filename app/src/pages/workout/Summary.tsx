@@ -8,15 +8,17 @@ import { describeItem } from '../../game/rewards'
 import { loadStatPoints } from '../../db/history'
 import { STAT_IDS, statValueExact } from '../../game/stats'
 import { KIND_LABEL, questTitle } from '../../lib/questText'
-import { CARD_BY_ID } from '../../config/draft'
 import { getExercise } from '../../config/exercises'
-import { DraftCardFace } from '../../ui/DraftCardFace'
-import { RunReward } from '../../ui/RunReward'
+import { useStock } from '../../db/mine'
+import { saleLines } from '../../game/mine'
+import { formatMoney } from '../../game/money'
+import { OreIcon } from '../../ui/mine/OreIcon'
+import { useSale } from '../../ui/mine/useSale'
 import { bestByExercise, buildPrint } from '../../game/fingerprint'
 import { PrintImage } from '../../ui/PrintGlyph'
 import { db } from '../../db/db'
 import type { PrType, Settings, SetRecord, WorkoutRecord, XpSource } from '../../db/types'
-import { useStreak } from '../../db/workouts'
+import { useStreak, useToday } from '../../db/workouts'
 import { levelFromXp } from '../../game/level'
 import { CHEST_ORIGIN, CHESTS } from '../../config/engagement'
 import { compareLoad } from '../../game/compare'
@@ -75,6 +77,9 @@ export function Summary({ settings: s }: { settings: Settings }) {
   const finish = useLocation().state as { xpBefore: number; xpAfter: number } | null
   const [levelUpSeen, setLevelUpSeen] = useState(false)
   const streak = useStreak()
+  const today = useToday()
+  const stock = useStock(today)
+  const { sell, show } = useSale(s, today)
 
   const data = useLiveQuery(async () => {
     const w = await db.workouts.get(id)
@@ -90,7 +95,6 @@ export function Summary({ settings: s }: { settings: Settings }) {
       w,
       sets: mine,
       best: bestByExercise(upto),
-      spins: await db.spins.where('workoutId').equals(id).toArray(),
       chests: await db.chests.where('workoutId').equals(id).toArray(),
       levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier), to: masteryOf(e, upto) })).filter((m) => m.to.level > m.from.level),
       goalHits: (await db.goals.toArray())
@@ -103,13 +107,13 @@ export function Summary({ settings: s }: { settings: Settings }) {
       finds: await db.unlocks.where('workoutId').equals(id).toArray(),
       gains: await statGains(db, id),
       profile: await db.profile.get('main'),
-      run: (await db.runs.toArray()).find((r) => r.endedDay == null && r.rewards.some((x) => x.workoutId === id)),
+      haul: await db.hauls.get(id),
       prev: prev ? totals(prev, await setsOf(prev.id!)) : null,
     }
   }, [id])
   if (!data) return null
 
-  const { w, sets, best, log, prev, profile, quests, badges, finds, gains, spins, chests, levelUps, goalHits, run } = data
+  const { w, sets, best, log, prev, profile, quests, badges, finds, gains, chests, levelUps, goalHits, haul } = data
   const now = totals(w, sets)
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
@@ -143,6 +147,23 @@ export function Summary({ settings: s }: { settings: Settings }) {
         <div className="eyebrow">Workout geschafft</div>
         <h1>{w.session}</h1>
       </div>
+
+      {haul && stock && (
+        <motion.section className="card store full" aria-label="Deine Ausbeute" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="card-row"><span className="eyebrow">Deine Ausbeute</span><span className="store-value num">{formatMoney(haul.soldFor ?? saleLines(haul.ores, stock.mult).reduce((a, l) => a + l.value, 0))}</span></div>
+          <div className="ore-row">
+            {saleLines(haul.ores, stock.mult).reverse().map((l, i) => (
+              <motion.span key={l.ore.id} className="ore-chip" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.25 + i * 0.12, type: 'spring', stiffness: 320, damping: 14 }}>
+                <OreIcon id={l.ore.id} size={62} /><b className="num">{formatMoney(l.count, 1)}</b><small>{l.ore.name}</small>
+              </motion.span>
+            ))}
+          </div>
+          {haul.soldFor == null
+            ? <button className="btn-primary gold" onClick={() => void sell()}>Alles verkaufen</button>
+            : <button className="btn-ghost" onClick={() => nav('/mine')}>Zur Mine</button>}
+        </motion.section>
+      )}
+      {!haul && w.counted && <div className="preview">Das war mehr als dein Wochenplan. Die Mine hatte heute Pause, dafür gibt es kein Erz. Erholung bringt dich weiter.</div>}
 
       <motion.section className="card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <div className="card-row">
@@ -226,16 +247,14 @@ export function Summary({ settings: s }: { settings: Settings }) {
         </section>
       )}
 
-      {run && <RunReward run={run} workoutId={id} />}
-
       {chests.map((chest) => (
-        <motion.section key={chest.id} className="card spin-note" aria-label="Truhe" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
-          <div className="eyebrow" style={{ color: 'var(--orange)' }}>{chest.origin ? CHEST_ORIGIN[chest.origin].label : 'Rekord-Truhe'}</div>
+        <motion.section key={chest.id} className="card spin-note" aria-label="Kiste" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
+          <div className="eyebrow" style={{ color: 'var(--orange)' }}>{chest.origin ? CHEST_ORIGIN[chest.origin].label : 'Rekord-Kiste'}</div>
           <strong>{CHESTS.tiers[chest.tier].name} verdient</strong>
           <div className="muted" style={{ fontSize: 13 }}>
             {chest.origin ? CHEST_ORIGIN[chest.origin].text : `Neue Bestleistung bei ${getExercise(chest.exerciseId).name}`}
           </div>
-          <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/truhen')}>Zu den Truhen</button>
+          <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/truhen')}>Öffnen</button>
         </motion.section>
       ))}
 
@@ -251,16 +270,6 @@ export function Summary({ settings: s }: { settings: Settings }) {
           <button className="btn-ghost small" onClick={() => nav('/fingerabdruck')}>Alle ansehen</button>
         </motion.section>
       )}
-
-      {w.draft?.picked && CARD_BY_ID[w.draft.picked] && (
-        <motion.section className="section" aria-label="Deine Karte" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.42 }}>
-          <DraftCardFace
-            card={CARD_BY_ID[w.draft.picked]}
-            label={w.draft.played ? ((w.planned || spins.some((x) => x.source === 'workout')) ? 'Gespielt · füllt die Glücksleiste' : 'Gespielt') : 'Diesmal nicht gespielt, völlig okay'}
-          />
-        </motion.section>
-      )}
-
 
       {goalHits.length > 0 && (
         <section className="card" aria-label="Ziel-Etappen">
@@ -379,6 +388,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
         <button className="btn-primary" onClick={() => nav('/', { replace: true })}>Zum Dashboard</button>
       </div>
 
+      {show}
       <AnimatePresence>
         {leveledOnFinish && !levelUpSeen && (
           <Celebration

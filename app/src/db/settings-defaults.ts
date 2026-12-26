@@ -14,6 +14,6 @@ export const DEFAULT_SETTINGS: Settings = {
   restSeconds: { ...DEFAULT_REST },
   reduceMotion: false,
   haptics: true,
-  sound: false,
+  sound: true,
   lastBackupAt: null,
 }

@@ -4,7 +4,7 @@ export interface HubItem {
   to: string
   title: string
   sub?: string
-  /** Hebt den Eintrag hervor (z. B. wartende Truhe) */
+  /** Hebt den Eintrag hervor (z. B. wartende Kiste) */
   hot?: boolean
 }
 

@@ -33,7 +33,7 @@ export function MasteryPage() {
       </header>
       <p className="muted" style={{ margin: 0 }}>
         Jede trainierte Übung bekommt eine Karte. Sie wird mit jedem Arbeitssatz (1 Punkt) und jedem Rekord (5 Punkte) besser. Ab Stufe {MASTERY_TIERS[0].level} trägt sie einen Rang.
-        Glanz bekommst du aus Rekord-Truhen.
+        Glanz bekommst du aus Rekord-Kisten.
       </p>
 
       {list && list.length === 0 && <div className="card muted">Noch keine Übung trainiert. Nach deinem ersten Workout bekommst du deine erste Karte.</div>}

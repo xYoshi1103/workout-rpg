@@ -1,0 +1,149 @@
+/**
+ * DIE MINE: das Hauptspiel. Arbeitssätze und Kilometer bringen Erz, Erz bringt Geld, Geld bringt Ausbauten.
+ * Alle Zahlen stehen hier. mine.test.ts prüft mit einer Simulation, ob die Meilensteine noch stimmen
+ * (1 Mio. nach etwa einem Monat, 1 Mrd. nach etwa 4 Monaten, 1 Bio. nach etwa einem Jahr).
+ * Nichts hier gibt XP. Mehrtraining über den Plan bringt kein Erz, und Geld geht nie verloren.
+ */
+export const MINE = {
+  /** Erz je Arbeitssatz (bei 4 Trainingstagen, wird je Rhythmus skaliert) */
+  orePerSet: 10,
+  /** So viele Sätze ist ein Kilometer Laufen wert */
+  setsPerKm: 3,
+  /** Ab so vielen Sätzen je Workout kommt nichts mehr dazu */
+  maxSets: 24,
+  /** Schwankung je Satz (± Anteil) */
+  jitter: 0.2,
+  /** Rekord: Goldader, dieser Satz bringt so viel mehr */
+  veinMult: 10,
+  /** Höchstens so viele Goldadern je Workout (je Übung eine) */
+  maxVeins: 2,
+  /** Jede erfüllte Planwoche erhöht den Verkaufspreis dauerhaft um diesen Anteil */
+  weekBonus: 0.05,
+  /** Ruhetage: Anteil der letzten Ausbeute je Tag ohne Training */
+  restShare: 0.06,
+  /** So viele Ruhetage sammeln sich höchstens an */
+  maxRestDays: 3,
+  /** Chance auf eine Minenkiste nach einem Plan-Workout */
+  chestChance: 0.3,
+  /** Wahrscheinlichkeiten: aktuelle Schicht, eine darüber, zwei darüber */
+  layerWeights: [0.6, 0.28, 0.12],
+  /** Obergrenze, damit die Zahl darstellbar bleibt */
+  maxMoney: 1e300,
+} as const
+
+export type OreShape = 'lump' | 'nugget' | 'dust' | 'gem' | 'scrap' | 'star' | 'shard' | 'orb'
+
+export interface Ore {
+  id: string
+  name: string
+  /** Verkaufspreis je Stück vor allen Boni */
+  price: number
+  /** Nötiges Level für diese Schicht */
+  level: number
+  /** Baukosten des Stollens bis hierher */
+  cost: number
+  shape: OreShape
+  /** hell, Grundton, dunkel, Leuchten */
+  colors: [string, string, string, string]
+}
+
+const LAYERS: ReadonlyArray<Omit<Ore, 'price' | 'cost'>> = [
+  { id: 'kohle', name: 'Kohle', level: 1, shape: 'lump', colors: ['#7d869c', '#363c4d', '#12151f', '#8d9bc4'] },
+  { id: 'kupfer', name: 'Kupfer', level: 2, shape: 'nugget', colors: ['#ffc59a', '#e07a45', '#7c3216', '#ff9a5c'] },
+  { id: 'eisen', name: 'Eisen', level: 4, shape: 'nugget', colors: ['#fff1e2', '#d8b295', '#7d5d49', '#ffe0c4'] },
+  { id: 'gold', name: 'Gold', level: 7, shape: 'nugget', colors: ['#fff6b0', '#ffc928', '#a35f00', '#ffd84d'] },
+  { id: 'redstone', name: 'Redstone', level: 10, shape: 'dust', colors: ['#ff9c9c', '#f01f2e', '#6d0210', '#ff3b3b'] },
+  { id: 'lapis', name: 'Lapislazuli', level: 14, shape: 'dust', colors: ['#9fc0ff', '#2a5cf0', '#0c1f78', '#4a7dff'] },
+  { id: 'smaragd', name: 'Smaragd', level: 18, shape: 'gem', colors: ['#c4ffd9', '#17d865', '#04602c', '#2dff86'] },
+  { id: 'diamant', name: 'Diamant', level: 23, shape: 'gem', colors: ['#eaffff', '#3fe6ea', '#0c7486', '#5ff5ff'] },
+  { id: 'netherit', name: 'Netherit', level: 28, shape: 'scrap', colors: ['#c9a896', '#5b4a4c', '#1f1719', '#ff7a4d'] },
+  { id: 'sternchenerz', name: 'Sternchenerz', level: 34, shape: 'star', colors: ['#fffce0', '#ffe14d', '#c77a00', '#fff38a'] },
+  { id: 'mondquarz', name: 'Mondquarz', level: 40, shape: 'shard', colors: ['#ffffff', '#c6cdfb', '#5e68ad', '#dfe4ff'] },
+  { id: 'glutherz', name: 'Glutherz', level: 46, shape: 'orb', colors: ['#fff0a8', '#ff6a1f', '#7d0f00', '#ff8a3d'] },
+  { id: 'leerenkristall', name: 'Leerenkristall', level: 52, shape: 'shard', colors: ['#e8c4ff', '#8a2be8', '#2a0a5e', '#b45cff'] },
+  { id: 'kometenstahl', name: 'Kometenstahl', level: 59, shape: 'scrap', colors: ['#d8f7ff', '#4c93b8', '#122f4a', '#6fe0ff'] },
+  { id: 'drachenglas', name: 'Drachenglas', level: 66, shape: 'gem', colors: ['#ffc4f1', '#e022a8', '#560740', '#ff4fd0'] },
+  { id: 'zeitsplitter', name: 'Zeitsplitter', level: 73, shape: 'shard', colors: ['#dcfff3', '#1fcfa0', '#07503f', '#4dffcf'] },
+  { id: 'schwarzlicht', name: 'Schwarzlicht', level: 80, shape: 'orb', colors: ['#b9a2ff', '#3b1a9e', '#07031c', '#7a4dff'] },
+  { id: 'sonnenkern', name: 'Sonnenkern', level: 87, shape: 'orb', colors: ['#ffffff', '#ffd21f', '#d94800', '#ffe14d'] },
+  { id: 'urknallerz', name: 'Urknallerz', level: 94, shape: 'star', colors: ['#ffffff', '#ff6bd6', '#4b1ad1', '#ff9cf0'] },
+  { id: 'unendlichkeit', name: 'Unendlichkeitserz', level: 100, shape: 'star', colors: ['#ffffff', '#7dfff0', '#6a3cff', '#b9fff6'] },
+]
+
+const nice = (x: number) => {
+  const p = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1)
+  return Math.round(x / p) * p
+}
+
+/** Preis steigt je Schicht um diesen Faktor, Baukosten entsprechend stärker. */
+export const LAYER_GROWTH = { basePrice: 7, price: 2.3, baseCost: 2500, cost: 12 }
+
+export const ORES: readonly Ore[] = LAYERS.map((l, i) => ({
+  ...l,
+  price: nice(LAYER_GROWTH.basePrice * LAYER_GROWTH.price ** i),
+  cost: i === 0 ? 0 : nice(LAYER_GROWTH.baseCost * LAYER_GROWTH.cost ** (i - 1)),
+}))
+export const ORE_BY_ID: Record<string, Ore> = Object.fromEntries(ORES.map((o) => [o.id, o]))
+
+/** Ausbauten ohne Ende: Kosten wachsen schneller als die Wirkung, dadurch wird jede Stufe etwas Besonderes. */
+export const UPGRADES = {
+  pick: {
+    label: 'Spitzhacke', effect: 'Erz je Satz', mult: 1.2, baseCost: 600, growth: 2,
+    names: ['Holz', 'Stein', 'Eisen', 'Gold', 'Diamant', 'Netherit'],
+  },
+  cart: {
+    label: 'Lore', effect: 'Verkaufspreis', mult: 1.15, baseCost: 900, growth: 2,
+    names: ['Holz', 'Kupfer', 'Eisen', 'Gold', 'Diamant', 'Netherit'],
+  },
+} as const
+export type Track = keyof typeof UPGRADES
+/** So viele Stufen, bis der Ausbau das nächste Material bekommt */
+export const STEPS_PER_MATERIAL = 5
+
+/* ---------- Schätze aus Kisten ---------- */
+
+export type TreasureRarity = 'selten' | 'episch' | 'legendaer' | 'mythisch'
+
+export const TREASURE_RARITY: Record<TreasureRarity, {
+  label: string
+  color: string
+  /** Verkaufswert in "Ausbeuten" (Wert deines letzten Workouts) */
+  hauls: number
+  /** Behalten: so viel höher ist der Verkaufspreis dauerhaft */
+  bonus: number
+}> = {
+  selten: { label: 'Selten', color: '#22d3ee', hauls: 0.5, bonus: 0.02 },
+  episch: { label: 'Episch', color: '#a78bfa', hauls: 1.5, bonus: 0.05 },
+  legendaer: { label: 'Legendär', color: '#ffb52e', hauls: 4, bonus: 0.12 },
+  mythisch: { label: 'Mythisch', color: '#ff4d7d', hauls: 12, bonus: 0.3 },
+}
+
+/** Chancen je Kiste */
+export const TREASURE_ODDS: Record<'wood' | 'silver' | 'gold', Record<TreasureRarity, number>> = {
+  wood: { selten: 0.72, episch: 0.22, legendaer: 0.055, mythisch: 0.005 },
+  silver: { selten: 0.5, episch: 0.36, legendaer: 0.12, mythisch: 0.02 },
+  gold: { selten: 0, episch: 0.62, legendaer: 0.31, mythisch: 0.07 },
+}
+
+export interface Treasure {
+  id: string
+  name: string
+  rarity: TreasureRarity
+}
+
+export const TREASURES: readonly Treasure[] = [
+  { id: 'schallplatte', name: 'Schallplatte', rarity: 'selten' },
+  { id: 'namensschild', name: 'Namensschild', rarity: 'selten' },
+  { id: 'sattel', name: 'Sattel', rarity: 'selten' },
+  { id: 'enderperle', name: 'Enderperle', rarity: 'selten' },
+  { id: 'goldapfel', name: 'Goldener Apfel', rarity: 'episch' },
+  { id: 'dreizack', name: 'Dreizack', rarity: 'episch' },
+  { id: 'herz', name: 'Herz des Meeres', rarity: 'episch' },
+  { id: 'totem', name: 'Totem der Unsterblichkeit', rarity: 'legendaer' },
+  { id: 'netherstern', name: 'Netherstern', rarity: 'legendaer' },
+  { id: 'elytra', name: 'Elytra', rarity: 'legendaer' },
+  { id: 'drachenei', name: 'Drachenei', rarity: 'mythisch' },
+  { id: 'meteorkern', name: 'Meteoritenkern', rarity: 'mythisch' },
+]
+export const TREASURE_BY_ID: Record<string, Treasure> = Object.fromEntries(TREASURES.map((t) => [t.id, t]))
+
