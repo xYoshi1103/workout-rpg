@@ -6,11 +6,13 @@ import { STANDARDS } from '../config/standards'
 import { updateSettings } from '../db/settings'
 import { standardFor } from '../game/standards'
 import { useBestOneRms, useMuscleVolume, useTrainedExercises, useWeeks } from '../db/insights'
-import type { Settings } from '../db/types'
+import type { Profile, Settings } from '../db/types'
 import { exerciseSeries, metricFor } from '../game/charts'
 import { dateOfDay } from '../lib/date'
 import { fmt, fmtInt, formatDistance, formatPace, formatVolume, formatWeight } from '../lib/format'
 import { BarChart, LineChart } from '../ui/Charts'
+import { HubLinks } from '../ui/HubLinks'
+import { Overview } from '../ui/Overview'
 import { Choice, Stepper } from '../ui/controls'
 import { BODY_WEIGHT } from '../config/standards'
 
@@ -19,9 +21,7 @@ const shortDate = (d: Date) => `${d.getDate()}.${d.getMonth() + 1}.`
 
 type Kind = 'volume' | 'workouts' | 'km'
 
-import { HubLinks } from '../ui/HubLinks'
-
-export function ProgressPage({ settings: s }: { settings: Settings }) {
+export function ProgressPage({ settings: s, profile }: { settings: Settings; profile: Profile }) {
   const nav = useNavigate()
   const weeks = useWeeks(WEEKS)
   const trained = useTrainedExercises()
@@ -68,6 +68,8 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
         </div>
         <button className="icon-btn" aria-label="Zurück zum Dashboard" onClick={() => nav('/')}>✕</button>
       </header>
+
+      <Overview settings={s} profile={profile} />
 
       <HubLinks
         label="Fortschritt"

@@ -1,37 +1,32 @@
 import { motion } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
-import { BACKUP_REMINDER_DAYS, DELOAD, SEASON, STATS, type StatId } from '../config/balance'
-import { backupDue } from '../db/backup'
+import { DELOAD } from '../config/balance'
 import { db } from '../db/db'
 import { useChests } from '../db/engagement'
-import { useQuestSnapshot, useStatPoints } from '../db/history'
+import { useQuestSnapshot } from '../db/history'
 import { endDeload, snoozeDeload, startDeload, useDeload, useDeloadWeek } from '../db/insights'
 import { useStock } from '../db/mine'
 import { formatMoney, fullMoney } from '../game/money'
 import { CoinIcon } from '../ui/mine/Icons'
 import { OreIcon } from '../ui/mine/OreIcon'
 import { useSale } from '../ui/mine/useSale'
-import { useSeason } from '../db/seasons'
 import { useRewardState } from '../db/settings'
-import { useActiveWorkout, useStreak, useToday, useWorkoutCount } from '../db/workouts'
+import { useActiveWorkout, useStreak, useToday } from '../db/workouts'
 import type { Profile, Settings } from '../db/types'
 import { levelFromXp } from '../game/level'
 import { bodyMap } from '../game/bodyMap'
 import { plannedSessionFor } from '../game/plan'
-import type { Quest } from '../game/quests'
 import { periodOf, previousPeriod } from '../game/review'
 import { activeEmblem, currentTitle, featureOpen } from '../game/rewards'
-import { STAT_IDS, statValue } from '../game/stats'
 import { dayNumber, weekdayOf, weekStart } from '../lib/date'
 import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../config/defaults'
 import { usePlans } from '../db/library'
 import { BodyFigure } from '../ui/BodyFigure'
 import { planSummary } from '../ui/PlanEditor'
-import { fmt, fmtInt, formatVolume } from '../lib/format'
-import { fmtQuestProgress, fmtQuestValue, questTitle } from '../lib/questText'
+import { fmtInt } from '../lib/format'
+import { fmtQuestProgress, fmtQuestValue } from '../lib/questText'
 import { REVIEW_NAME, periodLabel } from '../lib/reviewText'
-import { downloadBackup } from '../ui/DataSection'
 import { Emblem } from '../ui/Emblem'
 import { FlameIcon, Ring } from '../ui/Ring'
 
@@ -40,18 +35,6 @@ const rise = (i: number) => ({
   animate: { opacity: 1, y: 0 },
   transition: { delay: i * 0.06, duration: 0.35 },
 })
-
-const STAT_COLOR: Record<StatId, string> = {
-  kraft: 'var(--lime)', ausdauer: 'var(--cyan)', beweglichkeit: 'var(--violet)', disziplin: 'var(--orange)',
-}
-
-/** Kurzname für die kleinen Ringe der Woche. */
-function ringLabel(q: Quest): string {
-  if (q.id.startsWith('weekly-load:')) return 'Mini-Boss'
-  if (q.kind === 'weekly') return 'Plan'
-  if (q.kind === 'monthly') return 'Monat'
-  return 'Ziel'
-}
 
 /** Neuester abgeschlossener Rückblick, der noch nicht angesehen wurde. Der Monat geht vor. */
 function useFreshReview(today: number, profile: Profile, level: number) {
@@ -73,11 +56,9 @@ function useFreshReview(today: number, profile: Profile, level: number) {
 export function Dashboard({ settings: s, profile }: { settings: Settings; profile: Profile }) {
   const nav = useNavigate()
   const active = useActiveWorkout()
-  const workoutCount = useWorkoutCount()
   const streak = useStreak()
   const dayNo = useToday()
   const snap = useQuestSnapshot(dayNo)
-  const stats = useStatPoints()
   const deload = useDeload(dayNo)
   const lightWeek = useDeloadWeek(dayNo)
   const streakDays = streak?.days ?? 0
@@ -86,13 +67,9 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const today = plannedSessionFor(new Date(), s)
 
   const daily = snap?.quests.find((q) => q.kind === 'daily')
-  const longTerm = snap?.quests.filter((q) => q.kind !== 'daily') ?? []
-  const boss = snap?.boss
   const rewards = useRewardState(profile)
   const titleText = currentTitle(profile.title, lv.level, rewards)
   const emblem = activeEmblem(profile.emblem, rewards)
-  const season = useSeason(dayNo)
-  const seasonOpen = featureOpen('seasons', lv.level, profile.prestige)
   const review = useFreshReview(dayNo, profile, lv.level)
   const stock = useStock(dayNo)
   const { sell, show } = useSale(s, dayNo)
@@ -230,73 +207,6 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
 
       {notice && <motion.div {...rise(1)}>{notice}</motion.div>}
 
-      {longTerm.length > 0 && (
-        <motion.section className="week-rings" aria-label="Wochen- und Monatsziele" {...rise(3)}>
-          {longTerm.map((q) => {
-            const share = Math.min(1, q.target > 0 ? q.progress / q.target : 0)
-            return (
-              <div key={q.id} className={`mini-ring ${q.done ? 'done' : ''}`} role="group" aria-label={`${questTitle(q, s)}: ${fmtQuestProgress(q.unit, q.progress, s)} von ${fmtQuestValue(q.unit, q.target, s)}`}>
-                <Ring progress={share} size={68} stroke={7} color={q.done ? 'var(--lime)' : 'var(--cyan)'} fontSize={15}>
-                  {q.done ? '✓' : `${Math.round(share * 100)}%`}
-                </Ring>
-                <strong>{ringLabel(q)}</strong>
-                <span className="muted">{fmtQuestProgress(q.unit, q.progress, s)} / {fmtQuestValue(q.unit, q.target, s)}</span>
-              </div>
-            )
-          })}
-        </motion.section>
-      )}
-
-      {(boss || (season && seasonOpen)) && (
-        <motion.section className="card bosses" {...rise(4)}>
-          {season && seasonOpen && (
-            <button className="boss-row" style={{ '--season': season.info.def.color } as React.CSSProperties} onClick={() => nav('/saison')}>
-              <span className="card-row">
-                <span className="eyebrow" style={{ color: 'var(--season)' }}>{season.info.name} · Woche {season.info.week} von {SEASON.weeks}</span>
-                <span aria-hidden="true">›</span>
-              </span>
-              <span className="boss-name">{season.info.def.boss}</span>
-              <span className="bar season slim" role="progressbar" aria-valuenow={season.hpPercent} aria-valuemin={0} aria-valuemax={100} aria-label="HP des Saison-Bosses">
-                <motion.div initial={{ width: '100%' }} animate={{ width: `${season.hpPercent}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} />
-              </span>
-            </button>
-          )}
-          {boss && (
-            <div className="boss-row">
-              <span className="card-row">
-                <span className="eyebrow" style={{ color: 'var(--pink)' }}>Monats-Boss</span>
-                <span className="muted" style={{ fontSize: 13 }}>{boss.daysLeft === 0 ? 'Letzter Tag' : `${boss.daysLeft} Tage übrig`}</span>
-              </span>
-              <span className="boss-name">{boss.name}</span>
-              <div className="bar boss slim" role="progressbar" aria-valuenow={boss.hpPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Boss-HP">
-                <motion.div initial={{ width: '100%' }} animate={{ width: `${boss.hpPercent}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} />
-              </div>
-              <span className="muted" style={{ fontSize: 13 }}>
-                {boss.defeated ? `Besiegt! +${boss.reward} XP` : `${boss.hpPercent} % HP · ${formatVolume(boss.dealt, s.weightUnit)} von ${formatVolume(boss.hp, s.weightUnit)}`}
-              </span>
-            </div>
-          )}
-        </motion.section>
-      )}
-
-      <motion.section className="stats" {...rise(5)} aria-label="Stats">
-        {STAT_IDS.map((id) => {
-          const v = stats ? statValue(id, stats[id]) : 0
-          return (
-            <div className="stat" key={id} aria-label={`${STATS[id].label}: ${v}`}>
-              <span className="eyebrow" aria-hidden="true">{STATS[id].short}</span>
-              <span className="num" style={{ color: STAT_COLOR[id] }}>{fmt(v)}</span>
-            </div>
-          )
-        })}
-      </motion.section>
-
-      {backupDue(s.lastBackupAt, workoutCount > 0, BACKUP_REMINDER_DAYS) && (
-        <div className="notice orange" role="status">
-          <span><strong>Zeit für ein Backup</strong><small>Deine Daten liegen nur auf diesem Gerät.</small></span>
-          <button className="btn-ghost small" onClick={() => void downloadBackup()}>Sichern</button>
-        </div>
-      )}
       {show}
     </div>
   )
