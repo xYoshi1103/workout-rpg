@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom'
 import { TREASURES, TREASURE_RARITY } from '../config/mine'
-import { useTreasures } from '../db/mine'
+import { keptItems, useStock, useTreasures } from '../db/mine'
 import type { Settings, TreasureRecord } from '../db/types'
 import { useToday } from '../db/workouts'
-import { starsOf } from '../game/mine'
+import { starsOf, treasureWorth } from '../game/mine'
 import { TreasureArt, TreasureCard, copiesOf } from '../ui/mine/TreasureCard'
 import { useSale } from '../ui/mine/useSale'
 
@@ -12,7 +12,9 @@ export function TreasuryPage({ settings: s }: { settings: Settings }) {
   const today = useToday()
   const all = useTreasures()
   const { show, play } = useSale(s, today)
-  if (!all) return null
+  const stock = useStock(today)
+  if (!all || !stock) return null
+  const items = keptItems(all)
   const fresh = all.filter((t) => t.state === 'new')
   const kept = all.filter((t) => t.state === 'kept')
   const found = new Set(all.map((t) => t.item))
@@ -29,9 +31,9 @@ export function TreasuryPage({ settings: s }: { settings: Settings }) {
         <button className="icon-btn" aria-label="Zurück" onClick={() => nav(-1)}>✕</button>
       </header>
       <p className="muted" style={{ margin: 0 }}>
-        Verkaufen bringt sofort Geld. Behalten erhöht deinen Verkaufspreis, solange der Schatz hier steht. Findest du denselben Schatz noch mal, bekommt er einen Stern und bringt mehr. Der Verkaufswert steht seit dem Fund fest.
+        Verkaufen bringt sofort Geld. Behalten erhöht deinen Verkaufspreis, solange der Schatz hier steht. Findest du denselben Schatz noch mal, bekommt er einen Stern und bringt mehr. Je mehr deine Workouts bringen, desto mehr sind auch deine Schätze wert.
       </p>
-      {cards.map((t) => <TreasureCard key={t.state === 'kept' ? t.item : t.id} t={t} copies={copiesOf(all, t.item)} settings={s} today={today} onSold={play} />)}
+      {cards.map((t) => <TreasureCard key={t.state === 'kept' ? t.item : t.id} t={t} copies={copiesOf(all, t.item)} worth={treasureWorth(t, stock.lastValue, items)} settings={s} today={today} onSold={play} />)}
       <section className="section">
         <h2>Gefunden: {found.size} von {TREASURES.length}</h2>
         <div className="codex">

@@ -130,6 +130,31 @@ describe('Schätze', () => {
     expect(await sellTreasure(d, out.treasure.id, D0)).toBeNull()
     expect((await loadStock(d, D0)).mult).toBe(before)
   })
+
+  it('Behaltener Schatz wächst im Wert mit und fällt nie unter den Wert beim Fund', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    await d.treasures.bulkPut([
+      { id: 'a', item: 'drachenei', foundAt: 1, value: 200, state: 'kept' },
+      { id: 'b', item: 'drachenei', foundAt: 2, value: 1e9, state: 'kept' },
+    ])
+    await d.mine.update('main', { ups: { pick: 60 } })
+    const a = (await sellTreasure(d, 'a', D0))!
+    expect(a.total).toBeGreaterThan(200)
+    expect(a.after - a.before).toBe(a.total)
+    expect((await sellTreasure(d, 'b', D0))!.total).toBe(1e9)
+  })
+
+  it('Behalten und sofort verkaufen bringt nicht mehr als gleich verkaufen', async () => {
+    for (const keep of [false, true]) {
+      const d = await fresh()
+      await train(d, T0)
+      const { lastValue } = await loadStock(d, D0)
+      await d.treasures.put({ id: 'a', item: 'drachenei', foundAt: 1, value: lastValue * 5, state: 'new' })
+      if (keep) await keepTreasure(d, 'a')
+      expect(Math.abs((await sellTreasure(d, 'a', D0))!.total - lastValue * 5)).toBeLessThanOrEqual(lastValue * 0.01 + 5)
+    }
+  })
 })
 
 describe('Testmenü', () => {

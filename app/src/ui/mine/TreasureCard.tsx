@@ -11,6 +11,8 @@ import { TreasureIcon } from './TreasureIcon'
 
 interface Props {
   t: TreasureRecord; settings: Settings; today: number; onSold: (sale: Sale, item: string) => void
+  /** Heutiger Verkaufswert */
+  worth: number
   /** So viele gleiche Schätze sind schon behalten (ein behaltener zählt selbst mit) */
   copies: number
 }
@@ -40,7 +42,7 @@ export function TreasureArt({ id, size, stars, pop }: { id: string; size: number
 }
 
 /** Verkaufen oder behalten. Ein doppelter Schatz wertet den vorhandenen auf. */
-export function TreasureChoice({ t, settings: s, today, onSold, copies }: Props) {
+export function TreasureChoice({ t, settings: s, today, onSold, copies, worth }: Props) {
   if (t.state === 'sold') return null
   const next = starsOf(copies + 1)
   const sell = async () => {
@@ -50,7 +52,7 @@ export function TreasureChoice({ t, settings: s, today, onSold, copies }: Props)
   }
   return (
     <div className="treasure-btns">
-      <button className="btn-ghost" onClick={() => void sell()}>{t.state === 'kept' && copies > 1 ? 'Einen verkaufen' : 'Verkaufen'}<small>{formatMoney(t.value)}</small></button>
+      <button className="btn-ghost" onClick={() => void sell()}>{t.state === 'kept' && copies > 1 ? 'Einen verkaufen' : 'Verkaufen'}<small>{formatMoney(worth)}</small></button>
       {t.state === 'new' && (
         <button className="btn-ghost keep" onClick={() => { void keepTreasure(db, t.id); mineSound(s.sound, copies > 0 ? 'open1' : 'vein'); buzz(s.haptics, [20, 40, 60]) }}>
           {copies === 0 ? 'Behalten' : next > starsOf(copies) ? `Auf ${next} ${next === 1 ? 'Stern' : 'Sterne'}` : 'Behalten'}
@@ -62,7 +64,7 @@ export function TreasureChoice({ t, settings: s, today, onSold, copies }: Props)
 }
 
 /** Ein Schatz mit der Entscheidung: jetzt Geld oder für immer bessere Preise. Gleiche behaltene teilen sich eine Karte. */
-export function TreasureCard({ t, settings: s, today, onSold, copies }: Props) {
+export function TreasureCard({ t, settings: s, today, onSold, copies, worth }: Props) {
   const def = TREASURE_BY_ID[t.item]
   if (!def) return null
   const r = TREASURE_RARITY[def.rarity]
@@ -81,7 +83,7 @@ export function TreasureCard({ t, settings: s, today, onSold, copies }: Props) {
         )}
         {t.state === 'new' && copies > 0 && <small className="muted">Du hast schon {copies === 1 ? 'einen' : copies}. Behalten wertet ihn auf.</small>}
       </div>
-      <TreasureChoice t={t} settings={s} today={today} onSold={onSold} copies={copies} />
+      <TreasureChoice t={t} settings={s} today={today} onSold={onSold} copies={copies} worth={worth} />
     </div>
   )
 }

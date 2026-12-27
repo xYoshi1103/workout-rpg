@@ -295,7 +295,7 @@ export interface HaulRecord {
   block?: Record<string, number>
 }
 
-/** Schatz aus einer Kiste (id = Kiste). `value` steht seit dem Fund fest. */
+/** Schatz aus einer Kiste (id = Kiste). `value` ist der Wert beim Fund, darunter fällt er nie. */
 export interface TreasureRecord {
   id: string
   item: string

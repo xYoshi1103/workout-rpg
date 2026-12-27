@@ -5,9 +5,9 @@ import { CHESTS } from '../../config/engagement'
 import { getExercise } from '../../config/exercises'
 import { TREASURE_BY_ID, TREASURE_RARITY, type TreasureRarity } from '../../config/mine'
 import type { Opened } from '../../db/engagement'
-import { useTreasures, type Sale } from '../../db/mine'
+import { keptItems, useStock, useTreasures, type Sale } from '../../db/mine'
 import type { Settings } from '../../db/types'
-import { starsOf, treasureChance } from '../../game/mine'
+import { starsOf, treasureChance, treasureWorth } from '../../game/mine'
 import { describeItem } from '../../game/rewards'
 import { buzz } from '../../lib/haptics'
 import { mineSound, warm } from '../../lib/mineSound'
@@ -49,6 +49,7 @@ export function ChestShow({ opened, settings: s, today, left, onNext, onClose, o
   const reduce = s.reduceMotion
   const { chest, loot, treasure } = opened
   const all = useTreasures() ?? []
+  const stock = useStock(today)
   const t = all.find((x) => x.id === treasure.id) ?? treasure
   const copies = copiesOf(all, treasure.item)
   const first = !all.some((x) => x.item === treasure.item && x.id !== treasure.id && x.foundAt <= treasure.foundAt)
@@ -185,7 +186,7 @@ export function ChestShow({ opened, settings: s, today, left, onNext, onClose, o
           const info = lootInfo(item)
           return <div key={item + i} className="cs-loot" style={{ '--c': info.color, '--i': i } as React.CSSProperties}><strong>{info.title}</strong><small>{info.text}</small></div>
         })}
-        <TreasureChoice t={t} settings={s} today={today} onSold={onSold} copies={copies} />
+        <TreasureChoice t={t} settings={s} today={today} onSold={onSold} copies={copies} worth={treasureWorth(t, stock?.lastValue ?? 0, keptItems(all))} />
         <button ref={foot} className="btn-primary" onClick={left > 0 ? onNext : onClose}>{left > 0 ? `Nächste Kiste (${left})` : 'Fertig'}</button>
         {left > 0 && <button className="cs-later" onClick={onClose}>Später weiter</button>}
       </div>

@@ -292,8 +292,20 @@ export const treasureChance = (tier: keyof typeof TREASURE_ODDS, id: string): nu
   return TREASURE_ODDS[tier][rarity] / TREASURES.filter((t) => t.rarity === rarity).length
 }
 
-/** Verkaufswert eines Schatzes beim Fund. Er bleibt fest, deshalb lohnt sich die Entscheidung. */
+/** Verkaufswert eines Schatzes, gemessen am Wert deiner letzten Ausbeute */
 export const treasureValue = (rarity: TreasureRarity, haulValue: number) => Math.max(100, Math.round(haulValue * TREASURE_RARITY[rarity].hauls))
+
+/**
+ * Heutiger Verkaufswert: wächst mit der Mine, nie unter dem Wert beim Fund.
+ * Der eigene Bonus zählt nicht mit, sonst brächte "behalten und sofort verkaufen" mehr als verkaufen.
+ */
+export function treasureWorth(t: { item: string; value: number; state: string }, haulValue: number, kept: readonly string[]): number {
+  const def = TREASURE_BY_ID[t.item]
+  if (!def) return t.value
+  const i = t.state === 'kept' ? kept.indexOf(t.item) : -1
+  const own = i < 0 ? 1 : (1 + treasureBonus(kept.filter((_, k) => k !== i))) / (1 + treasureBonus(kept))
+  return Math.max(t.value, treasureValue(def.rarity, haulValue * own))
+}
 
 /** In welcher Tiefe (0 = Stollen) die Schicht liegt */
 export const zoneOf = (depth: number) => Math.max(0, Math.min(MINE_ZONES.length - 1, Math.floor(depth / ORES_PER_ZONE)))

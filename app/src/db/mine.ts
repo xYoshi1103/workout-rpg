@@ -3,7 +3,7 @@ import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import { MINE, ORES, UPGRADES } from '../config/mine'
 import {
   START_LEVELS, addBags, bagValue, blockReward, cardioFactor, hitBlock, mineFactor, withoutBlock, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure, wardenFalls,
-  saleLines, treasureBonus, treasureValue, unlockedCount, upgradeCost,
+  saleLines, treasureBonus, treasureValue, treasureWorth, unlockedCount, upgradeCost,
   type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
 import { levelFromXp } from '../game/level'
@@ -31,7 +31,7 @@ async function bestLevel(db: AppDB): Promise<number> {
 
 async function bonuses(db: AppDB) {
   const weeks = (await db.questLog.toArray()).filter((q) => q.id.startsWith('weekly-plan:')).length
-  const treasures = treasureBonus((await db.treasures.toArray()).filter((t) => t.state === 'kept').map((t) => t.item))
+  const treasures = treasureBonus(keptItems(await db.treasures.toArray()))
   return { weeks, treasures }
 }
 
@@ -153,7 +153,7 @@ export async function digDeeper(db: AppDB, today: number): Promise<boolean> {
 
 /* ---------- Schätze ---------- */
 
-/** Der Schatz einer Kiste. Der Verkaufswert steht ab jetzt fest. Nur innerhalb einer Transaktion über alle Tabellen. */
+/** Der Schatz einer Kiste. `value` ist der Mindestwert, danach wächst er mit der Mine. Nur innerhalb einer Transaktion über alle Tabellen. */
 export async function findTreasure(db: AppDB, chest: ChestRecord, rnd: () => number, now: number): Promise<TreasureRecord> {
   const t = rollTreasure(chest.tier, rnd)
   const { lastValue } = await loadStock(db, dayNumber(now))
@@ -162,6 +162,8 @@ export async function findTreasure(db: AppDB, chest: ChestRecord, rnd: () => num
   return row
 }
 
+export const keptItems = (all: readonly TreasureRecord[]) => all.filter((t) => t.state === 'kept').map((t) => t.item)
+
 export const keepTreasure = (db: AppDB, id: string) =>
   db.transaction('rw', db.treasures, async () => {
     if ((await db.treasures.get(id))?.state === 'new') await db.treasures.update(id, { state: 'kept' })
@@ -169,14 +171,15 @@ export const keepTreasure = (db: AppDB, id: string) =>
 
 /** Verkauft einen Schatz, auch einen behaltenen. Gibt den Kontostand davor und danach zurück. */
 export async function sellTreasure(db: AppDB, id: string, today: number): Promise<Sale | null> {
-  return db.transaction('rw', db.treasures, db.mine, async () => {
+  return db.transaction('rw', db.tables, async () => {
     const t = await db.treasures.get(id)
     if (!t || t.state === 'sold') return null
-    const m = await getMine(db, today)
-    const after = cap(m.money + t.value)
+    const { mine: m, lastValue } = await loadStock(db, today)
+    const total = treasureWorth(t, lastValue, keptItems(await db.treasures.toArray()))
+    const after = cap(m.money + total)
     await db.treasures.update(id, { state: 'sold' })
-    await db.mine.put({ ...m, money: after, earned: cap(m.earned + t.value) })
-    return { lines: [], total: t.value, before: m.money, after }
+    await db.mine.put({ ...m, money: after, earned: cap(m.earned + total) })
+    return { lines: [], total, before: m.money, after }
   })
 }
 
