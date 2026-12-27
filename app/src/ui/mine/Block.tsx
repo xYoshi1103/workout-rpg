@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BLOCK, ORES } from '../../config/mine'
 import { blockStage } from '../../game/mine'
 import { mineSound, warm } from '../../lib/mineSound'
+import { strikeSteps } from '../../game/celebrate'
 
 const url = (name: string) => `${import.meta.env.BASE_URL}block/${name}.webp`
 const stageImg = (tier: number, stage: number) => url(`o${tier}-${stage}`)
@@ -107,17 +108,19 @@ export function BlockCard({ tier, hits, broken, reduce }: { tier: number; hits: 
   )
 }
 
-/** Kleiner Block, der beim Training immer zu sehen ist. */
-export function BlockStrip({ tier, hits, paused, pick, sound }: { tier: number; hits: number; paused: boolean; pick: number; sound: boolean }) {
+/** Kleiner Block, der beim Training immer zu sehen ist. Jeder Satz (`strike`) ist ein kurzer Hieb. */
+export function BlockStrip({ tier, hits, paused, pick, strike }: { tier: number; hits: number; paused: boolean; pick: number; strike: number }) {
   const left = BLOCK.hits - hits
-  // Bilder und Klänge vorab laden, damit der erste Schlag nicht hinterherhinkt
+  // Bilder vorab laden, damit der erste Schlag nicht hinterherhinkt
   useEffect(() => {
     for (const src of [0, 1, 2, 3].map((n) => stageImg(tier, n)).concat(shardImg(tier, 0), shardImg(tier, 1), pickImg(pick))) new Image().src = src
   }, [tier, pick])
-  useEffect(() => warm(sound, ['strike', 'shatter']), [sound])
   return (
     <div className="block-strip" style={{ '--glow': glow(tier) } as CSSProperties}>
-      <img key={hits} src={stageImg(tier, blockStage(hits))} alt="" />
+      <span className="strip-block">
+        <img key={`b${strike}`} className={strike ? 'struck' : ''} src={stageImg(tier, blockStage(hits))} alt="" />
+        {strike > 0 && <img key={`p${strike}`} className="strip-pick" src={pickImg(pick)} alt="" />}
+      </span>
       <div>
         <span>{paused ? 'Riesenblock pausiert: mehr als dein Wochenplan' : <>Riesenblock: noch <b>{left}</b> {left === 1 ? 'Satz' : 'Sätze'}</>}</span>
         <HealthBar hits={hits} />
@@ -128,25 +131,36 @@ export function BlockStrip({ tier, hits, paused, pick, sound }: { tier: number; 
 
 /** Millisekunden vom Start bis zum Aufschlag, passt zu block-swing im CSS */
 const IMPACT = 430
+/** Abstand zwischen zwei Hieben */
+const BEAT = 620
 
 export interface BlockHitData {
   id: number
   tier: number
-  /** Schläge im Block vor und nach diesem Satz */
+  /** Schläge im Block vor und nach der Übung */
   before: number
   after: number
   broke: boolean
   /** Material der Spitzhacke (0 Holz bis 5 Drachenglas) */
   pick: number
+  /** So oft holt die Hacke aus: einmal je Satz */
+  swings: number
   title?: string
   lines: string[]
 }
 
-/** Kurzer Schlag nach einem Satz. Lässt Tippen durch und verschwindet von selbst. */
+/** Die Hiebe einer ganzen Übung hintereinander. Lässt Tippen durch und verschwindet von selbst. */
 export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; reduce: boolean; sound: boolean; onDone: () => void }) {
   const { tier, before, after, broke } = data
+  const swings = Math.max(1, data.swings)
+  const steps = strikeSteps(before, after, swings)
   const [phase, setPhase] = useState<'swing' | 'hit' | 'broken'>(reduce ? (broke ? 'broken' : 'hit') : 'swing')
+  const [k, setK] = useState(reduce ? swings - 1 : 0)
+  /** Aufschlag des letzten Hiebs */
+  const last = IMPACT + (swings - 1) * BEAT
+  const total = last + (broke ? 3070 : 1470)
   const { ref, burst } = useParticles(tier)
+  useEffect(() => warm(sound, ['strike', 'shatter']), [sound])
   const done = useRef(onDone)
   done.current = onDone
 
@@ -154,32 +168,34 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
     const timers: number[] = []
     const at = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms))
     // Ton genau beim Aufschlag, nicht beim Tippen
-    const strike = () => {
+    const strike = (i: number) => {
       mineSound(sound, 'strike', { rate: 0.93 + Math.random() * 0.14 })
-      if (data.title) mineSound(sound, 'vein')
+      if (data.title && i === swings - 1) mineSound(sound, 'vein')
     }
     if (reduce) {
-      strike()
+      strike(swings - 1)
       if (broke) mineSound(sound, 'shatter')
     } else {
-      at(IMPACT, () => { setPhase('hit'); strike(); burst(40, 380, 7, HIT) })
-      if (broke) at(1180, () => { setPhase('broken'); burst(150, 640, 32); mineSound(sound, 'shatter') })
+      for (let i = 0; i < swings; i++) {
+        if (i) at(i * BEAT, () => { setK(i); setPhase('swing') })
+        at(IMPACT + i * BEAT, () => { setPhase('hit'); strike(i); burst(40, 380, 7, HIT) })
+      }
+      if (broke) at(last + 750, () => { setPhase('broken'); burst(150, 640, 32); mineSound(sound, 'shatter') })
     }
-    at(broke ? 3500 : 1900, () => done.current())
+    at(total, () => done.current())
     return () => timers.forEach(clearTimeout)
     // Ein Schlag läuft genau einmal ab
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.id])
 
-  const stage = phase === 'swing' ? blockStage(before) : broke ? 3 : blockStage(after)
-  const hits = phase === 'swing' ? before : broke ? BLOCK.hits : after
+  const hits = phase === 'swing' ? (k ? steps[k - 1] : before) : steps[k]
   return (
-    <div className={`block-hit ${phase} ${broke ? 'breaking' : ''}`} role="status" style={{ '--glow': glow(tier) } as CSSProperties}>
+    <div className={`block-hit ${phase} ${broke && k === swings - 1 ? 'breaking' : ''}`} role="status" style={{ '--glow': glow(tier), animationDuration: `${total}ms` } as CSSProperties}>
       <strong className="block-title">{phase === 'broken' ? 'Block zerbrochen!' : data.title ?? ''}</strong>
       <div className="block-stage">
-        <img className="block-body" src={stageImg(tier, stage)} alt="" />
+        <img className="block-body" src={stageImg(tier, blockStage(hits))} alt="" />
         <span className="block-flare" />
-        <img className="block-pick" src={pickImg(data.pick)} alt="" />
+        <img key={k} className="block-pick" src={pickImg(data.pick)} alt="" />
         <canvas ref={ref} />
       </div>
       {phase !== 'broken' && <HealthBar hits={hits} />}

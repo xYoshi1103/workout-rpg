@@ -659,7 +659,6 @@ button.ore-chip { padding: 0; background: none; border: 0; color: inherit; }
 .boni b { color: var(--lime); }
 .wk-ore { display: inline-flex; align-items: center; gap: 4px; color: #ffd84d; white-space: nowrap; }
 .xp-fly { display: grid; justify-items: center; gap: 4px; }
-.fly-ore { display: flex; align-items: center; gap: 8px; text-shadow: 0 2px 10px #000; }
 .fly-xp { font-size: 16px; color: var(--muted); text-shadow: 0 2px 8px #000; }
 .vein { color: #ffd84d; font-size: 30px; text-shadow: 0 0 22px rgba(255, 200, 40, 0.8), 0 2px 8px #000; }
 
@@ -840,11 +839,6 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .odds { display: grid; gap: 2px; margin: 4px 0; font-size: 14px; }
 .odds > div { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; padding: 5px 0; border-top: 1px solid var(--line); font-weight: 600; }
 .odds span:not(:first-child) { text-align: right; }
-.celebrate-ore { width: 100%; margin-top: 10px; padding: 8px 14px; border-radius: 18px; border: 1.5px solid var(--line); background: rgba(11, 13, 26, 0.6); display: grid; gap: 2px; justify-items: center; }
-.celebrate-ore.is-vein { border-color: #ffcf4a; background: radial-gradient(90% 140% at 50% 0%, rgba(255, 190, 40, 0.3), rgba(11, 13, 26, 0.7)); box-shadow: 0 0 26px rgba(255, 190, 40, 0.3); }
-.celebrate-ore strong { color: #ffd84d; font-family: var(--font-head); font-size: 21px; }
-.celebrate-ore > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
-.celebrate-ore span { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 
 /* ---------- Neues Design: Startseite, Workout, Farbwelten ---------- */
 .body-fig path { fill: var(--body); stroke: var(--bg); stroke-width: 1.6; stroke-linejoin: round; }
@@ -1009,7 +1003,6 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .block-hp { height: 14px; border-radius: 8px; background: #05060f; border: 1px solid #ffffff2a; overflow: hidden; }
 .block-hp i { display: block; height: 100%; transform-origin: left; border-radius: 8px; background: var(--glow); box-shadow: 0 0 12px var(--glow); transition: transform 0.3s; }
 .block-hit { text-align: center; position: fixed; inset: 0; z-index: 45; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 32px; overflow: hidden; background: radial-gradient(70% 45% at 50% 46%, color-mix(in srgb, var(--glow) 26%, #0a0c18), rgba(7, 8, 15, 0.94)); animation: block-in 1.9s both; }
-.block-hit.breaking { animation-duration: 3.5s; }
 .block-hit .block-hp { width: 100%; max-width: 300px; }
 .block-hit.hit .block-body { animation: block-jolt 0.45s ease-out; }
 .block-hit.breaking.hit .block-body { animation: block-charge 0.75s linear both; }
@@ -1026,11 +1019,15 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .reduce-motion .block-hit.broken .block-body { opacity: 0.35; }
 .reduce-motion .block-hit.broken::after { display: none; }
 .block-strip { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
-.block-strip img { width: 46px; height: 46px; flex: none; animation: block-jolt 0.45s ease-out; }
+.strip-block { position: relative; width: 46px; height: 46px; flex: none; }
+.strip-block img { width: 100%; height: 100%; display: block; }
+.strip-block img.struck { animation: block-jolt 0.45s ease-out 0.16s; }
+.strip-block img.strip-pick { position: absolute; left: 55%; top: -18%; width: 68%; height: 68%; transform-origin: 74% 86%; pointer-events: none; opacity: 0; animation: strip-swing 0.55s ease-in; }
+@keyframes strip-swing { 0% { transform: rotate(35deg); opacity: 1; } 30% { transform: rotate(-28deg); opacity: 1; } 75% { transform: rotate(-12deg); opacity: 1; } 100% { transform: rotate(0); opacity: 0; } }
 .block-strip > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .block-strip b { color: var(--text); }
 .block-strip .block-hp { height: 8px; }
-.reduce-motion .block-strip img { animation: none; }
+.reduce-motion .strip-block img { animation: none; }
 /* Spitzhacke: ausholen, zuschlagen, abprallen. Gedreht wird um den Knauf, die Spitze trifft bei HIT. */
 .block-stage img.block-pick { position: absolute; left: 60%; top: -12%; width: 57%; height: 57%; transform-origin: 74% 86%; pointer-events: none; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55)); animation: block-swing 0.43s both; }
 .block-hit.hit img.block-pick { animation: block-recoil 1s ease-out both; }
