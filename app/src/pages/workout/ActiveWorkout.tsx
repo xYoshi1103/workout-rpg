@@ -408,7 +408,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         before: from % BLOCK.hits, after: broken > 0 ? BLOCK.hits : to % BLOCK.hits, broke: broken > 0, warden,
         swings: Math.min(5, all.filter((x) => x.hits > 0).length),
         title: all.some((x) => x.vein) ? 'Goldader!' : undefined,
-        loot: saleLines(addBags(ores, bonus), stock.mult, stock.furnace).reverse().map((l) => ({ id: l.ore.id, name: l.ore.name, count: l.count, value: l.value })),
+        loot: saleLines(addBags(ores, bonus), stock.mult, stock.furnace).reverse().map((l) => ({ id: l.ore.id, name: l.ore.name, count: l.count })),
         lines: [...(broken > 0 ? ['Mit Extra-Ladung vom Block'] : []), ...(wardenFalls(base, broken) ? ['Dazu eine Silberkiste mit Schatz'] : []), ...(xp > 0 ? [`+${xp} XP`] : [])],
       })
       shown = true

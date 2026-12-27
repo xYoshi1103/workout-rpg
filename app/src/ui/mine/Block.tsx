@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BLOCK, ORES } from '../../config/mine'
 import { blockStage, isWarden } from '../../game/mine'
 import { formatMoney } from '../../game/money'
-import { CoinIcon } from './Icons'
 import { OreIcon, oreImage } from './OreIcon'
 import { mineSound, warm } from '../../lib/mineSound'
 import { strikeSteps } from '../../game/celebrate'
@@ -177,24 +176,8 @@ export interface BlockHitData {
   swings: number
   title?: string
   /** Gesammeltes Erz der Übung samt Zugabe, das wertvollste zuerst */
-  loot: { id: string; name: string; count: number; value: number }[]
+  loot: { id: string; name: string; count: number }[]
   lines: string[]
-}
-
-/** Zählt in `ms` von 0 bis zum Wert hoch */
-function CountUp({ value, ms }: { value: number; ms: number }) {
-  const [p, setP] = useState(ms ? 0 : 1)
-  useEffect(() => {
-    if (!ms) return
-    const from = performance.now()
-    let raf = requestAnimationFrame(function tick(now) {
-      const t = Math.min(1, Math.max(0, (now - from) / ms))
-      setP(1 - (1 - t) ** 3)
-      if (t < 1) raf = requestAnimationFrame(tick)
-    })
-    return () => cancelAnimationFrame(raf)
-  }, [ms])
-  return <>{formatMoney(p < 1 ? Math.round(value * p) : value)}</>
 }
 
 /** Früher tippen zählt nicht, sonst schließt ein Doppeltipp auf „Satz fertig“ die Ausbeute */
@@ -269,10 +252,9 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
         <div className="loot">
           <div className="loot-ores">
             {data.loot.slice(0, 4).map((l, i) => (
-              <span key={l.id} style={{ '--i': i } as CSSProperties}><OreIcon id={l.id} size={data.loot.length > 3 ? 62 : 76} /><b className="num">+{formatMoney(l.count)}</b><small>{l.name}</small></span>
+              <span key={l.id} style={{ '--i': i } as CSSProperties}><OreIcon id={l.id} size={data.loot.length > 3 ? 70 : data.loot.length > 1 ? 92 : 112} /><b className="num">+{formatMoney(l.count)}</b><small>{l.name}</small></span>
             ))}
           </div>
-          <div className="loot-value"><CoinIcon size={30} /><b className="num"><CountUp value={data.loot.reduce((a, l) => a + l.value, 0)} ms={reduce ? 0 : 900} /></b></div>
           <div className="loot-lines">{data.lines.map((l) => <span key={l}>{l}</span>)}</div>
         </div>
       )}
