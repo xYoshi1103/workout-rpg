@@ -27,6 +27,8 @@ export interface Settings {
   lastBackupAt: number | null
   /** Körpergewicht in kg für die Kraftstandards (optional) */
   bodyWeightKg?: number
+  /** Eigenes Stangengewicht je Übung ('kg:bankdruecken'), fehlt = das übliche */
+  barWeights?: Record<string, number>
 }
 
 /** Spielstand. Wird von Einstellungen NIE angefasst. */

@@ -45,6 +45,7 @@ import { Stepper } from '../../ui/controls'
 import { SETPLAN } from '../../config/muscles'
 import { isOpen as openCardio, minutesOf, nextOpen, postpone } from '../../game/setplan'
 import { BossBar } from '../../ui/BossBar'
+import { PlateRow } from '../../ui/PlateRow'
 import { XpBar } from '../../ui/XpBar'
 import { BigStepper } from './BigStepper'
 import { ExercisePicker } from './ExercisePicker'
@@ -644,6 +645,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                     </>
                   )}
                 </div>
+                {!isRun && <PlateRow exerciseId={ex.id} total={toDisplayWeight(weightKg, s.weightUnit)} settings={s} />}
                 {isRun && (
                   <MinutesSlider label="Zeit schieben" big={false} min={5} value={Math.round(durationSec / 60)} onChange={(m) => setDurationSec(m * 60)} />
                 )}
