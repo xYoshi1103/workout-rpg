@@ -6,6 +6,9 @@ export type DistanceUnit = 'km' | 'mi'
 export type ExerciseType = 'compound' | 'isolation' | 'core' | 'run'
 export type PrType = 'weight' | 'oneRm' | 'reps' | 'distance' | 'pace'
 
+/** Figur auf der Startseite: männlich oder weiblich. Ändert nur die Bilder. */
+export type Figure = 'm' | 'f'
+
 export interface Settings {
   id: 'main'
   onboarded: boolean
@@ -25,6 +28,8 @@ export interface Settings {
   sound: boolean
   /** Zeitpunkt des letzten JSON-Backups (ms) */
   lastBackupAt: number | null
+  /** Gewählte Figur, fehlt = männlich */
+  figure?: Figure
   /** Körpergewicht in kg für die Kraftstandards (optional) */
   bodyWeightKg?: number
   /** Eigenes Stangengewicht je Übung ('kg:bankdruecken'), fehlt = das übliche */

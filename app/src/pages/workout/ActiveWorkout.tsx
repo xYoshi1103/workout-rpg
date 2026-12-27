@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../../config/exercises'
 import { BodyFigure } from '../../ui/BodyFigure'
-import { bodyMap } from '../../game/bodyMap'
+import { BodyPicture } from '../../ui/BodyPicture'
+import { bodyMap, hiddenInPicture } from '../../game/bodyMap'
 import { AUTOREG, CARDIO_MIN_PER_KM, DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
 import { db } from '../../db/db'
 import { BLOCK, MINE, ORE_BY_ID, ORES } from '../../config/mine'
@@ -585,7 +586,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         </div>
         <div className="wk-name">
           <h1 lang="de" className={(ex?.name.length ?? 0) > 20 ? 'long' : ''}>{ex ? ex.name : 'Noch keine Übung'}</h1>
-          {ex && <BodyFigure map={figure} />}
+          {ex && (hiddenInPicture(figure) ? <BodyFigure map={figure} /> : <BodyPicture map={figure} figure={s.figure} width={300} />)}
         </div>
         {stock && <BlockStrip tier={stock.mine.depth} hits={hitBlock(stock.mine.blockHits ?? 0, haul.hits).hits} paused={mineFactor(workout) === 0 && !isRun} pick={materialIndex(stock.mine.ups.pick ?? 1)} strike={strike} warden={isWarden((stock.mine.blocks ?? 0) + hitBlock(stock.mine.blockHits ?? 0, haul.hits).broken)} />}
       </header>

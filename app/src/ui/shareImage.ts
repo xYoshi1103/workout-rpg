@@ -1,12 +1,14 @@
 import type { BodyMap } from '../game/bodyMap'
 import type { ShareFacts } from '../game/shareCard'
-import { HEAD, VIEW, halfParts } from './BodyFigure'
+import type { Figure } from '../db/types'
+import { drawBody } from './bodyImage'
 
 export interface ShareContent {
   date: string
   session: string
   facts: ShareFacts
   figure: BodyMap
+  body: Figure
   record?: string
   ores: string[]
 }
@@ -63,42 +65,22 @@ export async function shareImage(c: ShareContent): Promise<Blob | null> {
   write(c.date, 24, 36, 13, muted, 400, body, 'left')
   write('Workout RPG', W - 24, 36, 13, muted, 400, body, 'right')
 
-  // Figur: auf eigener Fläche zeichnen, damit sie sauber beschnitten ist und unten ausläuft
-  const [vx, vy, vw, vh] = VIEW[c.figure.crop].split(' ').map(Number)
-  const height = 230
-  const k = height / vh
-  const layer = document.createElement('canvas')
-  layer.width = Math.ceil(vw * k * SCALE)
-  layer.height = height * SCALE
-  const f = layer.getContext('2d')
-  if (!f) return null
-  f.scale(k * SCALE, k * SCALE)
-  f.translate(-vx, -vy)
-  f.lineWidth = 1.6
-  f.lineJoin = 'round'
-  f.strokeStyle = bg
-  const draw = (d: string, fill: string) => {
-    const path = new Path2D(d)
-    f.fillStyle = fill
-    f.fill(path)
-    f.stroke(path)
+  // Figur mit den Muskeln von heute. Fehlt das Bild, bleibt der Platz leer.
+  const pic = await drawBody(c.body, c.figure, 753).catch(() => null)
+  if (pic) {
+    // Oben und unten weich auslaufen lassen, auf einer Kopie, denn das Original wird wiederverwendet
+    const layer = Object.assign(document.createElement('canvas'), { width: pic.width, height: pic.height })
+    const f = layer.getContext('2d')!
+    f.drawImage(pic, 0, 0)
+    f.globalCompositeOperation = 'destination-in'
+    const fade = f.createLinearGradient(0, 0, 0, pic.height)
+    for (const [at, a] of [[0, 0], [0.12, 1], [0.62, 1], [0.95, 0]]) fade.addColorStop(at, `rgba(0, 0, 0, ${a})`)
+    f.fillStyle = fade
+    f.fillRect(0, 0, pic.width, pic.height)
+    const height = 290
+    const width = (pic.width / pic.height) * height
+    g.drawImage(layer, (W - width) / 2, 42, width, height)
   }
-  const fills = { base: color('--body', '#39427f'), hot: color('--hot', '#22d3ee'), warm: color('--warm', '#7d6be0') }
-  const parts = halfParts(c.figure)
-  const half = () => parts.forEach((p) => draw(p.d, fills[p.heat ?? 'base']))
-  draw(HEAD, fills.base)
-  half()
-  f.translate(200, 0)
-  f.scale(-1, 1)
-  half()
-  f.setTransform(1, 0, 0, 1, 0, 0)
-  f.globalCompositeOperation = 'destination-in'
-  const fade = f.createLinearGradient(0, layer.height * 0.6, 0, layer.height)
-  fade.addColorStop(0, '#000f')
-  fade.addColorStop(1, '#0000')
-  f.fillStyle = fade
-  f.fillRect(0, 0, layer.width, layer.height)
-  g.drawImage(layer, (W - vw * k) / 2, 52, vw * k, height)
 
   write(c.session, W / 2, 300, 48, text, 700, head)
   write('geschafft', W / 2, 324, 15, muted)

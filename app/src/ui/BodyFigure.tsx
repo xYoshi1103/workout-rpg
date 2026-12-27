@@ -3,7 +3,7 @@ import type { BodyMap } from '../game/bodyMap'
 
 type Part = [MuscleId | null, string]
 
-export const HEAD = 'M100 4C113 4 118 14 117 26C116 38 109 46 100 48C91 46 84 38 83 26C82 14 87 4 100 4Z'
+const HEAD = 'M100 4C113 4 118 14 117 26C116 38 109 46 100 48C91 46 84 38 83 26C82 14 87 4 100 4Z'
 const FOREARM: Part = [null, 'M162 156C169 161 177 159 182 157C192 174 191 198 185 218L172 218C166 198 160 176 162 156Z']
 const FOOT: Part = [null, 'M131 428L143 428C149 434 153 440 152 446L129 446Z']
 
@@ -41,12 +41,9 @@ const BACK: Part[] = [
   FOOT,
 ]
 
-export const VIEW = { upper: '4 0 192 290', legs: '30 172 140 278' }
+const VIEW = { upper: '4 0 192 290', legs: '30 172 140 278' }
 
-/** Formen einer Körperhälfte, für die Figur und das Workout-Bild */
-export const halfParts = (map: BodyMap) => (map.side === 'front' ? FRONT : BACK).map(([m, d]) => ({ heat: m ? map.heat[m] : undefined, d }))
-
-/** Muskelfigur: trainierte Muskeln leuchten, mithelfende schwächer. */
+/** Einfache Muskelfigur für Übungen, deren Muskeln auf den Körperbildern nicht zu sehen sind (Po, Beinrückseite). */
 export function BodyFigure({ map, className }: { map: BodyMap; className?: string }) {
   const half = (map.side === 'front' ? FRONT : BACK).map(([m, d], i) => <path key={i} className={(m && map.heat[m]) || undefined} d={d} />)
   return (

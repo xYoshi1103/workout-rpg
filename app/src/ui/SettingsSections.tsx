@@ -3,12 +3,35 @@ import { BODY_WEIGHT } from '../config/standards'
 import { formatDuration, formatWeight } from '../lib/format'
 import { buzz } from '../lib/haptics'
 import { plannedSessionFor, sessionRotation } from '../game/plan'
-import type { Settings } from '../db/types'
+import type { Figure, Settings } from '../db/types'
+import type { BodyMap } from '../game/bodyMap'
+import { BodyPicture } from './BodyPicture'
 import { Choice, Section, Stepper, Toggle } from './controls'
 
 export interface SectionProps {
   s: Settings
   set: (patch: Partial<Settings>) => void
+}
+
+const FIGURES = [
+  { value: 'm', label: 'Männlich' },
+  { value: 'f', label: 'Weiblich' },
+] as const
+const FIGURE_SAMPLE: BodyMap = { side: 'front', crop: 'upper', heat: { schultern: 'hot', bauch: 'hot' } }
+
+export function FigureSection({ s, set, fallback }: SectionProps & { fallback?: Figure }) {
+  return (
+    <Section title="Deine Figur" hint="Sie zeigt dir, welche Muskeln heute dran sind. Auf Training und Belohnungen hat die Wahl keinen Einfluss.">
+      <div className="figures" role="radiogroup" aria-label="Deine Figur">
+        {FIGURES.map((f) => (
+          <button key={f.value} type="button" role="radio" className="figure-card" aria-checked={(s.figure ?? fallback) === f.value} onClick={() => set({ figure: f.value })}>
+            <BodyPicture figure={f.value} map={FIGURE_SAMPLE} width={480} />
+            <strong>{f.label}</strong>
+          </button>
+        ))}
+      </div>
+    </Section>
+  )
 }
 
 export function FocusSection({ s, set }: SectionProps) {

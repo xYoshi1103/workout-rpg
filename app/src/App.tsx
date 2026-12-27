@@ -23,6 +23,7 @@ import { MasteryPage } from './pages/Mastery'
 import { MorePage } from './pages/More'
 import { TreasuryPage } from './pages/Treasury'
 import { ChestsPage } from './pages/Chests'
+import { WORLD_CHANGED } from './ui/bodyImage'
 import { TabBar } from './ui/TabBar'
 import { Summary } from './pages/workout/Summary'
 import { WorkoutRoute } from './pages/workout/WorkoutRoute'
@@ -60,6 +61,7 @@ export default function App() {
   useLayoutEffect(() => {
     const root = document.documentElement
     for (const [k, v] of Object.entries(world.colors)) root.style.setProperty(`--${k}`, v)
+    window.dispatchEvent(new Event(WORLD_CHANGED))
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', world.colors.bg)
   }, [world])
 

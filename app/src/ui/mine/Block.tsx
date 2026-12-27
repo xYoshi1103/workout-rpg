@@ -9,6 +9,8 @@ const url = (name: string) => `${import.meta.env.BASE_URL}block/${name}.webp`
 const look = (tier: number, warden: boolean) => warden
   ? { key: 'w', glow: '#ff2f6e', chip: '#8b5cf6' }
   : { key: `o${tier}`, glow: ORES[tier].colors[3], chip: ORES[tier].colors[0] }
+/** Bild des aktuellen Riesenblocks */
+export const blockImage = (tier: number, hits: number, broken: number) => stageImg(look(tier, isWarden(broken)).key, blockStage(hits))
 const stageImg = (key: string, stage: number) => url(`${key}-${stage}`)
 const shardImg = (key: string, v: number) => url(`${key}-s${v}`)
 const pickImg = (material: number) => `${import.meta.env.BASE_URL}werkzeuge/pick-${material}.webp`

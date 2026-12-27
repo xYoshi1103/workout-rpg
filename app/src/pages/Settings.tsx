@@ -9,7 +9,7 @@ import { activeWorld } from '../game/worlds'
 import { formatDuration, formatWeight } from '../lib/format'
 import { Section } from '../ui/controls'
 import { DataSection } from '../ui/DataSection'
-import { BodySection, DaysSection, FeelSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
+import { BodySection, DaysSection, FeelSection, FigureSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
 import { Sheet } from '../ui/Sheet'
 import { useDraftSettings } from '../ui/useDraftSettings'
 import { WorldPicker } from '../ui/WorldPicker'
@@ -47,6 +47,7 @@ export function SettingsPage({ settings }: { settings: Settings }) {
       title: 'App',
       rows: [
         { title: 'Aussehen', value: world.name, content: <Section title="Aussehen" hint="Farben der ganzen App. Weitere schaltest du mit deinem Level frei."><WorldPicker /></Section> },
+        { title: 'Figur', value: s.figure === 'f' ? 'Weiblich' : 'Männlich', content: <FigureSection {...p} fallback="m" /> },
         { title: 'Einheiten', value: `${s.weightUnit}, ${s.distanceUnit}`, content: <UnitsSection {...p} /> },
         { title: 'Animationen und Sound', value: sound === 3 ? 'An' : sound === 0 ? 'Aus' : 'Teils an', content: <FeelSection {...p} /> },
       ],

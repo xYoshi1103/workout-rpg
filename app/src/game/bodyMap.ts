@@ -8,6 +8,16 @@ export interface BodyMap {
   heat: Partial<Record<MuscleId, Heat>>
 }
 
+/** Welches Körperbild gezeigt wird. Beine gibt es nur von vorn. */
+export type BodyView = 'front' | 'back' | 'legs'
+export const bodyView = (map: BodyMap): BodyView => (map.crop === 'legs' ? 'legs' : map.side)
+
+/** Trainiert die Übung nur Muskeln, die auf den Körperbildern nicht zu sehen sind (Po, Beinrückseite)? */
+export const hiddenInPicture = (map: BodyMap) => {
+  const hot = Object.keys(map.heat).filter((m) => map.heat[m as MuscleId] === 'hot')
+  return map.crop === 'legs' && hot.length > 0 && hot.every((m) => m === 'hams' || m === 'po')
+}
+
 const LEGS: MuscleId[] = ['quads', 'hams', 'po', 'waden']
 /** Muskeln, die man nur von hinten sieht */
 const BACK: MuscleId[] = ['ruecken', 'hams', 'po']

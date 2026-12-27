@@ -2,6 +2,8 @@ import { motion } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
 import { BACKUP_REMINDER_DAYS, DELOAD } from '../config/balance'
+import { BLOCK } from '../config/mine'
+import type { MuscleId } from '../config/muscles'
 import { db } from '../db/db'
 import { backupDue } from '../db/backup'
 import { downloadBackup } from '../ui/DataSection'
@@ -10,8 +12,6 @@ import { useQuestSnapshot } from '../db/history'
 import { endDeload, snoozeDeload, startDeload, useDeload, useDeloadWeek } from '../db/insights'
 import { useStock } from '../db/mine'
 import { formatMoney, fullMoney } from '../game/money'
-import { CoinIcon } from '../ui/mine/Icons'
-import { OreIcon } from '../ui/mine/OreIcon'
 import { useSale } from '../ui/mine/useSale'
 import { useRewardState } from '../db/settings'
 import { useActiveWorkout, useStreak, useToday, useWorkoutCount } from '../db/workouts'
@@ -24,7 +24,8 @@ import { activeEmblem, currentTitle, featureOpen } from '../game/rewards'
 import { dayNumber, weekdayOf, weekStart } from '../lib/date'
 import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../config/defaults'
 import { usePlans } from '../db/library'
-import { BodyFigure } from '../ui/BodyFigure'
+import { BodyPicture } from '../ui/BodyPicture'
+import { blockImage } from '../ui/mine/Block'
 import { planSummary } from '../ui/PlanEditor'
 import { fmtInt } from '../lib/format'
 import { fmtQuestProgress, fmtQuestValue } from '../lib/questText'
@@ -32,6 +33,12 @@ import { REVIEW_NAME, periodLabel } from '../lib/reviewText'
 import { Emblem } from '../ui/Emblem'
 import { RankBadge } from '../ui/RankBadge'
 import { FlameIcon } from '../ui/Ring'
+
+/** Kurze Namen für die Marken unter dem Titel */
+const SHORT_MUSCLE: Record<MuscleId, string> = {
+  brust: 'Brust', ruecken: 'Rücken', schultern: 'Schultern', bizeps: 'Bizeps', trizeps: 'Trizeps',
+  quads: 'Oberschenkel', hams: 'Beinbeuger', po: 'Po', waden: 'Waden', bauch: 'Bauch',
+}
 
 const rise = (i: number) => ({
   initial: { opacity: 0, y: 14 },
@@ -90,6 +97,8 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
   const heroTitle = heroSession ?? 'Ruhetag'
   const heroItems = plans?.find((p) => p.session === heroSession)?.items ?? []
   const figure = bodyMap(heroItems.map((x) => x.id), (id) => heroItems.find((x) => x.id === id)?.sets ?? 1)
+  const muscles = (Object.keys(figure.heat) as MuscleId[]).filter((m) => figure.heat[m] === 'hot').slice(0, 3)
+  const blockLeft = BLOCK.hits - (stock?.mine.blockHits ?? 0)
   const dailyShare = daily ? Math.min(1, daily.target > 0 ? daily.progress / daily.target : 0) : 0
 
   /** Nur ein Hinweis auf einmal, der wichtigste zuerst. */
@@ -146,7 +155,7 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
     <div className="app today-page">
       <motion.header className="today-head" {...rise(0)}>
         <button className="today-rank" onClick={() => nav('/belohnungen')} aria-label={`Level ${lv.level}, ${titleText}. Belohnungen ansehen`}>
-          <RankBadge rank={rankForLevel(lv.level).index} size={66} />
+          <RankBadge rank={rankForLevel(lv.level).index} size={52} />
           <span>
             <strong>{titleText}<Emblem path={emblem.path} size={16} color="var(--violet)" /></strong>
             <small className="num">{profile.prestige ? `Prestige ${profile.prestige} · ` : ''}{lv.isMax ? `Level ${lv.level} · ${fmtInt(profile.xp)} XP` : `Level ${lv.level} · noch ${fmtInt(lv.xpRemaining)} XP`}</small>
@@ -164,65 +173,47 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
           const now = k === weekdayOf(dayNo)
           return (
             <span key={name} role="listitem" aria-label={`${WEEKDAYS_LONG[k]}: ${done ? 'trainiert' : planned ? 'Trainingstag' : 'frei'}`} className={`${done ? 'done' : planned ? 'plan' : 'free'} ${now ? 'now' : ''}`}>
-              <i aria-hidden="true">{done ? '✓' : ''}</i>{name}
+              <i aria-hidden="true" />{name}
             </span>
           )
         })}
       </motion.div>
 
-      <motion.section className={`hero ${heroSession ? '' : 'rest'}`} {...rise(1)} aria-label="Heute">
-        <BodyFigure map={figure} />
-        <div className="hero-top">
-          <span className="muted">{active ? 'Läuft gerade' : 'Heute'}</span>
-          <h1 className={heroTitle.length > 14 ? 'long' : heroTitle.length > 8 ? 'mid' : ''}>{heroTitle}</h1>
-          <p>
-            {!heroSession ? 'Erholung gehört zum Plan. Deine Streak ist sicher.'
-              : heroItems.length ? planSummary(heroItems, s).split(' · ').map((x) => <span key={x} style={{ display: 'block' }}>{x}</span>) : 'Freies Training'}
-          </p>
-        </div>
-        <div className="hero-bot">
-          {daily && (
-            <>
-              <div className="hero-goal num">
-                <span>{daily.done ? 'Tagesziel geschafft' : 'Tagesziel'}</span>
-                <span className={daily.done ? 'reward' : 'muted'}>{daily.done ? `+${daily.reward} XP` : `${fmtQuestProgress(daily.unit, daily.progress, s)} von ${fmtQuestValue(daily.unit, daily.target, s)}`}</span>
-              </div>
-              <div className="bar quest" role="progressbar" aria-valuenow={Math.round(dailyShare * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Tagesziel">
-                <motion.div initial={{ width: 0 }} animate={{ width: `${dailyShare * 100}%` }} transition={{ duration: 0.8, ease: 'easeOut' }} />
-              </div>
-            </>
-          )}
-          <button className="btn-primary" onClick={() => nav('/workout')}>{active ? 'Workout fortsetzen' : 'Workout starten'}</button>
-        </div>
-      </motion.section>
+      <div className={`today-fig ${heroSession ? '' : 'rest'}`} aria-hidden="true"><BodyPicture map={figure} figure={s.figure} /></div>
 
-      {stock && (
-        <motion.section className="mine-banner" {...rise(2)} aria-label="Deine Mine">
-          <svg className="rock" viewBox="0 0 336 104" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0H336V20L300 27 262 17 215 29 168 19 118 30 66 18 0 27Z" />
-            <path d="M0 27L66 18 118 30 168 19 215 29 262 17 300 27 336 20V60L290 70 236 58 180 73 120 60 54 72 0 61Z" />
-            <path d="M0 61L54 72 120 60 180 73 236 58 290 70 336 60V104H0Z" />
-          </svg>
-          <button className="mine-open" onClick={() => nav('/mine')} aria-label={`Zur Mine, dein Geld: ${formatMoney(stock.mine.money)}`} />
-          <span className="mine-cash num"><CoinIcon size={34} />{fullMoney(stock.mine.money)}</span>
-          {String(fullMoney(stock.mine.money)).length < 12 && (
-            <span className="mine-pile">{[...stock.lines].reverse().slice(0, 3).map((l) => <OreIcon key={l.ore.id} id={l.ore.id} size={58} />)}</span>
-          )}
-          <div className="mine-foot">
-            {stock.value > 0 ? (
-              <><span>Erz im Lager: <b className="num">{formatMoney(stock.value)}</b></span><button className="btn-ghost small gold" onClick={() => void sell()}>Verkaufen</button></>
-            ) : <span className="muted">Dein Lager ist leer. Training bringt neues Erz.</span>}
+      <motion.section className="today-lo" {...rise(1)} aria-label="Heute">
+        {active && <span className="today-live">Läuft gerade</span>}
+        <h1 lang="de" className={heroTitle.length > 14 ? 'long' : heroTitle.length > 8 ? 'mid' : ''}>{heroTitle}</h1>
+        <p>{!heroSession ? 'Erholung gehört zum Plan. Deine Streak ist sicher.' : heroItems.length ? planSummary(heroItems, s).replace(' · ', ', ') : 'Freies Training'}</p>
+        {muscles.length > 0 && <div className="today-chips">{muscles.map((m) => <span key={m}>{SHORT_MUSCLE[m]}</span>)}</div>}
+        {daily && (
+          <div className="today-goal">
+            <div className="num">
+              <span>{daily.done ? 'Tagesziel geschafft' : 'Tagesziel'}</span>
+              <span className={daily.done ? 'reward' : 'muted'}>{daily.done ? `+${daily.reward} XP` : `${fmtQuestProgress(daily.unit, daily.progress, s)} von ${fmtQuestValue(daily.unit, daily.target, s)}`}</span>
+            </div>
+            <div className="bar quest" role="progressbar" aria-valuenow={Math.round(dailyShare * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Tagesziel">
+              <motion.div initial={{ width: 0 }} animate={{ width: `${dailyShare * 100}%` }} transition={{ duration: 0.8, ease: 'easeOut' }} />
+            </div>
           </div>
-        </motion.section>
-      )}
-
-      {chestsOpen > 0 && (
-        <button className="notice violet" onClick={() => nav('/truhen')}>
-          <strong>{chestsOpen === 1 ? 'Eine Kiste wartet' : `${chestsOpen} Kisten warten`}</strong><span className="reward">Öffnen</span>
-        </button>
-      )}
-
-      {notice && <motion.div {...rise(1)}>{notice}</motion.div>}
+        )}
+        <button className="btn-primary" onClick={() => nav('/workout')}>{active ? 'Workout fortsetzen' : 'Workout starten'}</button>
+        {stock && (
+          <div className="today-mine">
+            <button className="today-mine-open" onClick={() => nav('/mine')} aria-label={`Zur Mine, dein Geld: ${formatMoney(stock.mine.money)}`}>
+              <img src={blockImage(stock.mine.depth, stock.mine.blockHits ?? 0, stock.mine.blocks ?? 0)} alt="" />
+              <span><b className="num">{fullMoney(stock.mine.money)}</b><small>Block bricht in {blockLeft} {blockLeft === 1 ? 'Satz' : 'Sätzen'}</small></span>
+            </button>
+            {stock.value > 0 && <button className="today-sell" onClick={() => void sell()}>Verkaufen<small className="num">+{formatMoney(stock.value)}</small></button>}
+          </div>
+        )}
+        {chestsOpen > 0 && (
+          <button className="notice violet" onClick={() => nav('/truhen')}>
+            <strong>{chestsOpen === 1 ? 'Eine Kiste wartet' : `${chestsOpen} Kisten warten`}</strong><span className="reward">Öffnen</span>
+          </button>
+        )}
+        {notice}
+      </motion.section>
 
       {show}
     </div>

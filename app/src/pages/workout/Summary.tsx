@@ -172,6 +172,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
       date: new Date(w.startedAt).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' }),
       session: w.session,
       facts: shareFacts({ volumeKg: now.volume, km: now.km, cardioMin: now.cardio, sets: now.sets, seconds: now.sec, streakDays: streak?.days ?? 0 }, s.weightUnit, s.distanceUnit),
+      body: s.figure ?? 'm',
       figure: bodyMap(ids, (id) => done.filter((x) => x.exerciseId === id).length),
       record: best ? `${getExercise(best.e).name}${top > 0 ? ` ${formatWeight(top, s.weightUnit)}` : ''}` : undefined,
       ores: haul && stock ? saleLines(haul.ores, stock.mult, stock.furnace).slice(-3).reverse().map((l) => oreImage(l.ore.id)) : [],

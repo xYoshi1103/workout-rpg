@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { db } from '../db/db'
 import type { Settings } from '../db/types'
 import { useDraftSettings } from '../ui/useDraftSettings'
-import { DaysSection, FeelSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
+import { DaysSection, FeelSection, FigureSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
 import type { SectionProps } from '../ui/SettingsSections'
 
 const STEPS: Array<{ title: string; render: (p: SectionProps) => React.ReactNode }> = [
+  { title: 'Deine Figur', render: (p) => <FigureSection {...p} /> },
   { title: 'Fokus und Ziel', render: (p) => (<><FocusSection {...p} /><GoalSection {...p} /></>) },
   { title: 'Rhythmus', render: (p) => <DaysSection {...p} /> },
   { title: 'Plan', render: (p) => <SplitSection {...p} /> },
@@ -19,6 +20,8 @@ export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (
   const [dir, setDir] = useState(1)
   const last = step === STEPS.length - 1
   const { s, set } = useDraftSettings(settings)
+  /** Ohne gewählte Figur geht es nicht weiter */
+  const open = step === 0 && !s.figure
 
   const go = (d: number) => {
     setDir(d)
@@ -66,8 +69,8 @@ export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (
       </AnimatePresence>
 
       <div className="footer-actions">
-        <button className="btn-primary" onClick={last ? finish : () => go(1)}>
-          {last ? 'Los geht\u2019s' : 'Weiter'}
+        <button className={open ? 'btn-ghost' : 'btn-primary'} disabled={open} onClick={last ? finish : () => go(1)}>
+          {open ? 'Wähle deine Figur' : last ? 'Los geht\u2019s' : 'Weiter'}
         </button>
         {step > 0 && (
           <button className="btn-ghost" onClick={() => go(-1)}>
