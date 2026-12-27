@@ -250,6 +250,10 @@ export interface MineRecord {
   depth: number
   /** Ruhetage sind bis zu diesem Tag (Tageszahl) abgerechnet */
   shiftDay: number
+  /** Riesenblock: Schläge im aktuellen Block */
+  blockHits?: number
+  /** Riesenblock: so viele sind schon zerbrochen */
+  blocks?: number
   /** Stand vor dem ersten Testgeld (geheimes Testmenü). Fehlt, solange nicht getestet wird. */
   test?: TestSnapshot
 }
@@ -274,6 +278,8 @@ export interface HaulRecord {
   at: number
   ores: Record<string, number>
   soldFor?: number
+  /** Zugabe aus zerbrochenen Riesenblöcken, in `ores` schon enthalten */
+  block?: Record<string, number>
 }
 
 /** Schatz aus einer Kiste (id = Kiste). `value` steht seit dem Fund fest. */

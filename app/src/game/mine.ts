@@ -1,7 +1,7 @@
 import { machineKm } from './strength'
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import {
-  MATERIALS, MINE, ORES, SMELT, STARS, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
+  BLOCK, MATERIALS, MINE, ORES, SMELT, STARS, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
   type Ore, type TreasureRarity, type UpgradeKind,
 } from '../config/mine'
 import type { SetRecord, WorkoutRecord } from '../db/types'
@@ -119,7 +119,7 @@ type HaulSet = Pick<SetRecord, 'id' | 'loggedAt' | 'exerciseId' | 'warmup' | 'di
  */
 export function haulOf(
   w: Pick<WorkoutRecord, 'share' | 'xpFactor'>, sets: readonly HaulSet[], oreMult: number, depth: number, furnace = false,
-): { ores: OreBag; bySet: Map<number, SetHaul> } {
+): { ores: OreBag; bySet: Map<number, SetHaul>; hits: number } {
   const factor = mineFactor(w)
   const bySet = new Map<number, SetHaul>()
   const veins = new Set<string>()
@@ -146,8 +146,27 @@ export function haulOf(
     }
     bySet.set(s.id ?? 0, { ores, vein })
   }
-  return { ores: addBags(...[...bySet.values()].map((x) => x.ores)), bySet }
+  return { ores: addBags(...[...bySet.values()].map((x) => x.ores)), bySet, hits: used }
 }
+
+/** Neue Schläge auf den Riesenblock: wie oft er bricht und wie viele Schläge danach im nächsten stecken. */
+export function hitBlock(before: number, add: number): { broken: number; hits: number } {
+  const all = before + Math.max(0, add)
+  return { broken: Math.floor(all / BLOCK.hits), hits: all % BLOCK.hits }
+}
+
+/** Zugabe für zerbrochene Blöcke: Erz der tiefsten offenen Schicht */
+export function blockReward(broken: number, factor: number, oreMult: number, depth: number): OreBag {
+  if (broken <= 0 || factor <= 0) return {}
+  return { [ORES[depth].id]: Math.max(1, Math.round(MINE.orePerSet * BLOCK.hits * BLOCK.share * factor * oreMult * broken)) }
+}
+
+/** Zustand des Bildes: 0 heil, 3 kurz vor dem Bruch */
+export const blockStage = (hits: number) => Math.min(3, Math.floor((hits / BLOCK.hits) * 4))
+
+/** Erz ohne die Block-Zugabe */
+export const withoutBlock = (ores: OreBag, block: OreBag | undefined): OreBag =>
+  block ? Object.fromEntries(Object.entries(ores).map(([k, v]) => [k, v - (block[k] ?? 0)]).filter(([, v]) => (v as number) > 0)) : ores
 
 /** Preis-Faktor beim Verkauf: Ausbauten, erfüllte Planwochen und behaltene Schätze. */
 export const priceMult = (upgrades: number, weeks: number, treasureBonus: number) =>

@@ -14,6 +14,7 @@ import { buzz } from '../lib/haptics'
 import { mineSound } from '../lib/mineSound'
 import { HubLinks } from '../ui/HubLinks'
 import { CoinIcon, ShaftIcon } from '../ui/mine/Icons'
+import { BlockCard } from '../ui/mine/Block'
 import { OreIcon } from '../ui/mine/OreIcon'
 import { OreZoom } from '../ui/mine/OreZoom'
 import { UpgradeList } from '../ui/mine/UpgradeList'
@@ -75,6 +76,8 @@ export function MinePage({ settings: s }: { settings: Settings }) {
           <div className="muted">Insgesamt verdient: {formatMoney(mine.earned)}</div>
         </div>
       </section>
+
+      <BlockCard tier={mine.depth} hits={mine.blockHits ?? 0} broken={mine.blocks ?? 0} reduce={s.reduceMotion} />
 
       <section className={`card store ${value > 0 ? 'full' : ''}`} aria-label="Lager">
         <div className="card-row"><span className="eyebrow">Im Lager</span>{value > 0 && <span className="store-value num">{formatMoney(value)}</span>}</div>

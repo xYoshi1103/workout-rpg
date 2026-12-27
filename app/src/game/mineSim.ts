@@ -1,4 +1,4 @@
-import { MINE, ORES, SMELT, UPGRADES } from '../config/mine'
+import { BLOCK, MINE, ORES, SMELT, UPGRADES } from '../config/mine'
 import { weeksToLevels } from './simulate'
 import { START_LEVELS, kindMult, nextDepth, priceMult, unlockedCount, upgradeCost, type Levels } from './mine'
 
@@ -16,7 +16,7 @@ export function simulateMine(workouts: number, sets = 16) {
     const veins = week < 8 ? 1 : week < 26 ? 0.5 : 0.25
     // Große Schätze behalten (etwa 10 legendäre und 1 bis 2 mythische im Jahr, dazu Sterne), die kleinen verkaufen
     const treasures = 1.135 ** (week * 0.185) * 1.3 ** (week * 0.03) - 1
-    const units = MINE.orePerSet * kindMult('erz', ups) * (sets + veins * (MINE.veinMult - 1)) * (1 + 0.75 * MINE.restShare)
+    const units = MINE.orePerSet * kindMult('erz', ups) * (sets * (1 + BLOCK.share) + veins * (MINE.veinMult - 1)) * (1 + 0.75 * MINE.restShare)
     const income = units * price * priceMult(kindMult('preis', ups), Math.floor(week) * 0.85, treasures)
       // Der Ofen hat im Schnitt für etwa vier Fünftel genug Kohle
       * ((ups.ofen ?? 0) > 0 && depth > 0 ? 1 + SMELT.bonus * 0.8 : 1)

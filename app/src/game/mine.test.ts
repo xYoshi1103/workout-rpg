@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES } from '../config/mine'
+import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES, BLOCK } from '../config/mine'
 import type { SetRecord } from '../db/types'
 import {
   START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult,
-  restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult,
-} from './mine'
+  restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, hitBlock, withoutBlock } from './mine'
 import { simulateMine } from './mineSim'
 import { formatMoney, fullMoney } from './money'
 
@@ -218,5 +217,24 @@ describe('Geld anzeigen', () => {
   it('ausgeschrieben bis 13 Stellen', () => {
     expect(fullMoney(1234567890)).toBe('1.234.567.890')
     expect(fullMoney(5e14)).toContain('Bio.')
+  })
+})
+
+describe('Riesenblock', () => {
+  it('bricht nach genug Schlägen und behält den Rest', () => {
+    expect(hitBlock(0, 16)).toEqual({ broken: 0, hits: 16 })
+    expect(hitBlock(16, 16)).toEqual({ broken: 1, hits: 32 - BLOCK.hits })
+    expect(hitBlock(0, BLOCK.hits * 2)).toEqual({ broken: 2, hits: 0 })
+  })
+  it('gibt Erz der aktuellen Schicht, ohne Plan nichts', () => {
+    expect(blockReward(1, 1, 1, 3)).toEqual({ [ORES[3].id]: MINE.orePerSet * BLOCK.hits * BLOCK.share })
+    expect(blockReward(1, 0, 1, 3)).toEqual({})
+    expect(blockReward(0, 1, 1, 3)).toEqual({})
+  })
+  it('zeigt vier Zustände', () => {
+    expect([0, 6, 12, 18, BLOCK.hits - 1].map(blockStage)).toEqual([0, 1, 2, 3, 3])
+  })
+  it('lässt die Zugabe bei Ruhetagen weg', () => {
+    expect(withoutBlock({ kohle: 100, kupfer: 5 }, { kohle: 40, kupfer: 5 })).toEqual({ kohle: 60 })
   })
 })

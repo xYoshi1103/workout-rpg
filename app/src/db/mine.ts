@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import { MINE, ORES, UPGRADES } from '../config/mine'
 import {
-  START_LEVELS, addBags, bagValue, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure,
+  START_LEVELS, addBags, bagValue, blockReward, hitBlock, mineFactor, withoutBlock, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure,
   saleLines, treasureBonus, treasureValue, unlockedCount, upgradeCost,
   type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
@@ -69,13 +69,13 @@ export async function loadStock(db: AppDB, today: number): Promise<Stock> {
   const trained = new Set((await db.workouts.toArray()).filter((w) => w.counted).map((w) => dayNumber(w.startedAt)))
   const last = hauls[hauls.length - 1]
   const days = last ? restDays(Math.max(mine.shiftDay, dayNumber(last.at)), today, trained) : 0
-  const rested = restBag(last?.ores, days)
+  const rested = restBag(last && withoutBlock(last.ores, last.block), days)
   const lines = saleLines(addBags(mined, rested), mult, furnace)
   return {
     mine, oreMult: kindMult('erz', mine.ups), furnace, hauls, mined, rested, restDays: days, lines, mult, weeks, treasureBonus: treasures,
     value: lines.reduce((a, l) => a + l.value, 0),
     level: await bestLevel(db),
-    lastValue: last ? bagValue(last.ores, mult, furnace) : 0,
+    lastValue: last ? bagValue(withoutBlock(last.ores, last.block), mult, furnace) : 0,
   }
 }
 
@@ -84,9 +84,13 @@ export async function settleMine(db: AppDB, w: WorkoutRecord, at: number, rnd: (
   if (await db.hauls.get(w.id!)) return
   const mine = await getMine(db, dayNumber(at))
   if (!(await db.mine.get('main'))) await db.mine.put(mine)
-  const { ores } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), kindMult('erz', mine.ups), mine.depth, hasFurnace(mine))
+  const oreMult = kindMult('erz', mine.ups)
+  const { ores, hits } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), oreMult, mine.depth, hasFurnace(mine))
   if (!Object.keys(ores).length) return
-  await db.hauls.put({ workoutId: w.id!, at, ores })
+  const hit = hitBlock(mine.blockHits ?? 0, hits)
+  const block = blockReward(hit.broken, mineFactor(w), oreMult, mine.depth)
+  await db.mine.update('main', { blockHits: hit.hits, blocks: (mine.blocks ?? 0) + hit.broken })
+  await db.hauls.put({ workoutId: w.id!, at, ores: addBags(ores, block), ...(hit.broken > 0 && { block }) })
   const id = `mine:${w.id}`
   if (rnd() < MINE.chestChance && !(await db.chests.get(id))) {
     await db.chests.add({ id, tier: 'wood', earnedAt: at, workoutId: w.id!, exerciseId: '', improvement: 0, origin: 'mine' })

@@ -10,6 +10,7 @@ import { STAT_IDS, statValueExact } from '../../game/stats'
 import { KIND_LABEL, questTitle } from '../../lib/questText'
 import { getExercise } from '../../config/exercises'
 import { useStock } from '../../db/mine'
+import { ORE_BY_ID } from '../../config/mine'
 import { saleLines } from '../../game/mine'
 import { bodyMap } from '../../game/bodyMap'
 import { shareFacts } from '../../game/shareCard'
@@ -181,6 +182,9 @@ export function Summary({ settings: s }: { settings: Settings }) {
             ? <button className="btn-primary gold" onClick={() => void sell()}>Alles verkaufen</button>
             : <button className="btn-ghost" onClick={() => nav('/mine')}>Zur Mine</button>}
         </motion.section>
+      )}
+      {haul?.block && (
+        <div className="preview">Riesenblock zerbrochen! Extra dabei: {Object.entries(haul.block).map(([id, n]) => `${formatMoney(n)} ${ORE_BY_ID[id]?.name}`).join(', ')}.</div>
       )}
       {!haul && w.counted && <div className="preview">Das war mehr als dein Wochenplan. Die Mine hatte heute Pause, dafür gibt es kein Erz. Erholung bringt dich weiter.</div>}
 

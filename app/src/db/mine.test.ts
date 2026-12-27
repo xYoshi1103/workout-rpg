@@ -148,7 +148,9 @@ describe('Testmenü', () => {
     await sellAll(d, D0 + 1)
     expect(await endTest(d, D0 + 1)).toBe(true)
     const after = await loadStock(d, D0 + 1)
-    expect(after.mine).toEqual(real)
+    // Schläge auf den Riesenblock stammen aus echtem Training und bleiben
+    expect(after.mine.blockHits).toBeGreaterThan(real.blockHits!)
+    expect({ ...after.mine, blockHits: real.blockHits }).toEqual(real)
     expect(after.hauls.map((h) => h.soldFor != null)).toEqual([true, false])
     expect((await d.treasures.get('a'))!.state).toBe('kept')
     expect(await endTest(d, D0 + 1)).toBe(false)

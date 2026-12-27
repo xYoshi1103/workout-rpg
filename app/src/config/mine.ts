@@ -32,6 +32,17 @@ export const MINE = {
 } as const
 
 /**
+ * RIESENBLOCK: Jeder Satz, der Erz bringt, ist auch ein Schlag auf den Block. Nach `hits` Schlägen
+ * zerbricht er und gibt zusätzlich Erz der aktuellen Schicht frei. Angefangene Schläge bleiben liegen.
+ */
+export const BLOCK = {
+  /** Schläge bis zum Bruch, etwa eineinhalb Workouts */
+  hits: 24,
+  /** Zugabe beim Bruch: so viel Anteil an dem Erz, das diese Sätze selbst gebracht haben */
+  share: 0.2,
+} as const
+
+/**
  * SCHMELZEN: Mit dem Schmelzofen wird jedes Erz außer Kohle beim Verkauf zum Barren oder Block.
  * Kohle ist der Brennstoff. Beheizte Ware bringt mehr Geld, ohne Kohle geht aber nichts verloren.
  */

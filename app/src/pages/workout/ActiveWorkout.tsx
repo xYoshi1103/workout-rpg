@@ -10,10 +10,11 @@ import { db } from '../../db/db'
 import { ORE_BY_ID } from '../../config/mine'
 import { useStock } from '../../db/mine'
 import { adjustNext, type Adjustment } from '../../game/autoreg'
-import { haulOf, saleLines, type OreBag } from '../../game/mine'
+import { blockReward, haulOf, hitBlock, mineFactor, saleLines, type OreBag } from '../../game/mine'
 import { formatMoney } from '../../game/money'
 import { mineSound } from '../../lib/mineSound'
 import { OreIcon } from '../../ui/mine/OreIcon'
+import { BlockHit, type BlockHitData } from '../../ui/mine/Block'
 import { lightWorkoutIds } from '../../db/insights'
 import { dayNumber } from '../../lib/date'
 import { deloadTarget, inDeload } from '../../game/deload'
@@ -122,6 +123,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const stock = useStock(today)
   const [hit, setHit] = useState<{ id: number; text: string } | null>(null)
   const [swap, setSwap] = useState(false)
+  const [block, setBlock] = useState<BlockHitData | null>(null)
   const [menu, setMenu] = useState(false)
   /** Übung, bei der über das Ziel hinaus noch ein Satz gemacht wird */
   const [extraFor, setExtraFor] = useState<string | null>(null)
@@ -331,7 +333,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     }
     // Derselbe feste Zufall wie bei der Abrechnung: was hier fliegt, liegt nachher auch im Lager
     const logged: SetRecord = { ...entry, id: r.setId, loggedAt: r.loggedAt, prs: r.prs.map((p) => p.type) }
-    const found = haulOf(workout, [...sets, logged], stock?.oreMult ?? 1, stock?.mine.depth ?? 0, stock?.furnace).bySet.get(r.setId)
+    const grown = haulOf(workout, [...sets, logged], stock?.oreMult ?? 1, stock?.mine.depth ?? 0, stock?.furnace)
+    const found = grown.bySet.get(r.setId)
+    // Jeder Satz mit Erz ist auch ein Schlag auf den Riesenblock. Gutgeschrieben wird beim Beenden.
+    const old = hitBlock(stock?.mine.blockHits ?? 0, haul.hits)
+    const now = hitBlock(stock?.mine.blockHits ?? 0, grown.hits)
+    const broke = now.broken > old.broken
     const leveled = levelFromXp(r.xpAfter).level > levelFromXp(r.xpBefore).level
     if (r.bigMoment || leveled) {
       setParty({
@@ -347,7 +354,18 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (!r.bigMoment && !leveled) mineSound(s.sound, 'pick', { rate: 0.95 + Math.random() * 0.1 })
     else if (found?.vein) mineSound(s.sound, 'vein')
     // Beim Rekord-Bildschirm steht das Erz dort, sonst fliegt es kurz ein
-    if (!r.bigMoment && !leveled && (found || r.xp.total > 0)) setFly({ id: r.setId, text: `+${r.xp.total} XP`, ores: found?.ores, vein: found?.vein })
+    if (found && stock) {
+      const bonus = blockReward(broke ? now.broken - old.broken : 0, mineFactor(workout), stock.oreMult, stock.mine.depth)
+      const gain = (bag: OreBag) => Object.entries(bag).map(([oreId, n]) => `+${formatMoney(n)} ${ORE_BY_ID[oreId]?.name}`)
+      // Beim Rekord-Bildschirm steht das Erz dort, der Block kommt nur dazu, wenn er bricht
+      if ((!r.bigMoment && !leveled) || broke) {
+        setBlock({
+          id: r.setId, tier: stock.mine.depth, before: old.hits, after: now.hits, broke,
+          title: found.vein ? 'Goldader!' : undefined,
+          lines: broke ? [...gain(bonus), 'Liegt nach dem Workout im Lager'] : [...gain(found.ores), `+${r.xp.total} XP`],
+        })
+      }
+    } else if (!r.bigMoment && !leveled && r.xp.total > 0) setFly({ id: r.setId, text: `+${r.xp.total} XP` })
   }
 
   const onFinish = async () => {
@@ -620,6 +638,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           </motion.div>
         )}
       </AnimatePresence>
+
+      {block && !party && <BlockHit key={block.id} data={block} reduce={s.reduceMotion} sound={s.sound} onDone={() => setBlock(null)} />}
 
       <AnimatePresence>
         {party && <Celebration data={party} settings={s} onClose={() => setParty(null)} />}
