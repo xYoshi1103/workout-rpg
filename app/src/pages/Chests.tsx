@@ -14,6 +14,7 @@ import { buzz } from '../lib/haptics'
 import { mineSound, warm } from '../lib/mineSound'
 import { CHEST_COLOR, ChestArt } from '../ui/mine/ChestArt'
 import { ChestShow, lootInfo } from '../ui/mine/ChestShow'
+import { preloadChest } from '../ui/mine/chestCanvas'
 import { useSale } from '../ui/mine/useSale'
 
 const CHEST_SOUNDS = ['creak', 'charge', 'riser', 'open0', 'open1', 'open2', 'open3'] as const
@@ -27,7 +28,7 @@ function ChestCard({ chest, busy, onOpen }: { chest: ChestRecord; busy: boolean;
   return (
     <section className="card chest-card" style={{ '--chest': col.glow } as React.CSSProperties} aria-label={def.name}>
       <div className="eyebrow" style={{ color: col.glow }}>{def.name}</div>
-      <div className="chest-art"><ChestArt tier={chest.tier} open={false} size={150} /></div>
+      <div className="chest-art"><ChestArt tier={chest.tier} size={210} /></div>
       <div className="muted" style={{ textAlign: 'center' }}>
         {chest.origin
           ? CHEST_ORIGIN[chest.origin].text
@@ -56,6 +57,8 @@ export function ChestsPage({ settings: s }: { settings: Settings }) {
     const ids = CHEST_SOUNDS.map((k, i) => window.setTimeout(() => warm(s.sound, [k]), 500 + i * 250))
     return () => ids.forEach(clearTimeout)
   }, [some, s.sound])
+  const next = waiting[0]?.tier
+  useEffect(() => { if (next) preloadChest(next) }, [next])
   const [replay, setReplay] = useState(false)
   const lock = useRef(false)
 

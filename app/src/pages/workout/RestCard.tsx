@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatClock } from '../../lib/format'
 import { buzz } from '../../lib/haptics'
-import { playSound } from '../../lib/sound'
+import { mineSound, warm } from '../../lib/mineSound'
 
 export interface RestState {
   endsAt: number
@@ -31,11 +31,17 @@ export function RestCard(props: {
   const remaining = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0
   const finished = !!rest && remaining === 0
 
+  // Während der Pause vorbereiten, dann kommt der Ton pünktlich
+  const running = !!rest
+  useEffect(() => {
+    if (running) warm(sound, ['rest'])
+  }, [running, sound])
+
   useEffect(() => {
     if (finished && rest && doneFor.current !== rest.endsAt) {
       doneFor.current = rest.endsAt
       buzz(haptics, [180, 90, 180])
-      playSound(sound, 'rest')
+      mineSound(sound, 'rest')
     }
   }, [finished, rest, haptics, sound])
 

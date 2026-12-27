@@ -175,6 +175,8 @@ export type TreasureRarity = 'selten' | 'episch' | 'legendaer' | 'mythisch'
 export const TREASURE_RARITY: Record<TreasureRarity, {
   label: string
   color: string
+  /** Hellster Ton für Lichtstrahlen und Funken */
+  light: string
   /** Verkaufswert in "Ausbeuten" (Wert deines letzten Workouts) */
   hauls: number
   /** Behalten: so viel höher ist der Verkaufspreis dauerhaft */
@@ -182,10 +184,10 @@ export const TREASURE_RARITY: Record<TreasureRarity, {
   /** true = wirkt immer voll (malnehmen), false = zählt mit den anderen zusammen */
   full: boolean
 }> = {
-  selten: { label: 'Gewöhnlich', color: '#a9bbdc', hauls: 0.3, bonus: 0.02, full: false },
-  episch: { label: 'Episch', color: '#a78bfa', hauls: 0.7, bonus: 0.05, full: false },
-  legendaer: { label: 'Legendär', color: '#ffb52e', hauls: 2, bonus: 0.12, full: true },
-  mythisch: { label: 'Mythisch', color: '#ff4d7d', hauls: 5, bonus: 0.3, full: true },
+  selten: { label: 'Gewöhnlich', color: '#7fa8ff', light: '#dbe6ff', hauls: 0.3, bonus: 0.02, full: false },
+  episch: { label: 'Episch', color: '#a96bff', light: '#e6d6ff', hauls: 0.7, bonus: 0.05, full: false },
+  legendaer: { label: 'Legendär', color: '#ffb52e', light: '#fff0c2', hauls: 2, bonus: 0.12, full: true },
+  mythisch: { label: 'Mythisch', color: '#ff4d8d', light: '#ffd6e6', hauls: 5, bonus: 0.3, full: true },
 }
 
 /** Chancen je Kiste */
@@ -208,32 +210,35 @@ export interface Treasure {
   rarity: TreasureRarity
 }
 
-/** \u00ad = hier darf ein langes Wort getrennt werden */
+/**
+ * Die IDs stammen aus der ersten Fassung und stehen so in den gespeicherten Daten, deshalb bleiben sie.
+ * Bilder: public/schaetze/<id>.webp. \u00ad = hier darf ein langes Wort getrennt werden
+ */
 export const TREASURES: readonly Treasure[] = [
-  { id: 'schallplatte', name: 'Schallplatte', rarity: 'selten' },
-  { id: 'namensschild', name: 'Namens\u00adschild', rarity: 'selten' },
-  { id: 'sattel', name: 'Sattel', rarity: 'selten' },
-  { id: 'enderperle', name: 'Enderperle', rarity: 'selten' },
+  { id: 'schallplatte', name: 'Goldene Schall\u00adplatte', rarity: 'selten' },
+  { id: 'namensschild', name: 'Siegelring', rarity: 'selten' },
+  { id: 'sattel', name: 'Hufeisen', rarity: 'selten' },
+  { id: 'enderperle', name: 'Sturmperle', rarity: 'selten' },
   { id: 'kompass', name: 'Kompass', rarity: 'selten' },
-  { id: 'uhr', name: 'Uhr', rarity: 'selten' },
-  { id: 'trank', name: 'Heiltrank', rarity: 'selten' },
-  { id: 'laterne', name: 'Laterne', rarity: 'selten' },
-  { id: 'goldapfel', name: 'Goldener Apfel', rarity: 'episch' },
-  { id: 'dreizack', name: 'Dreizack', rarity: 'episch' },
-  { id: 'herz', name: 'Herz des Meeres', rarity: 'episch' },
-  { id: 'shulker', name: 'Shulkerkiste', rarity: 'episch' },
-  { id: 'enderauge', name: 'Enderauge', rarity: 'episch' },
-  { id: 'buch', name: 'Verzau\u00adbertes Buch', rarity: 'episch' },
-  { id: 'lohenrute', name: 'Lohenrute', rarity: 'episch' },
-  { id: 'totem', name: 'Totem der Unsterb\u00adlichkeit', rarity: 'legendaer' },
-  { id: 'netherstern', name: 'Netherstern', rarity: 'legendaer' },
-  { id: 'elytra', name: 'Elytra', rarity: 'legendaer' },
-  { id: 'drachenkopf', name: 'Drachen\u00adkopf', rarity: 'legendaer' },
-  { id: 'zauberapfel', name: 'Verzau\u00adberter Goldapfel', rarity: 'legendaer' },
-  { id: 'streitkolben', name: 'Streitkolben', rarity: 'legendaer' },
-  { id: 'drachenei', name: 'Drachenei', rarity: 'mythisch' },
+  { id: 'uhr', name: 'Taschenuhr', rarity: 'selten' },
+  { id: 'trank', name: 'Kraft\u00adelixier', rarity: 'selten' },
+  { id: 'laterne', name: 'Gruben\u00adlampe', rarity: 'selten' },
+  { id: 'goldapfel', name: 'Goldene Hantel', rarity: 'episch' },
+  { id: 'dreizack', name: 'Runenaxt', rarity: 'episch' },
+  { id: 'herz', name: 'Rubinherz', rarity: 'episch' },
+  { id: 'shulker', name: 'Runen\u00adwürfel', rarity: 'episch' },
+  { id: 'enderauge', name: 'Stern\u00adglobus', rarity: 'episch' },
+  { id: 'buch', name: 'Buch der Kraft', rarity: 'episch' },
+  { id: 'lohenrute', name: 'Glutzepter', rarity: 'episch' },
+  { id: 'totem', name: 'Siegerpokal', rarity: 'legendaer' },
+  { id: 'netherstern', name: 'Polarstern', rarity: 'legendaer' },
+  { id: 'elytra', name: 'Feuerfeder', rarity: 'legendaer' },
+  { id: 'drachenkopf', name: 'Heldenhelm', rarity: 'legendaer' },
+  { id: 'zauberapfel', name: 'Königs\u00adkrone', rarity: 'legendaer' },
+  { id: 'streitkolben', name: 'Kristall\u00adhammer', rarity: 'legendaer' },
+  { id: 'drachenei', name: 'Urzeit-Ei', rarity: 'mythisch' },
   { id: 'meteorkern', name: 'Meteoriten\u00adkern', rarity: 'mythisch' },
-  { id: 'endkristall', name: 'Endkristall', rarity: 'mythisch' },
+  { id: 'endkristall', name: 'Herz der Sonne', rarity: 'mythisch' },
 ]
 export const TREASURE_BY_ID: Record<string, Treasure> = Object.fromEntries(TREASURES.map((t) => [t.id, t]))
 

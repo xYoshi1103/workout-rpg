@@ -9,7 +9,6 @@ import { prRarity, type PersonalRecord } from '../game/pr'
 import { buzz } from '../lib/haptics'
 import { mineSound, warm } from '../lib/mineSound'
 import { recordText } from '../lib/records'
-import { playSound } from '../lib/sound'
 import { RANK_TONES, RECORD_TONE, type Tone } from './crystal'
 import { playCrystalShow, type ShowOptions } from './crystalShow'
 import { TargetIcon } from './GoalHit'
@@ -49,7 +48,7 @@ function CrystalMoment({ settings: s, label, eyebrow, title, tone, plain, show, 
   const reduce = s.reduceMotion
 
   useEffect(() => {
-    warm(s.sound, reduce ? [] : ['riser', 'shatter'])
+    warm(s.sound, [...(reduce ? [] : ['riser', 'shatter'] as const), tune === 'rank' ? 'open2' : tune])
     return playCrystalShow(canvas.current!, {
       ...show, tone, sparks, still: reduce,
       space: () => text.current!.offsetTop,
@@ -60,7 +59,7 @@ function CrystalMoment({ settings: s, label, eyebrow, title, tone, plain, show, 
       onHit: () => {
         if (!reduce) mineSound(s.sound, 'shatter', { rate: 1.1, volume: 0.6 })
         if (tune === 'rank') mineSound(s.sound, 'open2', { volume: 0.8 })
-        else playSound(s.sound, tune)
+        else mineSound(s.sound, tune, { volume: 0.9 })
         buzz(s.haptics, reduce ? 60 : [60, 40, 140])
       },
     }, () => { setReady(true); setFailed(true) })

@@ -154,7 +154,7 @@ describe('Schätze', () => {
       expect(TREASURE_ODDS.gold[k]).toBeGreaterThan(TREASURE_ODDS.silver[k])
     }
   })
-  it('eine Elytra bringt immer volle 12 %, kleine Funde zählen zusammen', () => {
+  it('ein legendärer Schatz bringt immer volle 12 %, kleine Funde zählen zusammen', () => {
     expect(treasureBonus([])).toBe(0)
     expect(treasureBonus(['sattel', 'dreizack', 'gibtsnicht'])).toBeCloseTo(0.07)
     // Der zweite gleiche bringt einen Stern und ein Viertel mehr, ab fünf Sternen bleibt es gleich

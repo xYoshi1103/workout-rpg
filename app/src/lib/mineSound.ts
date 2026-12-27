@@ -5,7 +5,7 @@ import { audio } from './sound'
  * vorbereitet. So können beim Verkauf viele Münzen gleichzeitig klingen, ohne dass das Handy ruckelt.
  */
 type Coin = 'coin0' | 'coin1' | 'coin2' | 'coin3' | 'coin4' | 'coin5' | 'coin6' | 'coin7'
-type Kind = Coin | 'pour' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal' | 'smelt' | 'charge' | 'riser' | 'open0' | 'open1' | 'open2' | 'open3' | 'strike' | 'shatter' | 'loot'
+type Kind = Coin | 'pour' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal' | 'smelt' | 'charge' | 'riser' | 'open0' | 'open1' | 'open2' | 'open3' | 'strike' | 'shatter' | 'loot' | 'rest' | 'record' | 'level' | 'goal'
 
 const TAU = Math.PI * 2
 const RATE = 44100
@@ -311,7 +311,70 @@ Object.assign(RENDER, {
     glitter(o, 0.2, 1.4, 18, 0.07)
     glitter(o, 2.4, 2.8, 56, 0.11)
   }],
+  // Pause vorbei: zwei Schläge auf Stahl, hell genug für ein lautes Studio
+  rest: [2.2, (o) => {
+    for (const [at, a] of [[0, 0.75], [0.34, 1]]) {
+      noise(o, at, 0.004, 1.1 * a, 11000, 2200)
+      thump(o, at, 210, 88, 0.55 * a, 0.06)
+      for (const [f, level, tau] of [[587, 0.3, 0.55], [1174, 0.2, 0.42], [1583, 0.17, 0.3], [2349, 0.12, 0.22], [3297, 0.07, 0.12]]) {
+        ping(o, at, f, level * a, tau)
+        ping(o, at, f * 1.004, level * a * 0.6, tau)
+      }
+    }
+    chord(o, CHOIR, 0.36, [294, 440, 587], 0.03, 0.06, 0.5, 0.3)
+  }],
+  // Rekord: Kristall klingt auf, dann öffnet sich der Akkord
+  record: [3.2, (o) => {
+    boom(o, 0, 0.6, 0.2, 0.12)
+    ;[392, 587, 784, 1175, 1568].forEach((f, i) => bell(o, 0.02 + i * 0.055, f, 0.24, 0.7))
+    chord(o, CHOIR, 0.04, [196, 392, 494, 587, 784], 0.045, 0.05, 0.55, 0.12)
+    boom(o, 0.62, 0.5, 0.25, 0.2)
+    chord(o, CHOIR, 0.62, [220, 440, 554, 659, 880], 0.05, 0.04, 1, 0.4)
+    ;[880, 1319, 1760, 2217].forEach((f, i) => bell(o, 0.64 + i * 0.06, f, 0.2, 0.8))
+    glitter(o, 0.8, 1.3, 24, 0.09)
+  }],
+  // Level-Up: drei Stufen Bläser nach oben, dann der große Einschlag
+  level: [3.4, (o) => {
+    thump(o, 0, 150, 60, 0.7, 0.12)
+    ;[[147, 294, 440], [175, 349, 523], [196, 392, 587]].forEach((notes, i) => {
+      chord(o, BRASS, i * 0.16, notes, 0.05, 0.012, 0.09, 0.035)
+      bell(o, i * 0.16, notes[2] * 2, 0.2, 0.3)
+    })
+    boom(o, 0.52, 0.95, 0.36, 0.3)
+    chord(o, BRASS, 0.52, [147, 294, 440, 587, 740, 880], 0.045, 0.018, 0.95, 0.3)
+    chord(o, CHOIR, 0.52, [294, 440, 587, 740], 0.035, 0.08, 1.3, 0.4)
+    ;[1175, 1480, 1760, 2349].forEach((f, i) => bell(o, 0.56 + i * 0.08, f, 0.18, 0.7))
+    glitter(o, 0.85, 1.4, 22, 0.09)
+  }],
+  // Ziel geschafft: Der Pfeil fliegt (0,48 s), schlägt ein, zittert nach, dann ein heller Akkord
+  goal: [3, (o) => {
+    const hitAt = 0.48
+    let lp = 0, hp = 0
+    const n = Math.floor(hitAt * RATE)
+    for (let i = 0; i < n; i++) {
+      const p = i / n
+      lp += (0.05 + 0.4 * p * p) * (Math.random() * 2 - 1 - lp)
+      hp += (0.02 + 0.12 * p) * (lp - hp)
+      o[i] += (lp - hp) * 1.5 * p ** 2.2
+    }
+    noise(o, hitAt, 0.006, 1.6, 9000, 900)
+    noise(o, hitAt, 0.03, 0.8, 2400, 200)
+    thump(o, hitAt, 260, 70, 1.05, 0.09)
+    thump(o, hitAt, 120, 58, 0.6, 0.14)
+    let ph = 0
+    for (let i = 0; i < 0.5 * RATE; i++) {
+      const t = i / RATE
+      const wobble = Math.sin(TAU * 24 * t)
+      ph += (TAU * (88 + 10 * wobble)) / RATE
+      o[n + i] += Math.sin(ph) * 0.2 * Math.exp(-t / 0.13) * (1 + wobble)
+    }
+    ;[659, 831, 988, 1319].forEach((f, i) => bell(o, hitAt + 0.1 + i * 0.07, f, 0.26, 0.65))
+    chord(o, CHOIR, hitAt + 0.1, [330, 494, 659, 831], 0.04, 0.06, 0.8, 0.35)
+    glitter(o, hitAt + 0.4, 1, 16, 0.09)
+  }],
 } satisfies Partial<Record<Kind, [number, (o: Float32Array) => void]>>)
+
+const LOUD = new Set<Kind>(['charge', 'strike', 'shatter', 'loot', 'open0', 'open1', 'open2', 'open3', 'rest', 'record', 'level', 'goal'])
 
 function buffer(c: AudioContext, kind: Kind): AudioBuffer {
   let b = buffers.get(kind)
@@ -321,7 +384,7 @@ function buffer(c: AudioContext, kind: Kind): AudioBuffer {
     const data = b.getChannelData(0)
     draw(data)
     // Große Einschläge weich begrenzen: laut und voll, aber ohne Kratzen
-    if (kind === 'charge' || kind === 'strike' || kind === 'shatter' || kind === 'loot' || kind.startsWith('open')) for (let i = 0; i < data.length; i++) data[i] = 1.15 * Math.tanh(data[i] / 1.15)
+    if (LOUD.has(kind)) for (let i = 0; i < data.length; i++) data[i] = 1.15 * Math.tanh(data[i] / 1.15)
     // Ende weich ausblenden, damit nichts knackt
     const fade = Math.min(data.length, 900)
     for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade

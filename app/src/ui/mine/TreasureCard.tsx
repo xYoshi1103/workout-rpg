@@ -22,21 +22,25 @@ export const copiesOf = (all: readonly TreasureRecord[], item: string) => all.fi
 
 const STAR = 'M12 1.800l3.100 6.700 7.300.900-5.400 5 1.400 7.200L12 18l-6.400 3.600L7 14.400l-5.400-5 7.300-.900z'
 
+export function Stars({ n, pop }: { n: number; /** Neue Sterne springen herein */ pop?: boolean }) {
+  return (
+    <span className="tart-stars" role="img" aria-label={`${n} von ${STARS.max} Sternen`}>
+      {Array.from({ length: n }, (_, i) => (
+        <motion.svg key={i} viewBox="0 0 24 24" initial={pop ? { scale: 4, rotate: -180, opacity: 0 } : false} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 15 }}>
+          <path d={STAR} />
+        </motion.svg>
+      ))}
+    </span>
+  )
+}
+
 /** Schatz mit Sternen. Je mehr Sterne, desto edler der Rahmen. */
-export function TreasureArt({ id, size, stars, pop }: { id: string; size: number; stars: number; /** Neue Sterne springen herein */ pop?: boolean }) {
+export function TreasureArt({ id, size, stars }: { id: string; size: number; stars: number }) {
   return (
     <span className={`tart st-${stars}`} style={{ '--sz': `${size}px` } as React.CSSProperties}>
       {stars > 0 && <span className="tart-ring" aria-hidden="true" />}
       <TreasureIcon id={id} size={size} />
-      {stars > 0 && (
-        <span className="tart-stars" role="img" aria-label={`${stars} von ${STARS.max} Sternen`}>
-          {Array.from({ length: stars }, (_, i) => (
-            <motion.svg key={i} viewBox="0 0 24 24" initial={pop ? { scale: 4, rotate: -180, opacity: 0 } : false} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 15 }}>
-              <path d={STAR} />
-            </motion.svg>
-          ))}
-        </span>
-      )}
+      {stars > 0 && <Stars n={stars} />}
     </span>
   )
 }
@@ -71,7 +75,7 @@ export function TreasureCard({ t, settings: s, today, onSold, copies, worth }: P
   const stars = t.state === 'kept' ? starsOf(copies) : 0
   return (
     <div className={`treasure r-${def.rarity}`} style={{ '--rar': r.color } as React.CSSProperties}>
-      <div className="treasure-art"><TreasureArt id={t.item} size={84} stars={stars} /></div>
+      <div className="treasure-art"><TreasureArt id={t.item} size={116} stars={stars} /></div>
       <div className="treasure-text">
         <span className="eyebrow">{r.label}</span>
         <strong>{def.name}</strong>
