@@ -92,7 +92,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
             ))}
           </div>
         ) : (
-          <p className="muted">{weekFull ? 'Leer. Dein Wochenplan ist geschafft, ab Montag bringt Training wieder Erz.' : 'Leer. Jeder Arbeitssatz und jeder Kilometer nach Plan bringt Erz.'}</p>
+          <p className="muted">{weekFull ? 'Leer. Dein Wochenplan ist geschafft: Bis Montag bringt nur noch Cardio ein wenig Erz.' : 'Leer. Jeder Arbeitssatz und jeder Kilometer nach Plan bringt Erz.'}</p>
         )}
         {heat != null && (
           <p className="muted heat-note">

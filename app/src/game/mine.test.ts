@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES, BLOCK } from '../config/mine'
 import type { SetRecord } from '../db/types'
-import {
-  START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult,
-  restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, hitBlock, withoutBlock } from './mine'
+import { START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult, restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, hitBlock, withoutBlock } from './mine'
 import { simulateMine } from './mineSim'
 import { formatMoney, fullMoney } from './money'
 
@@ -35,10 +33,11 @@ describe('Ausbeute', () => {
     expect([1, 2, 3, 4].map((id) => h.get(id)!.vein)).toEqual([true, false, true, false])
     expect(bagCount(h.get(1)!.ores)).toBeGreaterThanOrEqual(80)
   })
-  it('Laufen zählt je Kilometer, mit Obergrenze', () => {
-    const run = (km: number) => bagCount(haulOf(plan, [set(1, { distanceKm: km, durationSec: 1800 })], 1, 0).ores)
+  it('Laufen zählt je Kilometer, lange Läufe flacher', () => {
+    const run = (km: number) => bagCount(haulOf(plan, [set(1, { distanceKm: km, durationSec: km * 360 })], 1, 0).ores)
     expect(run(5)).toBeGreaterThan(run(1) * 3)
-    expect(run(80)).toBeLessThanOrEqual(MINE.maxSets * MINE.orePerSet * 1.25)
+    expect(run(80)).toBeGreaterThan(run(20))
+    expect(run(80)).toBeLessThan(run(20) * 4)
   })
   it('eine Planwoche ist bei 2 und 6 Trainingstagen gleich viel wert', () => {
     const week = (days: number) => days * mineFactor({ share: 1 / days, xpFactor: 4 / days })
@@ -236,5 +235,23 @@ describe('Riesenblock', () => {
   })
   it('lässt die Zugabe bei Ruhetagen weg', () => {
     expect(withoutBlock({ kohle: 100, kupfer: 5 }, { kohle: 40, kupfer: 5 })).toEqual({ kohle: 60 })
+  })
+})
+
+describe('Cardio ohne Grenze', () => {
+  const plan = { share: 0.25, xpFactor: 1 }
+  const bike = (min: number, id = 1) => ({ id, loggedAt: id, exerciseId: 'fahrrad', warmup: false, durationSec: min * 60 })
+  const hits = (min: number) => haulOf(plan, [bike(min)], 1, 0).hits
+  it('bringt immer mehr, aber immer flacher', () => {
+    expect([30, 60, 120, 180].map(hits)).toEqual([15, 26, 38, 45])
+    expect(hits(360)).toBeGreaterThan(hits(180))
+  })
+  it('Aufteilen bringt nichts', () => {
+    expect(haulOf(plan, [bike(60, 1), bike(60, 2)], 1, 0).hits).toBe(hits(120))
+  })
+  it('gibt über dem Wochenplan ein Viertel', () => {
+    const over = haulOf({ share: 0.25, xpFactor: 0.25 }, [bike(40)], 1, 0)
+    expect(bagCount(over.ores)).toBeGreaterThan(0)
+    expect(bagCount(over.ores)).toBeLessThan(bagCount(haulOf(plan, [bike(40)], 1, 0).ores) / 2)
   })
 })

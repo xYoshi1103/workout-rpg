@@ -47,6 +47,24 @@ export const XP = {
   runFullMinutes: 20,
 }
 
+/**
+ * CARDIO: Es gibt keine Obergrenze, aber lange Einheiten zählen pro Minute immer weniger.
+ * Gerechnet wird über das ganze Workout, Aufteilen in mehrere Einträge bringt also nichts.
+ */
+export const CARDIO = {
+  /** Bis hier zählt jede Minute voll */
+  fullUntil: 45,
+  /** Bis hier halb */
+  halfUntil: 90,
+  halfRate: 0.5,
+  /** Danach ein Viertel, ohne Ende */
+  restRate: 0.25,
+  /** Über dem Wochenplan bringt Cardio noch so viel Erz und Blockschläge (Kraft: nichts) */
+  overPlan: 0.25,
+  /** XP: Nach XP.runFullMinutes bringt jede weitere gewertete Minute so viele Sätze */
+  xpSetsPerMinute: 0.2,
+}
+
 /** Schutz vor Übertraining: Mehr ist ab hier kaum noch mehr wert. */
 export const LIMITS = {
   /** Ab so vielen Arbeitssätzen pro Workout zählen weitere nur noch anteilig */

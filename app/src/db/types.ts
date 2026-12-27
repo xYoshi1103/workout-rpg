@@ -278,6 +278,8 @@ export interface HaulRecord {
   at: number
   ores: Record<string, number>
   soldFor?: number
+  /** Nur Cardio über dem Wochenplan */
+  extra?: boolean
   /** Zugabe aus zerbrochenen Riesenblöcken, in `ores` schon enthalten */
   block?: Record<string, number>
 }

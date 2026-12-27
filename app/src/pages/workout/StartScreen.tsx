@@ -33,7 +33,7 @@ export function StartScreen({ settings: s }: { settings: Settings }) {
         <div className="preview">Kein geplanter Trainingstag. Du kannst trotzdem trainieren. Deine Streak bleibt davon unberührt.</div>
       )}
       {weekFull && (
-        <div className="preview stall" role="status"><strong>Wochenplan geschafft, heute kein Erz.</strong> Die Mine hat bis Sonntag Pause, ab Montag gibt es wieder Erz. XP bekommst du trotzdem, nur weniger.</div>
+        <div className="preview stall" role="status"><strong>Wochenplan geschafft.</strong> Krafttraining bringt bis Sonntag kein Erz mehr, Cardio noch ein Viertel. XP bekommst du trotzdem, nur weniger.</div>
       )}
       <section className="section">
         <h2>Einheit</h2>

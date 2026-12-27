@@ -1,6 +1,6 @@
-import { BASE_DAYS_PER_WEEK, COMEBACK, LIMITS, STREAK, XP } from '../config/balance'
+import { BASE_DAYS_PER_WEEK, CARDIO, COMEBACK, LIMITS, STREAK, XP } from '../config/balance'
 import type { SetRecord } from '../db/types'
-import { isEndurance } from './strength'
+import { cardioCredit, isEndurance } from './strength'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const BASELINE_MS = 28 * 86400000
@@ -37,10 +37,17 @@ type Effort = Pick<SetRecord, 'warmup' | 'weightKg' | 'reps' | 'distanceKm' | 'd
 /** Leistung eines Satzes: Volumen (bei Körpergewichtsübungen inkl. Körperanteil) oder Distanz. */
 const effort = (s: Effort, bodyKg: number) => (s.distanceKm ? s.distanceKm : s.durationSec ? s.durationSec / 60 : (s.weightKg + bodyKg || 1) * s.reps)
 
-/** Wie viele "normale Sätze" ein Eintrag wert ist. */
-export function setEquivalents(s: Effort): number {
+/** Sätze, die so viele Cardio-Minuten eines Workouts zusammen wert sind: ohne Obergrenze, aber immer flacher */
+const cardioSets = (min: number) =>
+  XP.runSetEquivalent * Math.min(1, min / XP.runFullMinutes) +
+  Math.max(0, cardioCredit(min) - XP.runFullMinutes) * CARDIO.xpSetsPerMinute
+
+const minutesOf = (s: Effort) => (!s.warmup && isEndurance(s) ? (s.durationSec ?? 0) / 60 : 0)
+
+/** Wie viele "normale Sätze" ein Eintrag wert ist. `before` = Cardio-Minuten, die in diesem Workout schon zählen. */
+export function setEquivalents(s: Effort, before = 0): number {
   if (s.warmup) return 0
-  if (isEndurance(s)) return XP.runSetEquivalent * Math.min(1, (s.durationSec ?? 0) / 60 / XP.runFullMinutes)
+  if (isEndurance(s)) return cardioSets(before + minutesOf(s)) - cardioSets(before)
   return 1
 }
 
@@ -86,8 +93,9 @@ export function computeSetXp(i: SetXpInput): SetXp {
   const avg = recent.reduce((a, x) => a + effort(x, i.bodyKg), 0) / (recent.length || 1)
   const ratio = recent.length ? clamp(effort(i.set, i.bodyKg) / avg, XP.minVolumeRatio, XP.maxVolumeRatio) : 1
 
-  const eq = setEquivalents(i.set)
-  const used = i.workoutSets.reduce((a, x) => a + setEquivalents(x), 0)
+  const before = i.workoutSets.reduce((a, x) => a + minutesOf(x), 0)
+  const eq = setEquivalents(i.set, before)
+  const used = cardioSets(before) + i.workoutSets.reduce((a, x) => a + (isEndurance(x) ? 0 : setEquivalents(x)), 0)
   const full = clamp(LIMITS.fullXpSetsPerWorkout - used, 0, eq)
   const counted = full + (eq - full) * LIMITS.overLimitFactor
 

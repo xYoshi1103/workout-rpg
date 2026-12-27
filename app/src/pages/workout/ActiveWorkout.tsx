@@ -10,7 +10,7 @@ import { db } from '../../db/db'
 import { ORE_BY_ID } from '../../config/mine'
 import { useStock } from '../../db/mine'
 import { adjustNext, type Adjustment } from '../../game/autoreg'
-import { blockReward, haulOf, hitBlock, materialIndex, mineFactor, saleLines, type OreBag } from '../../game/mine'
+import { blockReward, cardioFactor, haulOf, hitBlock, materialIndex, mineFactor, saleLines, type OreBag } from '../../game/mine'
 import { formatMoney } from '../../game/money'
 import { mineSound } from '../../lib/mineSound'
 import { OreIcon } from '../../ui/mine/OreIcon'
@@ -355,7 +355,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (!found && !r.bigMoment && !leveled) mineSound(s.sound, 'pick', { rate: 0.95 + Math.random() * 0.1 })
     // Beim Rekord-Bildschirm steht das Erz dort, sonst fliegt es kurz ein
     if (found && stock) {
-      const bonus = blockReward(broke ? now.broken - old.broken : 0, mineFactor(workout), stock.oreMult, stock.mine.depth)
+      const bonus = blockReward(broke ? now.broken - old.broken : 0, cardioFactor(workout), stock.oreMult, stock.mine.depth)
       const gain = (bag: OreBag) => Object.entries(bag).map(([oreId, n]) => `+${formatMoney(n)} ${ORE_BY_ID[oreId]?.name}`)
       // Nach einem Rekord-Bildschirm kommt der Schlag, sobald der geschlossen ist
       setBlock({
@@ -479,7 +479,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           <h1 lang="de" className={(ex?.name.length ?? 0) > 20 ? 'long' : ''}>{ex ? ex.name : 'Noch keine Übung'}</h1>
           {ex && <BodyFigure map={figure} />}
         </div>
-        {stock && <BlockStrip tier={stock.mine.depth} hits={hitBlock(stock.mine.blockHits ?? 0, haul.hits).hits} paused={mineFactor(workout) === 0} pick={materialIndex(stock.mine.ups.pick ?? 1)} sound={s.sound} />}
+        {stock && <BlockStrip tier={stock.mine.depth} hits={hitBlock(stock.mine.blockHits ?? 0, haul.hits).hits} paused={mineFactor(workout) === 0 && !isRun} pick={materialIndex(stock.mine.ups.pick ?? 1)} sound={s.sound} />}
       </header>
 
       {workout.comebackMult && workout.comebackMult > 1 && sets.length === 0 && (

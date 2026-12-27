@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LIMITS, XP } from '../config/balance'
+import { LIMITS, XP, CARDIO } from '../config/balance'
 import type { PlanEntry, SetRecord } from '../db/types'
 import { dayNumber, weekStart, weekdayOf } from '../lib/date'
 import { detectPRs, prRarity } from './pr'
@@ -55,7 +55,14 @@ describe('Satz-XP', () => {
   })
   it('ein 30-Minuten-Lauf ist so viel wert wie eine Gym-Einheit', () => {
     const run = set({ weightKg: 0, reps: 0, distanceKm: 5, durationSec: 1800 })
-    expect(computeSetXp({ ...base, set: run }).set).toBe(XP.perSet * XP.runSetEquivalent)
+    expect(computeSetXp({ ...base, set: run }).set).toBe(XP.perSet * (XP.runSetEquivalent + 10 * CARDIO.xpSetsPerMinute))
+  })
+  it('längeres Cardio bringt mehr, Aufteilen nichts extra', () => {
+    const cardio = (min: number) => set({ weightKg: 0, reps: 0, durationSec: min * 60 })
+    const xp = (min: number, before: SetRecord[] = []) => computeSetXp({ ...base, set: cardio(min) as SetRecord, workoutSets: before }).set
+    expect(xp(120)).toBeGreaterThan(xp(60))
+    expect(xp(180)).toBeLessThan(xp(20) * 2.5)
+    expect(Math.abs(xp(60) + xp(60, [cardio(60) as SetRecord]) - xp(120))).toBeLessThanOrEqual(1)
   })
   it('Rekord-Bonus nur einmal pro Übung und höchstens dreimal pro Workout', () => {
     const pr = (workoutSets: SetRecord[]) => computeSetXp({ ...base, workoutSets, hasPr: true, set: set({}) }).pr

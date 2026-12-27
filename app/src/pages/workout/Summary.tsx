@@ -186,7 +186,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
       {haul?.block && (
         <div className="preview">Riesenblock zerbrochen! Extra dabei: {Object.entries(haul.block).map(([id, n]) => `${formatMoney(n)} ${ORE_BY_ID[id]?.name}`).join(', ')}.</div>
       )}
-      {!haul && w.counted && <div className="preview">Das war mehr als dein Wochenplan. Die Mine hatte heute Pause, dafür gibt es kein Erz. Erholung bringt dich weiter.</div>}
+      {!haul && w.counted && <div className="preview">Das war mehr als dein Wochenplan. Dafür gibt es nur bei Cardio Erz. Erholung bringt dich weiter.</div>}
 
       <motion.section className="card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <div className="card-row">

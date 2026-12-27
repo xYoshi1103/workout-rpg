@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import { MINE, ORES, UPGRADES } from '../config/mine'
 import {
-  START_LEVELS, addBags, bagValue, blockReward, hitBlock, mineFactor, withoutBlock, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure,
+  START_LEVELS, addBags, bagValue, blockReward, cardioFactor, hitBlock, mineFactor, withoutBlock, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure,
   saleLines, treasureBonus, treasureValue, unlockedCount, upgradeCost,
   type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
@@ -67,7 +67,8 @@ export async function loadStock(db: AppDB, today: number): Promise<Stock> {
   const furnace = hasFurnace(mine)
   const mined = addBags(mine.test?.ores ?? {}, ...hauls.filter((h) => h.soldFor == null).map((h) => h.ores))
   const trained = new Set((await db.workouts.toArray()).filter((w) => w.counted).map((w) => dayNumber(w.startedAt)))
-  const last = hauls[hauls.length - 1]
+  // Kleine Zusatz-Ausbeuten (Cardio über dem Plan) sind nicht der Maßstab für Ruhetage und Schatzwerte
+  const last = [...hauls].reverse().find((h) => !h.extra)
   const days = last ? restDays(Math.max(mine.shiftDay, dayNumber(last.at)), today, trained) : 0
   const rested = restBag(last && withoutBlock(last.ores, last.block), days)
   const lines = saleLines(addBags(mined, rested), mult, furnace)
@@ -81,6 +82,7 @@ export async function loadStock(db: AppDB, today: number): Promise<Stock> {
 
 /** Nach einem Plan-Workout: Erz einlagern und vielleicht eine Kiste finden. Nur innerhalb einer Transaktion über alle Tabellen. */
 export async function settleMine(db: AppDB, w: WorkoutRecord, at: number, rnd: () => number): Promise<void> {
+  const extra = mineFactor(w) === 0
   if (await db.hauls.get(w.id!)) return
   const mine = await getMine(db, dayNumber(at))
   if (!(await db.mine.get('main'))) await db.mine.put(mine)
@@ -88,11 +90,11 @@ export async function settleMine(db: AppDB, w: WorkoutRecord, at: number, rnd: (
   const { ores, hits } = haulOf(w, await db.sets.where('workoutId').equals(w.id!).toArray(), oreMult, mine.depth, hasFurnace(mine))
   if (!Object.keys(ores).length) return
   const hit = hitBlock(mine.blockHits ?? 0, hits)
-  const block = blockReward(hit.broken, mineFactor(w), oreMult, mine.depth)
+  const block = blockReward(hit.broken, cardioFactor(w), oreMult, mine.depth)
   await db.mine.update('main', { blockHits: hit.hits, blocks: (mine.blocks ?? 0) + hit.broken })
-  await db.hauls.put({ workoutId: w.id!, at, ores: addBags(ores, block), ...(hit.broken > 0 && { block }) })
+  await db.hauls.put({ workoutId: w.id!, at, ores: addBags(ores, block), ...(hit.broken > 0 && { block }), ...(extra && { extra }) })
   const id = `mine:${w.id}`
-  if (rnd() < MINE.chestChance && !(await db.chests.get(id))) {
+  if (!extra && rnd() < MINE.chestChance && !(await db.chests.get(id))) {
     await db.chests.add({ id, tier: 'wood', earnedAt: at, workoutId: w.id!, exerciseId: '', improvement: 0, origin: 'mine' })
   }
 }

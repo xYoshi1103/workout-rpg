@@ -1,5 +1,5 @@
-import { machineKm } from './strength'
-import { BASE_DAYS_PER_WEEK } from '../config/balance'
+import { cardioCredit, cardioMinutes, machineKm } from './strength'
+import { BASE_DAYS_PER_WEEK, CARDIO } from '../config/balance'
 import {
   BLOCK, MATERIALS, MINE, ORES, SMELT, STARS, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
   type Ore, type TreasureRarity, type UpgradeKind,
@@ -32,6 +32,11 @@ export const bagCount = (b: OreBag) => Object.values(b).reduce((a, v) => a + v, 
 export function mineFactor(w: Pick<WorkoutRecord, 'share' | 'xpFactor'>): number {
   const full = (w.share ?? 0) * BASE_DAYS_PER_WEEK
   return full > 0 && (w.xpFactor ?? 0) >= full * 0.99 ? full : 0
+}
+
+/** Cardio bringt auch über dem Wochenplan noch etwas. */
+export function cardioFactor(w: Pick<WorkoutRecord, 'share' | 'xpFactor'>): number {
+  return mineFactor(w) || (w.share ?? 0) * BASE_DAYS_PER_WEEK * CARDIO.overPlan
 }
 
 /* ---------- Ausbauten ---------- */
@@ -114,21 +119,33 @@ type HaulSet = Pick<SetRecord, 'id' | 'loggedAt' | 'exerciseId' | 'warmup' | 'di
 
 /**
  * Ausbeute eines Workouts, Satz für Satz. `sets` in der Reihenfolge des Trainings.
- * Läufe zählen je Kilometer. Über MINE.maxSets hinaus kommt nichts mehr dazu.
+ * Läufe zählen je Kilometer. Kraft bringt über MINE.maxSets hinaus nichts mehr, Cardio hat keine Grenze,
+ * zählt aber nach CARDIO immer flacher.
  * `furnace` = Schmelzofen vorhanden: unterhalb der Kohleschicht kommt dann Brennstoff als Beifund dazu.
  */
 export function haulOf(
   w: Pick<WorkoutRecord, 'share' | 'xpFactor'>, sets: readonly HaulSet[], oreMult: number, depth: number, furnace = false,
 ): { ores: OreBag; bySet: Map<number, SetHaul>; hits: number } {
-  const factor = mineFactor(w)
+  const planned = mineFactor(w)
+  const endurance = cardioFactor(w)
   const bySet = new Map<number, SetHaul>()
   const veins = new Set<string>()
-  let used = 0
+  let used = 0, lifted = 0, minutes = 0
   for (const s of [...sets].sort((a, b) => a.loggedAt - b.loggedAt)) {
-    if (s.warmup || factor === 0) continue
+    if (s.warmup) continue
     const km = (s.distanceKm ?? 0) + machineKm(s)
-    const want = km ? km * MINE.setsPerKm : 1
-    const eq = Math.min(want, MINE.maxSets - used)
+    const factor = km ? endurance : planned
+    if (factor === 0) continue
+    let eq: number
+    if (km) {
+      const min = cardioMinutes(s)
+      const share = min > 0 ? (cardioCredit(minutes + min) - cardioCredit(minutes)) / min : 1
+      minutes += min
+      eq = km * MINE.setsPerKm * share
+    } else {
+      eq = Math.min(1, MINE.maxSets - lifted)
+      lifted += eq
+    }
     if (eq <= 0) continue
     used += eq
     const vein = !!s.prs?.length && !veins.has(s.exerciseId) && veins.size < MINE.maxVeins
@@ -146,7 +163,7 @@ export function haulOf(
     }
     bySet.set(s.id ?? 0, { ores, vein })
   }
-  return { ores: addBags(...[...bySet.values()].map((x) => x.ores)), bySet, hits: used }
+  return { ores: addBags(...[...bySet.values()].map((x) => x.ores)), bySet, hits: Math.round(used) }
 }
 
 /** Neue Schläge auf den Riesenblock: wie oft er bricht und wie viele Schläge danach im nächsten stecken. */

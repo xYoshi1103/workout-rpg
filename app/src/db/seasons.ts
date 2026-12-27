@@ -97,7 +97,8 @@ export async function settleCollectibles(db: AppDB, w: WorkoutRecord, at: number
 
   const planned = planShare(w) > 0
   await settleEngagement(db, w, at, planned)
-  if (planned) await settleMine(db, w, at, rnd)
+  // Auch über dem Wochenplan: Cardio bringt dort noch einen Teil
+  await settleMine(db, w, at, rnd)
 }
 
 export function useSeason(today: number): SeasonState | undefined {
