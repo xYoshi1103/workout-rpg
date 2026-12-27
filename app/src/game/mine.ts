@@ -2,8 +2,7 @@ import { cardioCredit, cardioMinutes, machineKm } from './strength'
 import { BASE_DAYS_PER_WEEK, CARDIO } from '../config/balance'
 import {
   BLOCK, MATERIALS, MINE, ORES, SMELT, STARS, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
-  type Ore, type TreasureRarity, type UpgradeKind,
-} from '../config/mine'
+  type Ore, type TreasureRarity, type UpgradeKind, MINE_ZONES, ORES_PER_ZONE } from '../config/mine'
 import type { SetRecord, WorkoutRecord } from '../db/types'
 
 /** Menge je Erz-ID */
@@ -292,3 +291,6 @@ export const treasureChance = (tier: keyof typeof TREASURE_ODDS, id: string): nu
 
 /** Verkaufswert eines Schatzes beim Fund. Er bleibt fest, deshalb lohnt sich die Entscheidung. */
 export const treasureValue = (rarity: TreasureRarity, haulValue: number) => Math.max(100, Math.round(haulValue * TREASURE_RARITY[rarity].hauls))
+
+/** In welcher Tiefe (0 = Stollen) die Schicht liegt */
+export const zoneOf = (depth: number) => Math.max(0, Math.min(MINE_ZONES.length - 1, Math.floor(depth / ORES_PER_ZONE)))

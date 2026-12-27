@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES, BLOCK } from '../config/mine'
+import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES, BLOCK, MINE_ZONES } from '../config/mine'
 import type { SetRecord } from '../db/types'
-import { START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult, restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, hitBlock, withoutBlock, isWarden, wardenFalls } from './mine'
+import { START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult, restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, hitBlock, withoutBlock, isWarden, wardenFalls, zoneOf } from './mine'
 import { simulateMine } from './mineSim'
 import { formatMoney, fullMoney } from './money'
 
@@ -261,5 +261,12 @@ describe('Cardio ohne Grenze', () => {
     const over = haulOf({ share: 0.25, xpFactor: 0.25 }, [bike(40)], 1, 0)
     expect(bagCount(over.ores)).toBeGreaterThan(0)
     expect(bagCount(over.ores)).toBeLessThan(bagCount(haulOf(plan, [bike(40)], 1, 0).ores) / 2)
+  })
+})
+
+describe('Tiefen der Mine', () => {
+  it('wechselt alle vier Erze und hat für jede Schicht einen Hintergrund', () => {
+    expect([0, 3, 4, 8, 12, 16, 19].map(zoneOf)).toEqual([0, 0, 1, 2, 3, 4, 4])
+    expect(zoneOf(ORES.length - 1)).toBe(MINE_ZONES.length - 1)
   })
 })

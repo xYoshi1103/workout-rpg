@@ -235,3 +235,6 @@ export const TREASURES: readonly Treasure[] = [
 ]
 export const TREASURE_BY_ID: Record<string, Treasure> = Object.fromEntries(TREASURES.map((t) => [t.id, t]))
 
+/** Tiefen der Mine: je ORES_PER_ZONE Erze teilen sich einen Hintergrund (public/mine/bg-<Nr>.webp) */
+export const MINE_ZONES = ['Der Stollen', 'Kristallhöhle', 'Lavatiefe', 'Leuchtgrotte', 'Die Leere'] as const
+export const ORES_PER_ZONE = 4

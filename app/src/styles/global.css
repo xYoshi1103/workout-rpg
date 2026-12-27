@@ -1068,3 +1068,11 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .block-card.warden { border-color: #ff2f6e88; box-shadow: 0 0 26px rgba(255, 47, 110, 0.28); background-image: radial-gradient(90% 70% at 50% 30%, rgba(255, 47, 110, 0.18), transparent); }
 .block-card.warden .eyebrow { color: #ff6b98; }
 .block-card p.block-until { margin-top: 4px; font-size: 12px; opacity: 0.8; }
+
+/* Mine: Hintergrund je Tiefe, Karten leicht durchscheinend (Text bleibt gut lesbar) */
+.app.mine-page { background: transparent; overflow-x: clip; }
+.mine-bg { position: fixed; top: 0; bottom: 0; left: 50%; width: min(100%, 480px); transform: translateX(-50%); z-index: -1; pointer-events: none; background: var(--bg) center / cover no-repeat; }
+.mine-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(8, 9, 20, 0.35), rgba(8, 9, 20, 0.12) 30%, rgba(8, 9, 20, 0.45)); }
+.mine-page .eyebrow, .mine-page .wealth { text-shadow: 0 1px 8px #000, 0 0 3px #000; }
+.mine-page .card, .mine-page .block-card, .mine-page .hub, .mine-page .shaft, .mine-page .up2 { background-color: rgba(17, 20, 40, 0.78); }
+.mine-page .store.full { background: radial-gradient(120% 90% at 50% 0, rgba(255, 190, 40, 0.13), transparent 70%), rgba(17, 20, 40, 0.8); }

@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MINE, ORE_BY_ID, ORES, SMELT } from '../config/mine'
+import { MINE, MINE_ZONES, ORE_BY_ID, ORES, SMELT } from '../config/mine'
 import { db } from '../db/db'
 import { useChests } from '../db/engagement'
 import { digDeeper, useStock, useTreasures } from '../db/mine'
 import { updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
 import { useActiveWorkout, useToday, useWeekFull, useWorkoutSets } from '../db/workouts'
-import { haulOf, heatShare, hitBlock, nextDepth } from '../game/mine'
+import { haulOf, heatShare, hitBlock, nextDepth, zoneOf } from '../game/mine'
 import { formatMoney, fullMoney } from '../game/money'
 import { buzz } from '../lib/haptics'
 import { mineSound } from '../lib/mineSound'
@@ -62,10 +62,13 @@ export function MinePage({ settings: s }: { settings: Settings }) {
   // Schacht: zwei Schichten darüber, die aktuelle und die zwei nächsten
   const shaft = ORES.slice(Math.max(0, mine.depth - 2), mine.depth + 3)
 
+  const zone = zoneOf(mine.depth)
+
   return (
     <div className="app mine-page">
+      <div className="mine-bg" aria-hidden="true" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}mine/bg-${zone}.webp)` }} />
       <header className="header">
-        <div className="eyebrow">Deine Mine</div>
+        <div className="eyebrow">Deine Mine · {MINE_ZONES[zone]}</div>
         <button className="icon-btn small" aria-label={s.sound ? 'Ton ausschalten' : 'Ton einschalten'} aria-pressed={s.sound} onClick={() => { void updateSettings({ sound: !s.sound }); mineSound(!s.sound, 'coin1') }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 9v6h4l5 4V5L8 9z" />{s.sound ? <path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12" /> : <path d="M17 9.500l5 5M22 9.500l-5 5" />}
