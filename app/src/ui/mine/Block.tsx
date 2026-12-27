@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BLOCK, ORES } from '../../config/mine'
 import { blockStage, isWarden } from '../../game/mine'
+import { formatMoney } from '../../game/money'
+import { CoinIcon } from './Icons'
+import { OreIcon, oreImage } from './OreIcon'
 import { mineSound, warm } from '../../lib/mineSound'
 import { strikeSteps } from '../../game/celebrate'
 
@@ -26,7 +29,8 @@ function useParticles({ key, glow, chip }: ReturnType<typeof look>) {
   const frame = useRef(0)
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
-  const burst = (n: number, speed: number, shards: number, at = { x: 0.5, y: 0.5 }) => {
+  /** `loot` = Erzbilder, die statt Steinsplittern herausfliegen */
+  const burst = (n: number, speed: number, shards: number, at = { x: 0.5, y: 0.5 }, loot?: string[]) => {
     const cv = ref.current
     if (!cv) return
     const d = Math.min(2, window.devicePixelRatio || 1)
@@ -36,14 +40,14 @@ function useParticles({ key, glow, chip }: ReturnType<typeof look>) {
     if (!g) return
     // Die Zeichenfläche steht rundum 20 % über die Bühne hinaus
     const x = cv.clientWidth * (0.2 + at.x) / 1.4, y = cv.clientHeight * (0.2 + at.y) / 1.4
-    const images = [0, 1].map((v) => Object.assign(new Image(), { src: shardImg(key, v) }))
+    const images = (loot?.length ? loot : [0, 1].map((v) => shardImg(key, v))).map((src) => Object.assign(new Image(), { src }))
     for (let i = 0; i < n + shards; i++) {
       const a = Math.random() * Math.PI * 2, v = speed * (0.25 + Math.random())
       const shard = i >= n
       parts.current.push({
-        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.35, life: 0, max: 0.5 + Math.random() * (shard ? 1.1 : 0.6),
-        s: shard ? 16 + Math.random() * (speed > 400 ? 46 : 22) : 1.5 + Math.random() * 3, r: Math.random() * 7, vr: (Math.random() - 0.5) * 12,
-        img: shard ? images[i % 2] : undefined, c: ['#ffffff', glow, glow, chip][i % 4],
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.35, life: 0, max: (loot ? 0.8 : 0.5) + Math.random() * (shard ? 1.1 : 0.6),
+        s: shard ? (loot ? 14 : 0) + 16 + Math.random() * (speed > 400 ? 46 : 22) : 1.5 + Math.random() * 3, r: Math.random() * 7, vr: (Math.random() - 0.5) * 12,
+        img: shard ? images[i % images.length] : undefined, c: ['#ffffff', glow, glow, chip][i % 4],
       })
     }
     cancelAnimationFrame(frame.current)
@@ -118,9 +122,12 @@ export function BlockCard({ tier, hits, broken, reduce }: { tier: number; hits: 
   )
 }
 
-/** Kleiner Block, der beim Training immer zu sehen ist. Jeder Satz (`strike`) ist ein kurzer Hieb. */
+/** Kleiner Block, der beim Training immer zu sehen ist. Jeder Satz (`strike`) lässt ihn lautlos weiter reißen, das Erz kommt erst nach der Übung. */
 export function BlockStrip({ tier, hits, paused, pick, strike, warden }: { tier: number; hits: number; paused: boolean; pick: number; strike: number; warden: boolean }) {
   const left = BLOCK.hits - hits
+  const stage = blockStage(hits)
+  /** Der nächste Riss wächst mit jedem Satz ein Stück */
+  const crack = stage < 3 ? (hits / BLOCK.hits) * 4 - stage : 0
   const skin = look(tier, warden)
   // Bilder vorab laden, damit der erste Schlag nicht hinterherhinkt
   useEffect(() => {
@@ -129,11 +136,11 @@ export function BlockStrip({ tier, hits, paused, pick, strike, warden }: { tier:
   return (
     <div className="block-strip" style={{ '--glow': skin.glow } as CSSProperties}>
       <span className="strip-block">
-        <img key={`b${strike}`} className={strike ? 'struck' : ''} src={stageImg(skin.key, blockStage(hits))} alt="" />
-        {strike > 0 && <img key={`p${strike}`} className="strip-pick" src={pickImg(pick)} alt="" />}
+        <img key={`b${strike}`} className={strike ? 'struck' : ''} src={stageImg(skin.key, stage)} alt="" />
+        {crack > 0 && <img key={`c${strike}`} className={`strip-crack ${strike ? 'struck' : ''}`} style={{ opacity: crack }} src={stageImg(skin.key, stage + 1)} alt="" />}
       </span>
       <div>
-        <span>{paused ? 'Riesenblock pausiert: mehr als dein Wochenplan' : <>{warden ? 'Wächterblock' : 'Riesenblock'}: noch <b>{left}</b> {left === 1 ? 'Satz' : 'Sätze'}</>}</span>
+        <span>{paused ? 'Riesenblock pausiert: mehr als dein Wochenplan' : <>{warden ? 'Wächterblock' : 'Riesenblock'}: {left > 0 ? <>noch <b>{left}</b> {left === 1 ? 'Satz' : 'Sätze'}</> : <b>bricht nach dieser Übung</b>}</>}</span>
         <HealthBar hits={hits} />
       </div>
     </div>
@@ -158,10 +165,31 @@ export interface BlockHitData {
   /** So oft holt die Hacke aus: einmal je Satz */
   swings: number
   title?: string
+  /** Gesammeltes Erz der Übung samt Zugabe, das wertvollste zuerst */
+  loot: { id: string; name: string; count: number; value: number }[]
   lines: string[]
 }
 
-/** Die Hiebe einer ganzen Übung hintereinander. Lässt Tippen durch und verschwindet von selbst. */
+/** Zählt in `ms` von 0 bis zum Wert hoch */
+function CountUp({ value, ms }: { value: number; ms: number }) {
+  const [p, setP] = useState(ms ? 0 : 1)
+  useEffect(() => {
+    if (!ms) return
+    const from = performance.now()
+    let raf = requestAnimationFrame(function tick(now) {
+      const t = Math.min(1, Math.max(0, (now - from) / ms))
+      setP(1 - (1 - t) ** 3)
+      if (t < 1) raf = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [ms])
+  return <>{formatMoney(p < 1 ? Math.round(value * p) : value)}</>
+}
+
+/** Früher tippen zählt nicht, sonst schließt ein Doppeltipp auf „Satz fertig“ die Ausbeute */
+const TAP_AFTER = 900
+
+/** Nach der Übung: ein Hieb je Satz, dann fliegt alles gesammelte Erz aus dem Block. Verschwindet von selbst oder beim Antippen. */
 export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; reduce: boolean; sound: boolean; onDone: () => void }) {
   const { tier, before, after, broke } = data
   const skin = look(tier, data.warden)
@@ -171,9 +199,13 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
   const [k, setK] = useState(reduce ? swings - 1 : 0)
   /** Aufschlag des letzten Hiebs */
   const last = IMPACT + (swings - 1) * BEAT
-  const total = last + (broke ? 3070 : 1470)
+  /** Moment, in dem das Erz herausfliegt */
+  const lootAt = last + (broke ? 1000 : 420)
+  const total = (reduce ? 0 : lootAt) + 3600
+  const [open, setOpen] = useState(reduce)
+  const from = useRef(0)
   const { ref, burst } = useParticles(skin)
-  useEffect(() => warm(sound, ['strike', 'shatter']), [sound])
+  useEffect(() => warm(sound, ['strike', 'shatter', 'loot']), [sound])
   const done = useRef(onDone)
   done.current = onDone
 
@@ -181,20 +213,26 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
     const timers: number[] = []
     const at = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms))
     // Ton genau beim Aufschlag, nicht beim Tippen
-    const strike = (i: number) => {
+    const strike = () => {
       mineSound(sound, 'strike', { rate: 0.93 + Math.random() * 0.14 })
-      if (data.title && i === swings - 1) mineSound(sound, 'vein')
     }
+    const loot = () => {
+      mineSound(sound, 'loot')
+      if (data.title) mineSound(sound, 'vein', { volume: 0.8 })
+    }
+    from.current = performance.now()
     if (reduce) {
-      strike(swings - 1)
+      strike()
+      loot()
       if (broke) mineSound(sound, 'shatter')
     } else {
       for (let i = 0; i < swings; i++) {
         if (i) at(i * BEAT, () => { setK(i); setPhase('swing') })
-        at(IMPACT + i * BEAT, () => { setPhase('hit'); strike(i); burst(40, 380, 7, HIT) })
+        at(IMPACT + i * BEAT, () => { setPhase('hit'); strike(); burst(40, 380, 7, HIT) })
       }
       if (broke) at(last + 750, () => { setPhase('broken'); burst(150, 640, 32); mineSound(sound, 'shatter') })
     }
+    if (!reduce) at(lootAt, () => { setOpen(true); burst(50, 460, 26, { x: 0.5, y: 0.45 }, data.loot.map((l) => oreImage(l.id))); loot() })
     at(total, () => done.current())
     return () => timers.forEach(clearTimeout)
     // Ein Schlag läuft genau einmal ab
@@ -203,16 +241,26 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
 
   const hits = phase === 'swing' ? (k ? steps[k - 1] : before) : steps[k]
   return (
-    <div className={`block-hit ${phase} ${broke && k === swings - 1 ? 'breaking' : ''}`} role="status" style={{ '--glow': skin.glow, animationDuration: `${total}ms` } as CSSProperties}>
-      <strong className="block-title">{phase === 'broken' ? (data.warden ? 'Wächter besiegt!' : 'Block zerbrochen!') : data.title ?? (data.warden ? 'Wächterblock' : '')}</strong>
+    <div className={`block-hit ${phase} ${broke && k === swings - 1 ? 'breaking' : ''} ${open ? 'open' : ''}`} role="status" onClick={() => { if (performance.now() - from.current > TAP_AFTER) done.current() }} style={{ '--glow': skin.glow, animationDuration: `${total}ms` } as CSSProperties}>
+      <strong className="block-title">{phase === 'broken' ? (data.warden ? 'Wächter besiegt!' : 'Block zerbrochen!') : open ? data.title ?? 'Deine Ausbeute' : data.warden ? 'Wächterblock' : ''}</strong>
       <div className="block-stage">
         <img className="block-body" src={stageImg(skin.key, blockStage(hits))} alt="" />
         <span className="block-flare" />
         <img key={k} className="block-pick" src={pickImg(data.pick)} alt="" />
         <canvas ref={ref} />
       </div>
-      {phase !== 'broken' && <HealthBar hits={hits} />}
-      <div className="block-lines">{data.lines.map((l) => <span key={l}>{l}</span>)}</div>
+      {!open && phase !== 'broken' && <HealthBar hits={hits} />}
+      {open && (
+        <div className="loot">
+          <div className="loot-ores">
+            {data.loot.slice(0, 4).map((l, i) => (
+              <span key={l.id} style={{ '--i': i } as CSSProperties}><OreIcon id={l.id} size={data.loot.length > 3 ? 62 : 76} /><b className="num">+{formatMoney(l.count)}</b><small>{l.name}</small></span>
+            ))}
+          </div>
+          <div className="loot-value"><CoinIcon size={30} /><b className="num"><CountUp value={data.loot.reduce((a, l) => a + l.value, 0)} ms={reduce ? 0 : 900} /></b></div>
+          <div className="loot-lines">{data.lines.map((l) => <span key={l}>{l}</span>)}</div>
+        </div>
+      )}
     </div>
   )
 }

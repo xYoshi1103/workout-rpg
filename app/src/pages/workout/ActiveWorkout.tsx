@@ -6,16 +6,15 @@ import { getExercise } from '../../config/exercises'
 import { BodyFigure } from '../../ui/BodyFigure'
 import { BodyPicture } from '../../ui/BodyPicture'
 import { bodyMap, hiddenInPicture } from '../../game/bodyMap'
-import { AUTOREG, CARDIO_MIN_PER_KM, DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
+import { AUTOREG, CARDIO_MIN_PER_KM, DELOAD, PROGRESSION } from '../../config/balance'
 import { db } from '../../db/db'
-import { BLOCK, MINE, ORE_BY_ID, ORES } from '../../config/mine'
+import { BLOCK, MINE, ORES } from '../../config/mine'
 import { bestRecords } from '../../game/celebrate'
-import type { PersonalRecord } from '../../game/pr'
 import { useStock } from '../../db/mine'
 import { adjustNext, type Adjustment } from '../../game/autoreg'
-import { addBags, blockReward, cardioFactor, haulOf, hitBlock, isWarden, materialIndex, mineFactor, saleLines, wardenFalls, type OreBag } from '../../game/mine'
+import { addBags, blockReward, cardioFactor, haulOf, hitBlock, isWarden, materialIndex, mineFactor, saleLines, wardenFalls } from '../../game/mine'
 import { formatMoney } from '../../game/money'
-import { mineSound } from '../../lib/mineSound'
+import { isPending, pendingHaul, type PendingGroup } from '../../game/pendingHaul'
 import { OreIcon } from '../../ui/mine/OreIcon'
 import { BlockHit, BlockStrip, type BlockHitData } from '../../ui/mine/Block'
 import { lightWorkoutIds } from '../../db/insights'
@@ -33,7 +32,7 @@ import {
 } from '../../db/workouts'
 import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
 import { levelFromXp } from '../../game/level'
-import { epley1RM, isEndurance, machineKm, paceSecPerKm, setVolume } from '../../game/strength'
+import { epley1RM, isEndurance, paceSecPerKm, setVolume } from '../../game/strength'
 import { detectStall, suggestNext } from '../../game/suggest'
 import { gained, meetsGoal, trail, type GoalTarget } from '../../game/nextGoal'
 import {
@@ -54,23 +53,7 @@ import { BigStepper } from './BigStepper'
 import { ExercisePicker } from './ExercisePicker'
 import { RestCard, type RestState } from './RestCard'
 
-/** Ein Satz, dessen Feier noch aussteht */
-interface PendingSet {
-  setId: number
-  /** Schläge auf den Riesenblock durch diesen Satz */
-  hits: number
-  ores: OreBag
-  vein: boolean
-  prs: PersonalRecord[]
-  bigMoment: boolean
-  xp: number
-  xpBefore: number
-  xpAfter: number
-  goal?: GoalHitData
-}
-
-/** Je Workout die Sätze der laufenden Übung. Außerhalb der Ansicht, damit ein Seitenwechsel nichts verschluckt. */
-const pending = new Map<number, { exerciseId: string; sets: PendingSet[] }>()
+const pending = pendingHaul(typeof localStorage === 'undefined' ? undefined : localStorage)
 
 /** Schutz vor versehentlichem Doppeltipp auf "Satz abschließen" */
 const DOUBLE_TAP_MS = 500
@@ -145,7 +128,6 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const today = useToday()
   const boss = useQuestSnapshot(today)?.boss
   const stock = useStock(today)
-  const [hit, setHit] = useState<{ id: number; text: string } | null>(null)
   const [swap, setSwap] = useState(false)
   const [block, setBlock] = useState<BlockHitData | null>(null)
   const [menu, setMenu] = useState(false)
@@ -165,6 +147,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const history = useExerciseHistory(exId)
   const ghost = history && ex && !isRun ? ghostFor(history, ex.id, wid, workout.startedAt) : null
   const haul = haulOf(workout, sets, stock?.oreMult ?? 1, stock?.mine.depth ?? 0, stock?.furnace)
+  /** Noch nicht gezeigte Ausbeute der laufenden Übung */
+  const openGroup = () => pending.get(wid, workout.startedAt)
+  const shownSets = sets.filter((x) => !isPending(openGroup(), x))
+  const shownOres = addBags(...shownSets.map((x) => haul.bySet.get(x.id ?? 0)?.ores ?? {}))
   const [lightIds, setLightIds] = useState<ReadonlySet<number>>(() => new Set())
   const lightNow = inDeload(profile?.deloads, dayNumber(workout.startedAt))
   const stall = history && ex && !isRun && !lightNow ? detectStall(history.filter((x) => !lightIds.has(x.workoutId)), wid) : null
@@ -331,14 +317,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     busy.current = true
     setTimeout(() => (busy.current = false), DOUBLE_TAP_MS)
     buzz(s.haptics, 25)
-    mineSound(s.sound, 'pick', { rate: 0.95 + Math.random() * 0.1 })
     // Sofortige Rückmeldung, ohne auf die Datenbank zu warten: Blitz, Pausentimer, Aufwärm-Schalter.
     setFlash((f) => f + 1)
     if (ex.type !== 'run') {
       const adv = recommendedRest({ baseSec: s.restSeconds[ex.type], reps, rir: warmup ? null : rir, warmup, timed: ex.timed })
       setRest({ endsAt: Date.now() + adv.sec * 1000, total: adv.sec, note: `${adv.note} (${formatClock(adv.sec)})` })
     }
-    const damage = isRun ? (minutesOnly ? machineKm({ durationSec }) : distanceKm) * RUN_KG_PER_KM : warmup ? 0 : setVolume(weightKg, reps)
     // Nach einem Aufwärmsatz der nächste, nach dem letzten das Arbeitsgewicht
     const nextWarm = warmup ? warmSteps[warmDone + 1] : undefined
     const upcoming = nextWarm ?? (warmup ? workTarget : null)
@@ -363,24 +347,22 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     // Ziel vom letzten Mal: zählt je Übung und Workout einmal
     const reached = !isRun && !warmup && target?.id === ex.id && !exSets.some((x) => x.goal) && meetsGoal({ weightKg, reps }, target)
     const done = reached ? { ...entry, goal: true as const } : entry
+    // Vor dem Speichern anlegen, damit die Ausbeute oben nicht kurz aufblitzt
+    const before = openGroup()
+    const group: PendingGroup = before?.exerciseId === ex.id ? before : { workoutId: wid, exerciseId: ex.id, since: Date.now(), sets: [] }
+    if (group !== before) pending.set(group)
     const r = await logSet(done)
-    if (damage > 0) {
-      setHit({ id: r.setId, text: formatWeight(damage, s.weightUnit) })
-      setTimeout(() => setHit((h) => (h?.id === r.setId ? null : h)), 1200)
-    }
     // Derselbe feste Zufall wie bei der Abrechnung: was hier gezeigt wird, liegt nachher auch im Lager
     const logged: SetRecord = { ...done, id: r.setId, loggedAt: r.loggedAt, prs: r.prs.map((p) => p.type) }
     const grown = haulOf(workout, [...sets, logged], stock?.oreMult ?? 1, stock?.mine.depth ?? 0, stock?.furnace)
     const found = grown.bySet.get(r.setId)
     if (found) setStrike((n) => n + 1)
-    if (r.xp.total > 0) setFly({ id: r.setId, text: `+${r.xp.total} XP` })
-    const group = pending.get(wid)?.exerciseId === ex.id ? pending.get(wid)! : { exerciseId: ex.id, sets: [] }
     group.sets.push({
       setId: r.setId, hits: grown.hits - haul.hits, ores: found?.ores ?? {}, vein: !!found?.vein,
       prs: r.prs, bigMoment: r.bigMoment, xp: r.xp.total, xpBefore: r.xpBefore, xpAfter: r.xpAfter,
       ...(reached ? { goal: goalData(ex, logged) } : {}),
     })
-    pending.set(wid, group)
+    pending.set(group)
     // Gefeiert wird erst, wenn die Übung geschafft ist
     if (!entry.warmup && sets.filter((x) => x.exerciseId === ex.id && !x.warmup).length + 1 >= setGoalOf(workout, ex.id)) celebrate(grown.hits)
   }
@@ -402,9 +384,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
 
   /** Alles Gesammelte auf einmal: erst die Hiebe auf den Block, danach Rekorde und Level-Up. */
   const celebrate = (workoutHits: number) => {
-    const group = pending.get(wid)
+    const group = openGroup()
     if (!group) return false
-    pending.delete(wid)
+    pending.clear()
     const e = getExercise(group.exerciseId)
     const all = group.sets
     if (!all.length) return false
@@ -414,23 +396,23 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     const xpBefore = all[0].xpBefore
     const xpAfter = all[all.length - 1].xpAfter
     let shown = false
-    if (stock && added > 0) {
+    if (stock && (added > 0 || Object.keys(ores).length > 0)) {
       const to = (stock.mine.blockHits ?? 0) + workoutHits
       const from = Math.max(0, to - added)
       const broken = Math.floor(to / BLOCK.hits) - Math.floor(from / BLOCK.hits)
       const bonus = blockReward(broken, cardioFactor(workout), stock.oreMult, stock.mine.depth)
       const base = (stock.mine.blocks ?? 0) + Math.floor(from / BLOCK.hits)
       const warden = isWarden(base) || wardenFalls(base, broken)
-      const gain = (bag: OreBag) => Object.entries(bag).map(([oreId, n]) => `+${formatMoney(n)} ${ORE_BY_ID[oreId]?.name}`)
       setBlock({
         id: all[all.length - 1].setId, tier: stock.mine.depth, pick: materialIndex(stock.mine.ups.pick ?? 1),
         before: from % BLOCK.hits, after: broken > 0 ? BLOCK.hits : to % BLOCK.hits, broke: broken > 0, warden,
         swings: Math.min(5, all.filter((x) => x.hits > 0).length),
         title: all.some((x) => x.vein) ? 'Goldader!' : undefined,
-        lines: broken > 0 ? [...gain(bonus), ...(wardenFalls(base, broken) ? ['Silberkiste mit Schatz'] : []), 'Liegt nach dem Workout im Lager'] : [...gain(ores), `+${xp} XP`],
+        loot: saleLines(addBags(ores, bonus), stock.mult, stock.furnace).reverse().map((l) => ({ id: l.ore.id, name: l.ore.name, count: l.count, value: l.value })),
+        lines: [...(broken > 0 ? ['Mit Extra-Ladung vom Block'] : []), ...(wardenFalls(base, broken) ? ['Dazu eine Silberkiste mit Schatz'] : []), ...(xp > 0 ? [`+${xp} XP`] : [])],
       })
       shown = true
-    }
+    } else if (xp > 0) setFly({ id: all[all.length - 1].setId, text: `+${xp} XP` })
     const record = all.some((x) => x.bigMoment)
     const goal = all.find((x) => x.goal)?.goal
     if (record || levelFromXp(xpAfter).level > levelFromXp(xpBefore).level) {
@@ -449,15 +431,15 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
 
   // Übung vorzeitig gewechselt, weggelassen oder ersetzt: dann wird jetzt gefeiert
   useEffect(() => {
-    const group = pending.get(wid)
+    const group = openGroup()
     if (!group || !stock || group.exerciseId === exId) return
     if (group.sets.every((p) => sets.some((x) => x.id === p.setId))) celebrate(haul.hits)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exId, sets, stock])
 
   const removeSet = (id: number) => {
-    const group = pending.get(wid)
-    if (group) group.sets = group.sets.filter((p) => p.setId !== id)
+    const group = openGroup()
+    if (group) pending.set({ ...group, sets: group.sets.filter((p) => p.setId !== id) })
     void deleteSet(id)
   }
 
@@ -550,7 +532,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   /** Das Ziel steht in der Zeile, bis der erste Arbeitssatz gemacht ist */
   const showGoal = !!target && target.id === exId && noWork && !warmup && !isRun
 
-  const mined = saleLines(haul.ores, stock?.mult ?? 1, stock?.furnace).reverse()
+  // Bricht der Block in dieser Übung, bleibt er bis zum Ende der Übung kurz vor dem Bruch stehen
+  const blockAt = (hits: number) => hitBlock(stock?.mine.blockHits ?? 0, hits)
+  const shownBlock = blockAt(shownSets.length === sets.length ? haul.hits : haulOf(workout, shownSets, 1, 0).hits)
+  const cracking = blockAt(haul.hits).broken > shownBlock.broken
+
+  const extra = stock ? blockReward(shownBlock.broken, cardioFactor(workout), stock.oreMult, stock.mine.depth) : {}
+  const mined = saleLines(addBags(shownOres, extra), stock?.mult ?? 1, stock?.furnace).reverse()
   const minedValue = mined.reduce((a, l) => a + l.value, 0)
   const topOre = mined[0]
 
@@ -563,32 +551,18 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           </button>
           <button type="button" className="wk-status" aria-label="Level, Boss und Ausbeute ansehen" onClick={() => setPanel('status')}>
             {topOre ? (
-              <motion.span key={mined.length + haul.bySet.size} className="wk-ore" initial={{ scale: 1.35 }} animate={{ scale: 1 }}>
+              <motion.span key={minedValue} className="wk-ore" initial={{ scale: 1.35 }} animate={{ scale: 1 }}>
                 <OreIcon id={topOre.ore.id} size={26} glow={false} /><b>{formatMoney(minedValue)}</b>
               </motion.span>
             ) : <span className="muted">Stand</span>}
-            <AnimatePresence>
-              {hit && (
-                <motion.span
-                  key={hit.id}
-                  className="boss-hit"
-                  aria-hidden="true"
-                  initial={{ opacity: 0, y: 4, scale: 0.8 }}
-                  animate={{ opacity: [0, 1, 1, 0], y: 26, scale: 1 }}
-                  transition={{ duration: 1.1 }}
-                >
-                  −{hit.text}
-                </motion.span>
-              )}
-            </AnimatePresence>
           </button>
           {ex && <button type="button" className="wk-menu" aria-label="Menü: tauschen, hinzufügen, beenden" onClick={() => setMenu(true)}>⋯</button>}
         </div>
         <div className="wk-name">
-          <h1 lang="de" className={(ex?.name.length ?? 0) > 20 ? 'long' : ''}>{ex ? ex.name : 'Noch keine Übung'}</h1>
+          <h1 lang="de" className={(ex?.name.length ?? 0) > 14 ? 'long' : ''}>{ex ? ex.name : 'Noch keine Übung'}</h1>
           {ex && (hiddenInPicture(figure) ? <BodyFigure map={figure} /> : <BodyPicture map={figure} figure={s.figure} width={300} />)}
         </div>
-        {stock && <BlockStrip tier={stock.mine.depth} hits={hitBlock(stock.mine.blockHits ?? 0, haul.hits).hits} paused={mineFactor(workout) === 0 && !isRun} pick={materialIndex(stock.mine.ups.pick ?? 1)} strike={strike} warden={isWarden((stock.mine.blocks ?? 0) + hitBlock(stock.mine.blockHits ?? 0, haul.hits).broken)} />}
+        {stock && <BlockStrip tier={stock.mine.depth} hits={cracking ? BLOCK.hits : blockAt(haul.hits).hits} paused={mineFactor(workout) === 0 && !isRun} pick={materialIndex(stock.mine.ups.pick ?? 1)} strike={strike} warden={isWarden((stock.mine.blocks ?? 0) + shownBlock.broken)} />}
       </header>
 
       {workout.comebackMult && workout.comebackMult > 1 && sets.length === 0 && (
@@ -822,7 +796,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         <div className="eyebrow">Heute abgebaut{mined.length ? ` · Wert ${formatMoney(minedValue)}` : ''}</div>
         {mined.length > 0
           ? <div className="ore-row">{mined.map((l) => <span key={l.ore.id} className="ore-chip"><OreIcon id={l.ore.id} size={48} /><b className="num">{formatMoney(l.count, 1)}</b><small>{l.ore.name}</small></span>)}</div>
-          : <p className="muted" style={{ margin: 0 }}>Jeder Arbeitssatz bringt Erz, ein Rekord öffnet eine Goldader. Mehrtraining über den Wochenplan bringt keins.</p>}
+          : <p className="muted" style={{ margin: 0 }}>Jeder Arbeitssatz bringt Erz. Du bekommst es gesammelt, wenn die Übung geschafft ist. Ein Rekord öffnet eine Goldader. Mehrtraining über den Wochenplan bringt keins.</p>}
         <button className="btn-ghost" onClick={() => setPanel(null)}>Schließen</button>
       </Sheet>
 

@@ -5,7 +5,7 @@ import { audio } from './sound'
  * vorbereitet. So können beim Verkauf viele Münzen gleichzeitig klingen, ohne dass das Handy ruckelt.
  */
 type Coin = 'coin0' | 'coin1' | 'coin2' | 'coin3' | 'coin4' | 'coin5' | 'coin6' | 'coin7'
-type Kind = Coin | 'pour' | 'pick' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal' | 'smelt' | 'charge' | 'riser' | 'open0' | 'open1' | 'open2' | 'open3' | 'strike' | 'shatter'
+type Kind = Coin | 'pour' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal' | 'smelt' | 'charge' | 'riser' | 'open0' | 'open1' | 'open2' | 'open3' | 'strike' | 'shatter' | 'loot'
 
 const TAU = Math.PI * 2
 const RATE = 44100
@@ -114,13 +114,6 @@ const RENDER = {
     }
     let t = 1.2
     for (let gap = 0.1, amp = 0.3; gap > 0.016; gap *= 0.87, amp *= 0.92) { hit(o, t, 2480, amp, 0.55); t += gap }
-  }],
-  pick: [0.7, (o) => {
-    noise(o, 0, 0.018, 1.5, 5200, 500)
-    noise(o, 0.05, 0.05, 0.35, 3000, 700) // Bröckeln
-    noise(o, 0.12, 0.04, 0.2, 2600, 800)
-    thump(o, 0, 210, 78, 0.65, 0.07)
-    tones(o, [[1480, 0.2, 0.12], [2237, 0.15, 0.09], [3520, 0.1, 0.06], [4710, 0.06, 0.04]])
   }],
   vein: [1.8, (o) => {
     noise(o, 0, 0.03, 1.4, 5200, 300)
@@ -239,6 +232,19 @@ Object.assign(RENDER, {
     for (let i = 0; i < 16; i++) bell(o, 0.03 + rnd(0, 0.5), rnd(2200, 5200), rnd(0.03, 0.08), rnd(0.08, 0.25))
     glitter(o, 0.35, 1.3, 18, 0.1)
   }],
+  // Alles Erz der Übung auf einmal: Stein platzt auf, Brocken prasseln, darüber ein aufsteigender Glanz
+  loot: [2.4, (o) => {
+    thump(o, 0, 150, 48, 0.9, 0.16)
+    noise(o, 0, 0.05, 1.1, 5200, 250)
+    for (let i = 0; i < 34; i++) {
+      const p = i / 34
+      const t = 0.08 + p ** 1.3 * 0.95 + rnd(0, 0.03)
+      noise(o, t, rnd(0.002, 0.008), rnd(0.35, 0.8) * (1 - p * 0.7), rnd(2600, 7000), rnd(500, 1500))
+      ping(o, t, rnd(1500, 3600), 0.09 * (1 - p * 0.6), rnd(0.02, 0.06)) // Kristall auf Kristall
+    }
+    ;[523, 659, 784, 1047, 1319].forEach((f, i) => bell(o, 0.16 + i * 0.085, f, 0.2, 0.5))
+    glitter(o, 0.55, 0.9, 14, 0.07)
+  }],
   // Erz im Ofen: Zischen, Knistern und ein warmer Ton, wenn der Barren fertig ist
   smelt: [1.1, (o) => {
     noise(o, 0, 0.16, 0.5, 7000, 2200)
@@ -315,7 +321,7 @@ function buffer(c: AudioContext, kind: Kind): AudioBuffer {
     const data = b.getChannelData(0)
     draw(data)
     // Große Einschläge weich begrenzen: laut und voll, aber ohne Kratzen
-    if (kind === 'charge' || kind === 'strike' || kind === 'shatter' || kind.startsWith('open')) for (let i = 0; i < data.length; i++) data[i] = 1.15 * Math.tanh(data[i] / 1.15)
+    if (kind === 'charge' || kind === 'strike' || kind === 'shatter' || kind === 'loot' || kind.startsWith('open')) for (let i = 0; i < data.length; i++) data[i] = 1.15 * Math.tanh(data[i] / 1.15)
     // Ende weich ausblenden, damit nichts knackt
     const fade = Math.min(data.length, 900)
     for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade
