@@ -24,4 +24,4 @@ export function formatMoney(n: number, digits = 2): string {
 }
 
 /** Alle Stellen ausgeschrieben, solange es lesbar ist. Beim Verkauf rattern so mehr Ziffern. */
-export const fullMoney = (n: number): string => (n < 1e13 ? nf.format(Math.floor(Math.max(0, n))) : formatMoney(n, 4))
+export const fullMoney = (n: number): string => (n < 1e13 ? nf.format(Math.floor(Math.max(0, n))) : formatMoney(n))
