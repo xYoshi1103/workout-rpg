@@ -1,13 +1,18 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { motion } from 'framer-motion'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { getExercise } from '../config/exercises'
+import { TREASURE_BY_ID, TREASURE_RARITY } from '../config/mine'
+import { db } from '../db/db'
+import { formatMoney } from '../game/money'
+import { TreasureIcon } from '../ui/mine/TreasureIcon'
 import { useReviewData } from '../db/seasons'
 import { markReviewSeen, useRewardState } from '../db/settings'
 import type { Profile, Settings } from '../db/types'
 import { useToday } from '../db/workouts'
 import { levelFromXp } from '../game/level'
-import { buildReview, periodOf, periodsWithTraining, weightComparison, type PeriodKind, type Review } from '../game/review'
+import { buildReview, periodFinds, periodOf, periodsWithTraining, weightComparison, type PeriodFinds, type PeriodKind, type Review } from '../game/review'
 import { activeTheme, currentTitle, featureLevel, featureOpen } from '../game/rewards'
 import { fmtInt, formatDistance, formatVolume } from '../lib/format'
 import { BEFORE, REVIEW_NAME, WEEKDAYS, formatHours, periodLabel } from '../lib/reviewText'
@@ -153,7 +158,7 @@ function ShareSlide({ card, name }: { card: CardData; name: string }) {
   )
 }
 
-function buildSlides(r: Review, s: Settings, running: boolean, card: CardData): Slide[] {
+function buildSlides(r: Review, s: Settings, running: boolean, card: CardData, finds: PeriodFinds | undefined): Slide[] {
   const { kind } = r.period
   const label = periodLabel(r.period)
   const out: Slide[] = []
@@ -218,6 +223,26 @@ function buildSlides(r: Review, s: Settings, running: boolean, card: CardData): 
       }
     />
   ))
+  if (finds && (finds.treasures > 0 || finds.blocks > 0 || finds.sold > 0)) {
+    const best = finds.best ? TREASURE_BY_ID[finds.best] : null
+    add('mine', best ? TREASURE_RARITY[best.rarity].color : 'var(--orange)', (
+      <>
+        <div className="eyebrow story-over">{best ? 'Dein bester Fund' : 'Deine Mine'}</div>
+        {best && (
+          <motion.div className="story-find" initial={{ scale: 0.2, rotate: -140 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 13, delay: 0.15 }}>
+            <TreasureIcon id={best.id} size={180} />
+          </motion.div>
+        )}
+        <div className="story-value num">{best ? best.name : formatMoney(finds.sold)}</div>
+        <div className="story-under">
+          {best && <div style={{ color: 'var(--slide)', fontWeight: 700 }}>{TREASURE_RARITY[best.rarity].label}</div>}
+          {finds.treasures > 0 && <div>{plural(finds.treasures, 'Schatz', 'Schätze')} gefunden</div>}
+          {finds.blocks > 0 && <div>{fmtInt(finds.blocks)}-mal einen Riesenblock zerbrochen</div>}
+          {finds.sold > 0 && <div>{best ? `Erz für ${formatMoney(finds.sold)} verkauft` : 'mit Erz verdient'}</div>}
+        </div>
+      </>
+    ))
+  }
   if (!running && r.previous.workouts > 0) add('compare', 'var(--lime)', <Compare r={r} s={s} />)
   add('card', 'var(--violet)', <ShareSlide card={card} name={`rueckblick-${kind}-${label.replace(/[^0-9A-Za-zäöüÄÖÜ]+/g, '-')}.png`} />)
   return out
@@ -243,6 +268,11 @@ export function ReviewStory({ settings: s, profile }: { settings: Settings; prof
     if (kind && kind !== 'year' && review && !running) void markReviewSeen(kind, review.period.start)
   }, [kind, review, running])
 
+  const finds = useLiveQuery(
+    async () => (review ? periodFinds(await db.treasures.toArray(), await db.hauls.toArray(), review.period) : undefined),
+    [review],
+  )
+
   if (!data) return null
   if (!kind || !review || review.workouts === 0 || !featureOpen(FEATURE[kind], level, profile.prestige)) return <Navigate to="/rueckblick" replace />
 
@@ -261,8 +291,10 @@ export function ReviewStory({ settings: s, profile }: { settings: Settings; prof
     player: `${currentTitle(profile.title, level, rewards)} · ${profile.prestige ? `Prestige ${profile.prestige} · ` : ''}Level ${level}`,
     accent: activeTheme(profile.theme, rewards).color,
     stats,
-    footer: review.topExercise ? `Lieblingsübung: ${getExercise(review.topExercise.id).name}` : undefined,
-  })
+    footer: finds?.best
+      ? `Bester Fund: ${TREASURE_BY_ID[finds.best].name.replace(/\u00ad/g, '')}`
+      : review.topExercise ? `Lieblingsübung: ${getExercise(review.topExercise.id).name}` : undefined,
+  }, finds)
   const at = Math.min(i, slides.length - 1)
   const slide = slides[at]
   const last = at === slides.length - 1

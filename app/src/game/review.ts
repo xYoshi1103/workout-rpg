@@ -1,4 +1,5 @@
-import type { PlanEntry, QuestLogEntry, XpEntry } from '../db/types'
+import { TREASURE_BY_ID, TREASURE_RARITY } from '../config/mine'
+import type { HaulRecord, PlanEntry, QuestLogEntry, TreasureRecord, XpEntry } from '../db/types'
 import { dateOfDay, dayNumber, weekStart, weekdayOf } from '../lib/date'
 import type { WorkoutFact } from './facts'
 import { daysInMonth, monthStartDay } from './quests'
@@ -138,4 +139,32 @@ export function weightComparison(kg: number): string | null {
   if (!t) return null
   const n = Math.round(kg / t.kg)
   return `etwa so viel wie ${n <= 1 ? t.one : `${n} ${t.many}`}`
+}
+
+export interface PeriodFinds {
+  /** Seltenster Schatz im Zeitraum (ID), bei Gleichstand der wertvollste */
+  best: string | null
+  treasures: number
+  /** Workouts, in denen ein Riesenblock zerbrochen ist */
+  blocks: number
+  /** Erlös aus dem Erz dieser Workouts, soweit verkauft */
+  sold: number
+}
+
+export function periodFinds(
+  treasures: readonly Pick<TreasureRecord, 'item' | 'foundAt' | 'value'>[],
+  hauls: readonly Pick<HaulRecord, 'at' | 'block' | 'soldFor'>[],
+  period: Period,
+): PeriodFinds {
+  const order = Object.keys(TREASURE_RARITY)
+  const rank = (item: string) => order.indexOf(TREASURE_BY_ID[item]?.rarity ?? '')
+  const found = treasures.filter((t) => TREASURE_BY_ID[t.item] && inside(dayNumber(t.foundAt), period))
+  const mined = hauls.filter((h) => inside(dayNumber(h.at), period))
+  const best = [...found].sort((a, b) => rank(b.item) - rank(a.item) || b.value - a.value)[0]
+  return {
+    best: best?.item ?? null,
+    treasures: found.length,
+    blocks: mined.filter((h) => h.block).length,
+    sold: mined.reduce((a, h) => a + (h.soldFor ?? 0), 0),
+  }
 }
