@@ -172,6 +172,12 @@ export function hitBlock(before: number, add: number): { broken: number; hits: n
   return { broken: Math.floor(all / BLOCK.hits), hits: all % BLOCK.hits }
 }
 
+/** Nach so vielen zerbrochenen Blöcken: ist der nächste ein Wächterblock? */
+export const isWarden = (broken: number) => (broken + 1) % BLOCK.wardenEvery === 0
+
+/** Ist unter den `add` nächsten zerbrochenen Blöcken ein Wächter? */
+export const wardenFalls = (broken: number, add: number) => Math.floor((broken + add) / BLOCK.wardenEvery) > Math.floor(broken / BLOCK.wardenEvery)
+
 /** Zugabe für zerbrochene Blöcke: Erz der tiefsten offenen Schicht */
 export function blockReward(broken: number, factor: number, oreMult: number, depth: number): OreBag {
   if (broken <= 0 || factor <= 0) return {}

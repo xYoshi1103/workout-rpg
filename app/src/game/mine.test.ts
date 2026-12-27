@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES, BLOCK } from '../config/mine'
 import type { SetRecord } from '../db/types'
-import { START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult, restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, hitBlock, withoutBlock } from './mine'
+import { START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult, restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, hitBlock, withoutBlock, isWarden, wardenFalls } from './mine'
 import { simulateMine } from './mineSim'
 import { formatMoney, fullMoney } from './money'
 
@@ -212,6 +212,14 @@ describe('Geld anzeigen', () => {
     expect(formatMoney(1e15)).toBe('1,00 Brd.')
     expect(formatMoney(1e18)).toBe('1,00 Trio.')
     expect(formatMoney(1e90)).toContain('10^90')
+  })
+  it('jeder zehnte Block ist ein Wächter', () => {
+    expect(isWarden(8)).toBe(false)
+    expect(isWarden(9)).toBe(true)
+    expect(wardenFalls(8, 1)).toBe(false)
+    expect(wardenFalls(9, 1)).toBe(true)
+    expect(wardenFalls(7, 4)).toBe(true)
+    expect(wardenFalls(10, 0)).toBe(false)
   })
   it('ausgeschrieben bis 13 Stellen', () => {
     expect(fullMoney(1234567890)).toBe('1.234.567.890')

@@ -12,7 +12,7 @@ import { bestRecords } from '../../game/celebrate'
 import type { PersonalRecord } from '../../game/pr'
 import { useStock } from '../../db/mine'
 import { adjustNext, type Adjustment } from '../../game/autoreg'
-import { addBags, blockReward, cardioFactor, haulOf, hitBlock, materialIndex, mineFactor, saleLines, type OreBag } from '../../game/mine'
+import { addBags, blockReward, cardioFactor, haulOf, hitBlock, isWarden, materialIndex, mineFactor, saleLines, wardenFalls, type OreBag } from '../../game/mine'
 import { formatMoney } from '../../game/money'
 import { mineSound } from '../../lib/mineSound'
 import { OreIcon } from '../../ui/mine/OreIcon'
@@ -391,13 +391,15 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       const from = Math.max(0, to - added)
       const broken = Math.floor(to / BLOCK.hits) - Math.floor(from / BLOCK.hits)
       const bonus = blockReward(broken, cardioFactor(workout), stock.oreMult, stock.mine.depth)
+      const base = (stock.mine.blocks ?? 0) + Math.floor(from / BLOCK.hits)
+      const warden = isWarden(base) || wardenFalls(base, broken)
       const gain = (bag: OreBag) => Object.entries(bag).map(([oreId, n]) => `+${formatMoney(n)} ${ORE_BY_ID[oreId]?.name}`)
       setBlock({
         id: all[all.length - 1].setId, tier: stock.mine.depth, pick: materialIndex(stock.mine.ups.pick ?? 1),
-        before: from % BLOCK.hits, after: broken > 0 ? BLOCK.hits : to % BLOCK.hits, broke: broken > 0,
+        before: from % BLOCK.hits, after: broken > 0 ? BLOCK.hits : to % BLOCK.hits, broke: broken > 0, warden,
         swings: Math.min(5, all.filter((x) => x.hits > 0).length),
         title: all.some((x) => x.vein) ? 'Goldader!' : undefined,
-        lines: broken > 0 ? [...gain(bonus), 'Liegt nach dem Workout im Lager'] : [...gain(ores), `+${xp} XP`],
+        lines: broken > 0 ? [...gain(bonus), ...(wardenFalls(base, broken) ? ['Silberkiste mit Schatz'] : []), 'Liegt nach dem Workout im Lager'] : [...gain(ores), `+${xp} XP`],
       })
       shown = true
     }
@@ -551,7 +553,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           <h1 lang="de" className={(ex?.name.length ?? 0) > 20 ? 'long' : ''}>{ex ? ex.name : 'Noch keine Übung'}</h1>
           {ex && <BodyFigure map={figure} />}
         </div>
-        {stock && <BlockStrip tier={stock.mine.depth} hits={hitBlock(stock.mine.blockHits ?? 0, haul.hits).hits} paused={mineFactor(workout) === 0 && !isRun} pick={materialIndex(stock.mine.ups.pick ?? 1)} strike={strike} />}
+        {stock && <BlockStrip tier={stock.mine.depth} hits={hitBlock(stock.mine.blockHits ?? 0, haul.hits).hits} paused={mineFactor(workout) === 0 && !isRun} pick={materialIndex(stock.mine.ups.pick ?? 1)} strike={strike} warden={isWarden((stock.mine.blocks ?? 0) + hitBlock(stock.mine.blockHits ?? 0, haul.hits).broken)} />}
       </header>
 
       {workout.comebackMult && workout.comebackMult > 1 && sets.length === 0 && (

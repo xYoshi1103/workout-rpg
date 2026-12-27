@@ -40,6 +40,8 @@ export const BLOCK = {
   hits: 24,
   /** Zugabe beim Bruch: so viel Anteil an dem Erz, das diese Sätze selbst gebracht haben */
   share: 0.2,
+  /** Jeder so vielte Block ist ein Wächter und bringt eine Silberkiste */
+  wardenEvery: 10,
 } as const
 
 /**

@@ -1060,3 +1060,6 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .plates-text small { color: var(--muted); font-size: 12px; }
 .bar-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .story-find { display: flex; justify-content: center; margin: 6px 0 2px; filter: drop-shadow(0 0 34px var(--slide)); }
+.block-card.warden { border-color: #ff2f6e88; box-shadow: 0 0 26px rgba(255, 47, 110, 0.28); background-image: radial-gradient(90% 70% at 50% 30%, rgba(255, 47, 110, 0.18), transparent); }
+.block-card.warden .eyebrow { color: #ff6b98; }
+.block-card p.block-until { margin-top: 4px; font-size: 12px; opacity: 0.8; }

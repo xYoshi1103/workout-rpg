@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
 import { MINE, ORES, UPGRADES } from '../config/mine'
 import {
-  START_LEVELS, addBags, bagValue, blockReward, cardioFactor, hitBlock, mineFactor, withoutBlock, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure,
+  START_LEVELS, addBags, bagValue, blockReward, cardioFactor, hitBlock, mineFactor, withoutBlock, convertLevels, haulOf, kindMult, maxLevels, nextDepth, priceMult, restBag, restDays, rollTreasure, wardenFalls,
   saleLines, treasureBonus, treasureValue, unlockedCount, upgradeCost,
   type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
@@ -93,6 +93,10 @@ export async function settleMine(db: AppDB, w: WorkoutRecord, at: number, rnd: (
   const block = blockReward(hit.broken, cardioFactor(w), oreMult, mine.depth)
   await db.mine.update('main', { blockHits: hit.hits, blocks: (mine.blocks ?? 0) + hit.broken })
   await db.hauls.put({ workoutId: w.id!, at, ores: addBags(ores, block), ...(hit.broken > 0 && { block }), ...(extra && { extra }) })
+  const guard = `warden:${w.id}`
+  if (wardenFalls(mine.blocks ?? 0, hit.broken) && !(await db.chests.get(guard))) {
+    await db.chests.add({ id: guard, tier: 'silver', earnedAt: at, workoutId: w.id!, exerciseId: '', improvement: 0, origin: 'warden' })
+  }
   const id = `mine:${w.id}`
   if (!extra && rnd() < MINE.chestChance && !(await db.chests.get(id))) {
     await db.chests.add({ id, tier: 'wood', earnedAt: at, workoutId: w.id!, exerciseId: '', improvement: 0, origin: 'mine' })

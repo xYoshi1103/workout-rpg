@@ -99,6 +99,7 @@ export const CHEST_ORIGIN = {
   milestone: { label: 'Meilenstein', short: 'Meilenstein', text: 'Jackpot für dein neues Level' },
   goal: { label: 'Ziel-Etappe', short: 'Ziel-Etappe', text: 'Etappe auf dem Weg zu deinem Ziel geschafft' },
   mini: { label: 'Mini-Boss besiegt', short: 'Mini-Boss', text: 'Die Wochenlast ist geschafft' },
+  warden: { label: 'Wächterkiste', short: 'Wächter', text: 'Du hast einen Wächterblock zerschlagen' },
   mine: { label: 'Minenkiste', short: 'Minenkiste', text: 'Beim Abbauen in der Mine gefunden' },
   run: { label: 'Run geschafft', short: 'Run', text: 'Belohnung für deinen abgeschlossenen Run' },
   combo: { label: 'Kombo', short: 'Kombo', text: 'Genug Karten eines Typs in einer Run-Woche erfüllt' },
