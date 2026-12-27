@@ -38,7 +38,7 @@ export function PlateRow({ exerciseId, total, settings: s }: { exerciseId: strin
         </span>
         <span className="plates-text num">
           <b>{text}</b>
-          <small>Stange {fmt(bar)} {unit}{load?.rest && load.plates.length ? `, ${fmt(load.rest)} ${unit} gehen nicht auf` : ''}</small>
+          <small>{load?.rest && load.plates.length ? `${fmt(load.rest)} ${unit} gehen nicht auf` : `Stange ${fmt(bar)}`}</small>
         </span>
       </button>
       <Sheet open={open} title="Wie schwer ist die Stange?" onClose={() => setOpen(false)}>
