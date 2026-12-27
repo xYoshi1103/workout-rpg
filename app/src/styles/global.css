@@ -1019,6 +1019,8 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .block-hit.broken::after { content: ''; position: absolute; inset: 0; background: #e8fdff; animation: block-flash 0.7s ease-out forwards; }
 .block-title { min-height: 34px; font: 700 28px var(--font-head); text-shadow: 0 0 22px var(--glow); }
 .block-hit .block-stage { flex: none; transition: max-width 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.block-hit > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.block-hit > .block-title, .block-hit > .loot { position: relative; z-index: 1; }
 .block-hit.open .block-stage { max-width: 200px; }
 .loot { display: grid; justify-items: center; gap: 12px; width: 100%; }
 .loot-ores { display: flex; justify-content: center; gap: 8px; width: 100%; }

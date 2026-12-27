@@ -25,6 +25,8 @@ interface Part { x: number; y: number; vx: number; vy: number; life: number; max
 /** Funken und Steinsplitter auf einer Zeichenfläche über der Bühne. */
 function useParticles({ key, glow, chip }: ReturnType<typeof look>) {
   const ref = useRef<HTMLCanvasElement>(null)
+  /** Bühne des Blocks, falls die Zeichenfläche nicht direkt darin liegt */
+  const stage = useRef<HTMLDivElement>(null)
   const parts = useRef<Part[]>([])
   const frame = useRef(0)
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
@@ -34,12 +36,19 @@ function useParticles({ key, glow, chip }: ReturnType<typeof look>) {
     const cv = ref.current
     if (!cv) return
     const d = Math.min(2, window.devicePixelRatio || 1)
-    cv.width = cv.clientWidth * d
-    cv.height = cv.clientHeight * d
+    cv.width = Math.round(cv.clientWidth * d)
+    cv.height = Math.round(cv.clientHeight * d)
     const g = cv.getContext('2d')
     if (!g) return
-    // Die Zeichenfläche steht rundum 20 % über die Bühne hinaus
-    const x = cv.clientWidth * (0.2 + at.x) / 1.4, y = cv.clientHeight * (0.2 + at.y) / 1.4
+    // Immer die ganze Fläche löschen, auch wenn sich ihre Größe auf der Seite inzwischen geändert hat
+    const wipe = () => {
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.clearRect(0, 0, cv.width, cv.height)
+      g.setTransform(d, 0, 0, d, 0, 0)
+    }
+    const area = cv.getBoundingClientRect()
+    const box = (stage.current ?? cv.parentElement ?? cv).getBoundingClientRect()
+    const x = box.left - area.left + box.width * at.x, y = box.top - area.top + box.height * at.y
     const images = (loot?.length ? loot : [0, 1].map((v) => shardImg(key, v))).map((src) => Object.assign(new Image(), { src }))
     for (let i = 0; i < n + shards; i++) {
       const a = Math.random() * Math.PI * 2, v = speed * (0.25 + Math.random())
@@ -55,8 +64,7 @@ function useParticles({ key, glow, chip }: ReturnType<typeof look>) {
     const step = (now: number) => {
       const dt = Math.min(0.034, (now - last) / 1000)
       last = now
-      g.setTransform(d, 0, 0, d, 0, 0)
-      g.clearRect(0, 0, cv.clientWidth, cv.clientHeight)
+      wipe()
       parts.current = parts.current.filter((p) => (p.life += dt) < p.max)
       for (const p of parts.current) {
         const k = 1 - p.life / p.max
@@ -84,11 +92,14 @@ function useParticles({ key, glow, chip }: ReturnType<typeof look>) {
         }
       }
       if (parts.current.length) frame.current = requestAnimationFrame(step)
-      else g.clearRect(0, 0, cv.clientWidth, cv.clientHeight)
+      else {
+        g.globalAlpha = 1
+        wipe()
+      }
     }
     frame.current = requestAnimationFrame(step)
   }
-  return { ref, burst }
+  return { ref, stage, burst }
 }
 
 function HealthBar({ hits }: { hits: number }) {
@@ -204,7 +215,7 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
   const total = (reduce ? 0 : lootAt) + 3600
   const [open, setOpen] = useState(reduce)
   const from = useRef(0)
-  const { ref, burst } = useParticles(skin)
+  const { ref, stage, burst } = useParticles(skin)
   useEffect(() => warm(sound, ['strike', 'shatter', 'loot']), [sound])
   const done = useRef(onDone)
   done.current = onDone
@@ -232,7 +243,11 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
       }
       if (broke) at(last + 750, () => { setPhase('broken'); burst(150, 640, 32); mineSound(sound, 'shatter') })
     }
-    if (!reduce) at(lootAt, () => { setOpen(true); burst(50, 460, 26, { x: 0.5, y: 0.45 }, data.loot.map((l) => oreImage(l.id))); loot() })
+    if (!reduce) {
+      at(lootAt, () => { setOpen(true); loot() })
+      // Einen Moment später, dann steht der Block schon an seinem neuen Platz
+      at(lootAt + 60, () => burst(50, 460, 26, { x: 0.5, y: 0.45 }, data.loot.map((l) => oreImage(l.id))))
+    }
     at(total, () => done.current())
     return () => timers.forEach(clearTimeout)
     // Ein Schlag läuft genau einmal ab
@@ -243,12 +258,12 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
   return (
     <div className={`block-hit ${phase} ${broke && k === swings - 1 ? 'breaking' : ''} ${open ? 'open' : ''}`} role="status" onClick={() => { if (performance.now() - from.current > TAP_AFTER) done.current() }} style={{ '--glow': skin.glow, animationDuration: `${total}ms` } as CSSProperties}>
       <strong className="block-title">{phase === 'broken' ? (data.warden ? 'Wächter besiegt!' : 'Block zerbrochen!') : open ? data.title ?? 'Deine Ausbeute' : data.warden ? 'Wächterblock' : ''}</strong>
-      <div className="block-stage">
+      <div className="block-stage" ref={stage}>
         <img className="block-body" src={stageImg(skin.key, blockStage(hits))} alt="" />
         <span className="block-flare" />
         <img key={k} className="block-pick" src={pickImg(data.pick)} alt="" />
-        <canvas ref={ref} />
       </div>
+      <canvas ref={ref} />
       {!open && phase !== 'broken' && <HealthBar hits={hits} />}
       {open && (
         <div className="loot">
