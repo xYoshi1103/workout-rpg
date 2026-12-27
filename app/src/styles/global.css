@@ -1140,3 +1140,60 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .badge-card strong, .cards-grid strong { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 .badge-state { position: absolute; right: 12px; bottom: 12px; font-size: 13px; line-height: 1.4; color: var(--rarity); }
 .cards-grid > * { min-width: 0; }
+
+/* Saison-Boss */
+.season-page > .header { position: relative; z-index: 1; }
+.boss-stage { position: relative; }
+.boss-view { position: relative; height: clamp(300px, 48vh, 390px); display: grid; place-items: center; }
+.boss-view canvas {
+  position: absolute; left: -20px; top: -130px; width: calc(100% + 40px); height: calc(100% + 170px);
+  -webkit-mask-image: linear-gradient(transparent, #000 90px, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 90px, #000 78%, transparent);
+}
+.boss-view img { position: relative; }
+.boss-plate {
+  position: relative; padding: 14px 18px 16px; border-radius: 24px; border: 1.5px solid color-mix(in srgb, var(--season) 50%, var(--line));
+  background: linear-gradient(rgba(18, 22, 43, 0.9), rgba(11, 14, 30, 0.94));
+}
+.boss-plate h2 { font-size: 25px; line-height: 1.15; margin-top: 2px; }
+.boss-hp { position: relative; display: block; height: 18px; margin: 10px 0 8px; border-radius: 9px; overflow: hidden; background: #05060c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 2px 5px #000; }
+.boss-hp i { position: absolute; top: 2px; bottom: 2px; left: 2px; border-radius: 7px; }
+.boss-hp .lost { background: #fff; opacity: 0.75; transition: width 0.7s 0.35s cubic-bezier(0.3, 0, 0.2, 1); }
+.boss-hp .left { background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.25)), var(--season); transition: width 0.16s; }
+.boss-hp::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 2px), #05060c 0 12.5%); }
+.boss-row.season-boss { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 14px; }
+.boss-face { width: 104px; height: 104px; margin: -6px -8px; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--season) 45%, transparent)); }
+.boss-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.boss-info .boss-hp { height: 14px; margin: 3px 0 1px; }
+.boss-info .eyebrow { font-size: 13px; }
+.boss-fresh { font-size: 13px; font-weight: 700; color: var(--lime); }
+.boss-call { border-color: color-mix(in srgb, var(--season) 50%, var(--line)); background: radial-gradient(70% 110% at 12% 30%, color-mix(in srgb, var(--season) 26%, transparent), transparent), var(--card); }
+.boss-call .boss-row { padding: 2px 0 12px; }
+.boss-call .btn-ghost { width: 100%; }
+
+/* Abzeichen */
+.badge-art { position: relative; display: block; flex: none; }
+.badge-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.badge-art .off { filter: grayscale(1) brightness(0.5) contrast(0.85) sepia(0.5) hue-rotate(195deg) saturate(1.6); }
+.badge-art .secret { filter: brightness(0) drop-shadow(0 0 1px #7f89c4) drop-shadow(0 0 5px rgba(120, 130, 210, 0.55)); }
+.badge-hero { overflow: hidden; }
+.badge-total { height: 10px; margin-top: 10px; border-radius: 5px; background: #05060c; overflow: hidden; }
+.badge-total i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--violet), var(--lime)); }
+.badge-latest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; margin: 14px -8px -4px; }
+.badge-latest .badge-art { max-width: 100%; }
+.badge-latest button { max-width: 100%; padding: 0; border: 0; background: none; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.6)); }
+.badge-family h2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 19px; }
+.badge-family h2 span { font: 600 14px var(--font-body, inherit); color: var(--muted); }
+.badge-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 4px; margin-top: 12px; }
+.badge-tile { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; }
+.badge-tile .badge-art { max-width: 100%; margin-bottom: 6px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); }
+.badge-tile > span:not(.badge-art) { align-self: stretch; margin: 0 -7px; overflow-wrap: anywhere; }
+@media (max-width: 345px) { .badge-tile { font-size: 12px; } }
+.badge-tile small { color: var(--rarity); font-size: 13px; font-weight: 600; }
+.badge-tile.locked { color: var(--muted); }
+.badge-show .goal-title { color: var(--rarity); text-shadow: 0 0 18px color-mix(in srgb, var(--rarity) 60%, transparent); }
+.badge-pill { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--rarity); background: rgba(18, 22, 43, 0.85); border: 1px solid color-mix(in srgb, var(--rarity) 60%, transparent); }
+.badge-detail { display: grid; justify-items: center; gap: 10px; text-align: center; margin-bottom: 16px; }
+.badge-detail p { margin: 0; }
+.badge-detail .badge-pill { margin-top: 0; }
+.badge-detail .badge-total { width: 100%; margin: 0; }
+.badge-card img { align-self: center; margin: -4px 0; }

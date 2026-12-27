@@ -6,7 +6,7 @@ import type { WorkoutFact } from './facts'
 import { buildReview, periodOf, periodsWithTraining, previousPeriod, weightComparison, type ReviewData } from './review'
 import { DROP_POOL, describeItem, featureOpen, isUnlocked, rewardState } from './rewards'
 import { THEMES } from '../config/rewards'
-import { questTypes, seasonAt, seasonState, stageItem, type SeasonContext } from './season'
+import { bossHp, questTypes, seasonAt, seenPoints, seasonState, stageItem, type SeasonContext } from './season'
 
 const mo = 20000 - ((20000 + 3) % 7) // ein Montag
 
@@ -19,6 +19,19 @@ const training = (days: number, weeks: number, perWeek = days) =>
   Array.from({ length: weeks }, (_, w) => Array.from({ length: perWeek }, (_, i) => fact(mo + w * 7 + i, { id: w * 10 + i, share: 1 / days }))).flat()
 const ctx = (p: Partial<SeasonContext> = {}): SeasonContext => ({
   anchorDay: mo + 2, today: mo + 69, daysPerWeek: 4, focus: 'gym', workouts: [], dailyQuestDays: [], loggedQuests: new Set(), ...p,
+})
+
+describe('Saison-Boss-Anzeige', () => {
+  it('merkt sich gezeigte Treffer je Saison', () => {
+    expect(seenPoints(null, 0, 120)).toBe(0)
+    expect(seenPoints('0:100', 0, 120)).toBe(100)
+    expect(seenPoints('0:700', 1, 40)).toBe(0) // neue Saison
+    expect(seenPoints('0:700', 0, 40)).toBe(40) // Fortschritt zurückgesetzt
+    expect(seenPoints('kaputt', 0, 40)).toBe(0)
+  })
+  it('zeigt erst beim Sieg 0 Prozent', () => {
+    expect([bossHp(0, 750), bossHp(749, 750), bossHp(750, 750), bossHp(900, 750)]).toEqual([100, 1, 0, 0])
+  })
 })
 
 describe('Saisons', () => {

@@ -15,7 +15,16 @@ export interface AchievementDef {
 }
 
 export const RARITY_LABEL: Record<Rarity, string> = { common: 'Gewöhnlich', rare: 'Selten', epic: 'Episch', legendary: 'Legendär' }
-export const RARITY_COLOR: Record<Rarity, string> = { common: '#9aa3c7', rare: '#22d3ee', epic: '#a78bfa', legendary: '#ff8a3d' }
+export const RARITY_COLOR: Record<Rarity, string> = { common: '#dc9b63', rare: '#22d3ee', epic: '#a78bfa', legendary: '#ff8a3d' }
+
+/** Reihen auf der Abzeichen-Seite, von oben nach unten. Geheime stehen in einer eigenen Reihe. */
+export const FAMILIES: ReadonlyArray<{ metric: Metric; label: string }> = [
+  { metric: 'workouts', label: 'Workouts' }, { metric: 'volumeKg', label: 'Bewegtes Gewicht' }, { metric: 'prs', label: 'Rekorde' },
+  { metric: 'streakBest', label: 'Streak' }, { metric: 'level', label: 'Level' }, { metric: 'weeks', label: 'Trainingswochen' },
+  { metric: 'sets', label: 'Arbeitssätze' }, { metric: 'km', label: 'Kilometer' }, { metric: 'quests', label: 'Quests' },
+  { metric: 'bosses', label: 'Monats-Bosse' }, { metric: 'seasons', label: 'Saison-Bosse' }, { metric: 'exercises', label: 'Übungen' },
+  { metric: 'finds', label: 'Funde' }, { metric: 'comebacks', label: 'Comeback' }, { metric: 'prestige', label: 'Prestige' },
+]
 
 const a = (id: string, name: string, text: string, metric: Metric, threshold: number, rarity: Rarity): AchievementDef => ({
   id, name, text, metric, threshold, rarity,

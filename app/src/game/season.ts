@@ -147,9 +147,21 @@ export function seasonState(ctx: SeasonContext): SeasonState {
   return {
     info, quests, points, goal,
     stage: Math.min(SEASON.stages, Math.floor(points / SEASON.pointsPerStage)),
-    hpPercent: Math.max(0, Math.ceil((1 - points / goal) * 100)),
+    hpPercent: bossHp(points, goal),
     defeated: points >= goal,
   }
+}
+
+/** Leben des Bosses in Prozent bei diesem Punktestand */
+export const bossHp = (points: number, goal: number) => Math.max(0, Math.ceil((1 - points / goal) * 100))
+
+/**
+ * Punkte, die der Boss auf diesem Gerät schon als Treffer gezeigt hat (`stored` = "Saison:Punkte").
+ * Neue Saison oder noch nie gesehen: 0. Nach einem Zurücksetzen gilt der kleinere aktuelle Stand.
+ */
+export function seenPoints(stored: string | null, index: number, points: number): number {
+  const [i, p] = (stored ?? '').split(':').map(Number)
+  return stored && i === index && Number.isFinite(p) ? Math.min(p, points) : 0
 }
 
 export const badgeId = (index: number) => `badge:${index}`

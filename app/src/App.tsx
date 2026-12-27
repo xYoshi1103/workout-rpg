@@ -84,7 +84,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Dashboard settings={settings} profile={profile} />} />
             <Route path="/einstellungen" element={<SettingsPage settings={settings} />} />
-            <Route path="/erfolge" element={<AchievementsPage profile={profile} />} />
+            <Route path="/erfolge" element={<AchievementsPage profile={profile} settings={settings} />} />
             <Route path="/fortschritt" element={<ProgressPage settings={settings} profile={profile} />} />
             <Route path="/uebungen" element={<ExercisesPage settings={settings} profile={profile} />} />
             <Route path="/plan-neu" element={<PlanNewPage settings={settings} />} />

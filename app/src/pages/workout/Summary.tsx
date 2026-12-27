@@ -16,6 +16,7 @@ import { bodyMap } from '../../game/bodyMap'
 import { shareFacts } from '../../game/shareCard'
 import { oreImage } from '../../ui/mine/OreIcon'
 import { ShareSheet } from '../../ui/ShareSheet'
+import { badgeRank } from '../../ui/badgeCanvas'
 import type { ShareContent } from '../../ui/shareImage'
 import { formatMoney } from '../../game/money'
 import { OreIcon } from '../../ui/mine/OreIcon'
@@ -29,6 +30,13 @@ import { compareLoad } from '../../game/compare'
 import { bestWeight, goalState } from '../../game/goals'
 import { suggestNext } from '../../game/suggest'
 import { lightWorkoutIds } from '../../db/insights'
+import { useSeason } from '../../db/seasons'
+import { bossHp } from '../../game/season'
+import { featureOpen } from '../../game/rewards'
+import { shownPoints } from '../../lib/bossSeen'
+import { BadgeArt, BadgeShow } from '../../ui/Badge'
+import { BossHp } from '../../ui/BossStage'
+import { bossImage } from '../../ui/bossCanvas'
 import { TargetIcon } from '../../ui/GoalHit'
 import { masteryOf } from '../../game/mastery'
 import { setVolume, isEndurance } from '../../game/strength'
@@ -88,6 +96,11 @@ export function Summary({ settings: s }: { settings: Settings }) {
   const streak = useStreak()
   const today = useToday()
   const stock = useStock(today)
+  const season = useSeason(today)
+  /** Verleihung direkt nach dem Workout, danach auf Tippen */
+  const [awards, setAwards] = useState(!!finish)
+  const [awardAt, setAwardAt] = useState(0)
+  const [openBadge, setOpenBadge] = useState<string | null>(null)
   const { sell, show } = useSale(s, today)
 
   const data = useLiveQuery(async () => {
@@ -162,6 +175,19 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }))
   const liftedNote = compareLoad(now.volume)?.text
   const leveledOnFinish = finish && levelFromXp(finish.xpAfter).level > levelFromXp(finish.xpBefore).level
+
+  // Das wertvollste neue Abzeichen zuletzt. Mehr als drei Verleihungen am Stück wären zu viel.
+  const newBadges = badges.flatMap((b) => ACHIEVEMENTS.filter((a) => a.id === b.id)).sort((x, y) => badgeRank(x.rarity) - badgeRank(y.rarity))
+  const ceremony = newBadges.slice(-3)
+  const showing = openBadge ? newBadges.find((b) => b.id === openBadge) : awards && (!leveledOnFinish || levelUpSeen) ? ceremony[awardAt] : undefined
+  const closeBadge = () => {
+    if (openBadge) return setOpenBadge(null)
+    if (awardAt + 1 < ceremony.length) return setAwardAt(awardAt + 1)
+    setAwards(false)
+    nav('.', { replace: true, state: null })
+  }
+  const seen = season ? shownPoints(season.info.index, season.points) : 0
+  const bossOpen = season && season.points > seen && featureOpen('seasons', lv.level, profile?.prestige)
 
   const openShare = () => {
     const done = sets.filter((x) => !x.warmup)
@@ -325,6 +351,21 @@ export function Summary({ settings: s }: { settings: Settings }) {
         </motion.section>
       ))}
 
+      {bossOpen && (
+        <motion.section className="card boss-call" aria-label="Saison-Boss" style={{ '--season': season.info.def.color } as React.CSSProperties} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
+          <div className="boss-row season-boss">
+            <img className="boss-face" src={bossImage(season.info.def.id, bossHp(seen, season.goal))} width={104} height={104} alt="" />
+            <span className="boss-info">
+              <span className="eyebrow" style={{ color: 'var(--season)' }}>Dein Training trifft</span>
+              <span className="boss-name">{season.info.def.boss}</span>
+              <BossHp value={bossHp(seen, season.goal)} label="Leben des Saison-Bosses" />
+              <span className="boss-fresh">Hieb bereit: −{fmtInt(season.points - seen)}</span>
+            </span>
+          </div>
+          <button className="btn-ghost" onClick={() => nav('/saison')}>Zuschlagen</button>
+        </motion.section>
+      )}
+
       {goalHits.length > 0 && (
         <section className="card" aria-label="Ziel-Etappen">
           <div className="eyebrow" style={{ color: 'var(--cyan)' }}>Ziel-Etappe erreicht</div>
@@ -352,26 +393,24 @@ export function Summary({ settings: s }: { settings: Settings }) {
       {badges.length > 0 && (
         <section className="card" aria-label="Neue Abzeichen">
           <div className="eyebrow" style={{ color: 'var(--violet)' }}>Neue Abzeichen</div>
-          {badges.map((b, i) => {
-            const def = ACHIEVEMENTS.find((a) => a.id === b.id)
-            if (!def) return null
-            return (
-              <motion.div
-                key={b.id}
-                className="new-badge"
+          <div className="badge-row">
+            {[...newBadges].reverse().map((def, i) => (
+              <motion.button
+                key={def.id}
+                className="badge-tile"
                 style={{ '--rarity': RARITY_COLOR[def.rarity] } as React.CSSProperties}
+                aria-label={`${def.name}, ${RARITY_LABEL[def.rarity]}. ${def.text} Ansehen`}
+                onClick={() => setOpenBadge(def.id)}
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.8 + i * 0.25, type: 'spring', stiffness: 300, damping: 18 }}
+                transition={{ delay: 0.3 + i * 0.12, type: 'spring', stiffness: 300, damping: 18 }}
               >
-                <span aria-hidden="true">★</span>
-                <div>
-                  <strong>{def.name}</strong> <span className="muted">· {RARITY_LABEL[def.rarity]}</span>
-                  <div className="muted" style={{ fontSize: 13 }}>{def.text}</div>
-                </div>
-              </motion.div>
-            )
-          })}
+                <BadgeArt id={def.id} size={104} />
+                <span>{def.name}</span>
+                <small>{RARITY_LABEL[def.rarity]}</small>
+              </motion.button>
+            ))}
+          </div>
         </section>
       )}
 
@@ -452,6 +491,9 @@ export function Summary({ settings: s }: { settings: Settings }) {
       </div>
 
       {show}
+      <AnimatePresence>
+        {showing && <BadgeShow key={showing.id} def={showing} settings={s} onClose={closeBadge} />}
+      </AnimatePresence>
       <ShareSheet content={share} onClose={() => setShare(null)} />
       <AnimatePresence>
         {leveledOnFinish && !levelUpSeen && (

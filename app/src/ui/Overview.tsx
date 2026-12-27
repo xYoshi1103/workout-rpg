@@ -11,6 +11,10 @@ import { featureOpen } from '../game/rewards'
 import { STAT_IDS, statValue } from '../game/stats'
 import { fmt, formatVolume } from '../lib/format'
 import { fmtQuestProgress, fmtQuestValue, questTitle } from '../lib/questText'
+import { shownPoints } from '../lib/bossSeen'
+import { bossHp } from '../game/season'
+import { BossHp } from './BossStage'
+import { bossImage, trophyImage } from './bossCanvas'
 import { Ring } from './Ring'
 
 const STAT_COLOR: Record<StatId, string> = {
@@ -35,6 +39,10 @@ export function Overview({ settings: s, profile }: { settings: Settings; profile
   const seasonOpen = featureOpen('seasons', levelFromXp(profile.xp).level, profile.prestige)
   const longTerm = snap?.quests.filter((q) => q.kind !== 'daily') ?? []
   const boss = snap?.boss
+  // Der Hieb selbst passiert auf der Saison-Seite
+  const seen = season ? shownPoints(season.info.index, season.points) : 0
+  const seenHp = season ? bossHp(seen, season.goal) : 100
+  const fresh = season ? season.points - seen : 0
 
   return (
     <>
@@ -58,14 +66,18 @@ export function Overview({ settings: s, profile }: { settings: Settings; profile
       {(boss || (season && seasonOpen)) && (
         <section className="card bosses" >
           {season && seasonOpen && (
-            <button className="boss-row" style={{ '--season': season.info.def.color } as React.CSSProperties} onClick={() => nav('/saison')}>
-              <span className="card-row">
-                <span className="eyebrow" style={{ color: 'var(--season)' }}>{season.info.name} · Woche {season.info.week} von {SEASON.weeks}</span>
-                <span aria-hidden="true">›</span>
-              </span>
-              <span className="boss-name">{season.info.def.boss}</span>
-              <span className="bar season slim" role="progressbar" aria-valuenow={season.hpPercent} aria-valuemin={0} aria-valuemax={100} aria-label="HP des Saison-Bosses">
-                <motion.div initial={{ width: '100%' }} animate={{ width: `${season.hpPercent}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} />
+            <button className="boss-row season-boss" style={{ '--season': season.info.def.color } as React.CSSProperties} onClick={() => nav('/saison')}>
+              <img className="boss-face" src={seen >= season.goal ? trophyImage(season.info.def.id) : bossImage(season.info.def.id, seenHp)} width={104} height={104} alt="" />
+              <span className="boss-info">
+                <span className="card-row">
+                  <span className="eyebrow" style={{ color: 'var(--season)' }}>{season.info.name} · Woche {season.info.week} von {SEASON.weeks}</span>
+                  <span aria-hidden="true">›</span>
+                </span>
+                <span className="boss-name">{season.info.def.boss}</span>
+                <BossHp value={seenHp} label="Leben des Saison-Bosses" />
+                {fresh > 0
+                  ? <span className="boss-fresh">Neuer Hieb bereit: −{fmt(fresh)}</span>
+                  : <span className="muted" style={{ fontSize: 13 }}>{season.defeated ? 'Besiegt!' : `Noch ${seenHp} % Leben`}</span>}
               </span>
             </button>
           )}

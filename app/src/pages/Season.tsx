@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { SEASON } from '../config/balance'
 import { SEASONS, SEASON_PATH } from '../config/seasons'
@@ -9,6 +8,8 @@ import { useToday } from '../db/workouts'
 import { describeItem } from '../game/rewards'
 import { stageItem } from '../game/season'
 import { fmtInt } from '../lib/format'
+import { BossStage } from '../ui/BossStage'
+import { trophyImage } from '../ui/bossCanvas'
 import { QuestRow } from '../ui/QuestRow'
 
 export function SeasonPage({ settings: s }: { settings: Settings }) {
@@ -22,7 +23,7 @@ export function SeasonPage({ settings: s }: { settings: Settings }) {
   const upcoming = SEASONS[(info.index + 1) % SEASONS.length]
 
   return (
-    <div className="app" style={{ '--season': info.def.color } as React.CSSProperties}>
+    <div className="app season-page" style={{ '--season': info.def.color } as React.CSSProperties}>
       <header className="header">
         <div>
           <div className="eyebrow" style={{ color: 'var(--season)' }}>Saison · Woche {info.week} von {SEASON.weeks}</div>
@@ -32,19 +33,7 @@ export function SeasonPage({ settings: s }: { settings: Settings }) {
         <button className="icon-btn" aria-label="Zurück zum Dashboard" onClick={() => nav('/')}>✕</button>
       </header>
 
-      <section className="card season-card">
-        <div className="card-row">
-          <span className="eyebrow">Saison-Boss</span>
-          <span className="muted">{info.daysLeft === 0 ? 'Letzter Tag' : `${info.daysLeft} Tage übrig`}</span>
-        </div>
-        <div className="quest-title">{info.def.boss}</div>
-        <div className="bar season" role="progressbar" aria-valuenow={season.hpPercent} aria-valuemin={0} aria-valuemax={100} aria-label="HP des Saison-Bosses">
-          <motion.div initial={{ width: '100%' }} animate={{ width: `${season.hpPercent}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} />
-        </div>
-        <div className="muted" style={{ marginTop: 10 }}>
-          {season.defeated ? 'Besiegt! Alle Stufen dieser Saison gehören dir.' : `Boss-HP: ${season.hpPercent} % · ${fmtInt(season.points)} von ${fmtInt(season.goal)} Punkten`}
-        </div>
-      </section>
+      <BossStage key={info.index} season={season} settings={s} />
 
       <section className="section">
         <h2>Belohnungen</h2>
@@ -113,6 +102,7 @@ export function SeasonPage({ settings: s }: { settings: Settings }) {
               const def = SEASONS[i % SEASONS.length]
               return (
                 <div key={i} className="badge-card on" style={{ '--rarity': def.color } as React.CSSProperties}>
+                  <img src={trophyImage(def.id)} width={112} height={112} alt="" loading="lazy" />
                   <strong>{def.name}</strong>
                   <span className="muted" style={{ fontSize: 13 }}>{def.boss} besiegt · Saison {i + 1}</span>
                 </div>

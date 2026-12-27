@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BOSS_START, QUEST_ADAPTIVE, QUEST_START, RUN_KG_PER_KM, SESSION_FACTORS, weeklyScale } from '../config/balance'
-import { ACHIEVEMENTS } from '../config/achievements'
+import { ACHIEVEMENTS, FAMILIES } from '../config/achievements'
 import { dayNumber } from '../lib/date'
 import { almostThere, emptyMetrics, newlyUnlocked } from './achievements'
 import { rankForLevel } from './level'
@@ -150,5 +150,16 @@ describe('Rangstufen', () => {
     expect(rankForLevel(9)).toMatchObject({ index: 0, title: 'Steinklopfer' })
     expect(rankForLevel(10)).toMatchObject({ index: 1, title: 'Redstone-Tüftler' })
     expect(new Set([1, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((l) => rankForLevel(l).color)).size).toBe(10)
+  })
+})
+
+describe('Abzeichen-Bilder', () => {
+  it('jedes Abzeichen hat ein Bild und steht in einer Reihe', () => {
+    const files = Object.keys(import.meta.glob('../../public/abzeichen/*.webp'))
+    const rows = new Set(FAMILIES.map((f) => f.metric))
+    for (const d of ACHIEVEMENTS) {
+      expect(files.some((f) => f.endsWith(`/${d.id}.webp`)), d.id).toBe(true)
+      expect(!!d.hidden || rows.has(d.metric), d.id).toBe(true)
+    }
   })
 })
