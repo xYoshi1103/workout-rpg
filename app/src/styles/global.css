@@ -1008,12 +1008,12 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .block-stage img.poke { animation: block-jolt 0.45s ease-out; }
 .block-hp { height: 14px; border-radius: 8px; background: #05060f; border: 1px solid #ffffff2a; overflow: hidden; }
 .block-hp i { display: block; height: 100%; transform-origin: left; border-radius: 8px; background: var(--glow); box-shadow: 0 0 12px var(--glow); transition: transform 0.3s; }
-.block-hit { text-align: center; position: fixed; inset: 0; z-index: 45; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 32px; overflow: hidden; background: radial-gradient(70% 45% at 50% 46%, color-mix(in srgb, var(--glow) 26%, #0a0c18), rgba(7, 8, 15, 0.94)); animation: block-in 1.5s both; }
-.block-hit.breaking { animation-duration: 3.2s; }
+.block-hit { text-align: center; position: fixed; inset: 0; z-index: 45; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 32px; overflow: hidden; background: radial-gradient(70% 45% at 50% 46%, color-mix(in srgb, var(--glow) 26%, #0a0c18), rgba(7, 8, 15, 0.94)); animation: block-in 1.9s both; }
+.block-hit.breaking { animation-duration: 3.5s; }
 .block-hit .block-hp { width: 100%; max-width: 300px; }
-.block-hit.hit .block-stage img { animation: block-jolt 0.45s ease-out; }
-.block-hit.breaking.hit .block-stage img { animation: block-charge 0.7s linear both; }
-.block-hit.broken .block-stage img { animation: block-gone 0.35s ease-out forwards; }
+.block-hit.hit .block-body { animation: block-jolt 0.45s ease-out; }
+.block-hit.breaking.hit .block-body { animation: block-charge 0.75s linear both; }
+.block-hit.broken .block-body { animation: block-gone 0.35s ease-out forwards; }
 .block-hit.broken::after { content: ''; position: absolute; inset: 0; background: #e8fdff; animation: block-flash 0.7s ease-out forwards; }
 .block-title { min-height: 34px; font: 700 28px var(--font-head); text-shadow: 0 0 22px var(--glow); }
 .block-lines { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; font: 700 19px var(--font-head); }
@@ -1023,7 +1023,7 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 @keyframes block-gone { from { transform: scale(1.18); filter: brightness(3); } to { transform: scale(1.7); opacity: 0; filter: brightness(4); } }
 @keyframes block-flash { from { opacity: 0.95; } to { opacity: 0; } }
 .reduce-motion .block-hit, .reduce-motion .block-hit img, .reduce-motion .block-hit::after { animation: none; }
-.reduce-motion .block-hit.broken .block-stage img { opacity: 0.35; }
+.reduce-motion .block-hit.broken .block-body { opacity: 0.35; }
 .reduce-motion .block-hit.broken::after { display: none; }
 .block-strip { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
 .block-strip img { width: 46px; height: 46px; flex: none; animation: block-jolt 0.45s ease-out; }
@@ -1031,3 +1031,23 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .block-strip b { color: var(--text); }
 .block-strip .block-hp { height: 8px; }
 .reduce-motion .block-strip img { animation: none; }
+/* Spitzhacke: ausholen, zuschlagen, abprallen. Gedreht wird um den Knauf, die Spitze trifft bei HIT. */
+.block-stage img.block-pick { position: absolute; left: 60%; top: -12%; width: 57%; height: 57%; transform-origin: 74% 86%; pointer-events: none; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55)); animation: block-swing 0.43s both; }
+.block-hit.hit img.block-pick { animation: block-recoil 1s ease-out both; }
+.block-hit.breaking.hit img.block-pick, .block-hit.broken img.block-pick { animation: block-away 0.4s ease-in both; }
+.block-flare { position: absolute; left: 62%; top: 38%; width: 0; height: 0; pointer-events: none; }
+.block-flare::before, .block-flare::after { content: ''; position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; opacity: 0; }
+.block-flare::before { background: #fff; clip-path: polygon(50% 0, 56% 41%, 85% 15%, 60% 45%, 100% 50%, 60% 56%, 82% 84%, 55% 60%, 50% 100%, 44% 60%, 17% 83%, 41% 55%, 0 50%, 40% 44%, 16% 17%, 44% 40%); }
+.block-flare::after { border: 4px solid var(--glow); box-shadow: 0 0 18px var(--glow), inset 0 0 18px var(--glow); }
+.block-hit.hit .block-flare::before { animation: block-spark 0.32s ease-out both; }
+.block-hit.hit .block-flare::after { animation: block-ring 0.55s ease-out both; }
+.block-hit.hit .block-stage { animation: block-quake 0.34s linear; }
+@keyframes block-swing { 0% { transform: rotate(10deg) scale(0.9); opacity: 0; } 25% { opacity: 1; } 62% { transform: rotate(48deg) scale(1.08); animation-timing-function: cubic-bezier(0.7, 0, 1, 0.5); } 100% { transform: rotate(-28deg); } }
+@keyframes block-recoil { 0% { transform: rotate(-28deg); } 14% { transform: rotate(-8deg); } 28% { transform: rotate(-22deg); } 44%, 70% { transform: rotate(-14deg); opacity: 1; } 100% { transform: rotate(8deg); opacity: 0; } }
+@keyframes block-away { from { transform: rotate(-28deg); opacity: 1; } to { transform: translate(30%, -30%) rotate(60deg); opacity: 0; } }
+@keyframes block-spark { from { transform: scale(0.2) rotate(0); opacity: 1; } 40% { transform: scale(1.1) rotate(14deg); opacity: 1; } to { transform: scale(1.35) rotate(24deg); opacity: 0; } }
+@keyframes block-ring { from { transform: scale(0.15); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes block-quake { 0% { transform: translate(-9px, 6px); } 20% { transform: translate(8px, -5px); } 40% { transform: translate(-6px, 3px); } 60% { transform: translate(4px, -2px); } 80% { transform: translate(-2px, 1px); } 100% { transform: none; } }
+.reduce-motion .block-hit .block-stage, .reduce-motion .block-hit img.block-pick { animation: none; }
+.reduce-motion .block-hit img.block-pick { transform: rotate(-28deg); }
+.reduce-motion .block-flare { display: none; }

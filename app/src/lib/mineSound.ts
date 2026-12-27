@@ -5,7 +5,7 @@ import { audio } from './sound'
  * vorbereitet. So können beim Verkauf viele Münzen gleichzeitig klingen, ohne dass das Handy ruckelt.
  */
 type Coin = 'coin0' | 'coin1' | 'coin2' | 'coin3' | 'coin4' | 'coin5' | 'coin6' | 'coin7'
-type Kind = Coin | 'pour' | 'pick' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal' | 'smelt' | 'charge' | 'riser' | 'open0' | 'open1' | 'open2' | 'open3'
+type Kind = Coin | 'pour' | 'pick' | 'vein' | 'anvil' | 'deep' | 'creak' | 'reveal' | 'smelt' | 'charge' | 'riser' | 'open0' | 'open1' | 'open2' | 'open3' | 'strike' | 'shatter'
 
 const TAU = Math.PI * 2
 const RATE = 44100
@@ -214,6 +214,31 @@ function glitter(o: Float32Array, at: number, len: number, n: number, amp: numbe
 }
 
 Object.assign(RENDER, {
+  // Spitzhacke auf den Riesenblock: harter Anriss, Wucht im Bauch, Stahl und nachrieselnder Stein
+  strike: [1.1, (o) => {
+    noise(o, 0, 0.004, 2.4, 12000, 1800) // Anriss
+    noise(o, 0, 0.035, 1.5, 3400, 180) // Stein bricht
+    thump(o, 0, 160, 42, 1.25, 0.13)
+    thump(o, 0, 320, 110, 0.5, 0.04)
+    tones(o, [[913, 0.16, 0.09], [1531, 0.13, 0.07], [2383, 0.1, 0.055], [3697, 0.06, 0.035]]) // Stahl
+    for (let i = 0; i < 22; i++) {
+      const p = i / 22
+      noise(o, 0.05 + p * 0.5 + rnd(0, 0.04), rnd(0.002, 0.012), rnd(0.25, 0.8) * (1 - p), rnd(1600, 5200), rnd(200, 900)) // Brocken
+    }
+    thump(o, 0.11, 90, 50, 0.3, 0.07)
+  }],
+  // Der Block zerspringt: Explosion, Geröll und Kristallklirren
+  shatter: [3, (o) => {
+    boom(o, 0, 1.5, 0.45, 0.45)
+    noise(o, 0, 0.05, 2, 9000, 300)
+    for (let i = 0; i < 60; i++) {
+      const p = i / 60
+      noise(o, 0.04 + p ** 1.4 * 1.5 + rnd(0, 0.05), rnd(0.003, 0.025), rnd(0.3, 1) * (1 - p * 0.8), rnd(1200, 6000), rnd(150, 900))
+      if (i % 4 === 0) thump(o, 0.1 + p * 1.1, rnd(110, 190), 48, 0.35 * (1 - p), 0.05)
+    }
+    for (let i = 0; i < 16; i++) bell(o, 0.03 + rnd(0, 0.5), rnd(2200, 5200), rnd(0.03, 0.08), rnd(0.08, 0.25))
+    glitter(o, 0.35, 1.3, 18, 0.1)
+  }],
   // Erz im Ofen: Zischen, Knistern und ein warmer Ton, wenn der Barren fertig ist
   smelt: [1.1, (o) => {
     noise(o, 0, 0.16, 0.5, 7000, 2200)
@@ -290,7 +315,7 @@ function buffer(c: AudioContext, kind: Kind): AudioBuffer {
     const data = b.getChannelData(0)
     draw(data)
     // Große Einschläge weich begrenzen: laut und voll, aber ohne Kratzen
-    if (kind === 'charge' || kind.startsWith('open')) for (let i = 0; i < data.length; i++) data[i] = 1.15 * Math.tanh(data[i] / 1.15)
+    if (kind === 'charge' || kind === 'strike' || kind === 'shatter' || kind.startsWith('open')) for (let i = 0; i < data.length; i++) data[i] = 1.15 * Math.tanh(data[i] / 1.15)
     // Ende weich ausblenden, damit nichts knackt
     const fade = Math.min(data.length, 900)
     for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade

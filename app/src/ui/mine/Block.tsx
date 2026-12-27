@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BLOCK, ORES } from '../../config/mine'
 import { blockStage } from '../../game/mine'
-import { mineSound } from '../../lib/mineSound'
+import { mineSound, warm } from '../../lib/mineSound'
 
 const url = (name: string) => `${import.meta.env.BASE_URL}block/${name}.webp`
 const stageImg = (tier: number, stage: number) => url(`o${tier}-${stage}`)
 const shardImg = (tier: number, v: number) => url(`o${tier}-s${v}`)
+const pickImg = (material: number) => `${import.meta.env.BASE_URL}werkzeuge/pick-${material}.webp`
 const glow = (tier: number) => ORES[tier].colors[3]
+/** Hier trifft die Hacke den Block (Anteil der Bühne) */
+const HIT = { x: 0.62, y: 0.38 }
 
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; s: number; r: number; vr: number; img?: HTMLImageElement; c: string }
 
@@ -17,7 +20,7 @@ function useParticles(tier: number) {
   const frame = useRef(0)
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
-  const burst = (n: number, speed: number, shards: number) => {
+  const burst = (n: number, speed: number, shards: number, at = { x: 0.5, y: 0.5 }) => {
     const cv = ref.current
     if (!cv) return
     const d = Math.min(2, window.devicePixelRatio || 1)
@@ -25,7 +28,8 @@ function useParticles(tier: number) {
     cv.height = cv.clientHeight * d
     const g = cv.getContext('2d')
     if (!g) return
-    const x = cv.clientWidth / 2, y = cv.clientHeight / 2
+    // Die Zeichenfläche steht rundum 20 % über die Bühne hinaus
+    const x = cv.clientWidth * (0.2 + at.x) / 1.4, y = cv.clientHeight * (0.2 + at.y) / 1.4
     const images = [0, 1].map((v) => Object.assign(new Image(), { src: shardImg(tier, v) }))
     for (let i = 0; i < n + shards; i++) {
       const a = Math.random() * Math.PI * 2, v = speed * (0.25 + Math.random())
@@ -104,8 +108,13 @@ export function BlockCard({ tier, hits, broken, reduce }: { tier: number; hits: 
 }
 
 /** Kleiner Block, der beim Training immer zu sehen ist. */
-export function BlockStrip({ tier, hits, paused }: { tier: number; hits: number; paused: boolean }) {
+export function BlockStrip({ tier, hits, paused, pick, sound }: { tier: number; hits: number; paused: boolean; pick: number; sound: boolean }) {
   const left = BLOCK.hits - hits
+  // Bilder und Klänge vorab laden, damit der erste Schlag nicht hinterherhinkt
+  useEffect(() => {
+    for (const src of [0, 1, 2, 3].map((n) => stageImg(tier, n)).concat(shardImg(tier, 0), shardImg(tier, 1), pickImg(pick))) new Image().src = src
+  }, [tier, pick])
+  useEffect(() => warm(sound, ['strike', 'shatter']), [sound])
   return (
     <div className="block-strip" style={{ '--glow': glow(tier) } as CSSProperties}>
       <img key={hits} src={stageImg(tier, blockStage(hits))} alt="" />
@@ -117,6 +126,9 @@ export function BlockStrip({ tier, hits, paused }: { tier: number; hits: number;
   )
 }
 
+/** Millisekunden vom Start bis zum Aufschlag, passt zu block-swing im CSS */
+const IMPACT = 430
+
 export interface BlockHitData {
   id: number
   tier: number
@@ -124,6 +136,8 @@ export interface BlockHitData {
   before: number
   after: number
   broke: boolean
+  /** Material der Spitzhacke (0 Holz bis 5 Drachenglas) */
+  pick: number
   title?: string
   lines: string[]
 }
@@ -139,11 +153,19 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
   useEffect(() => {
     const timers: number[] = []
     const at = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms))
-    if (!reduce) {
-      at(260, () => { setPhase('hit'); burst(34, 340, 5) })
-      if (broke) at(950, () => { setPhase('broken'); burst(150, 620, 32); mineSound(sound, 'deep'); mineSound(sound, 'reveal') })
+    // Ton genau beim Aufschlag, nicht beim Tippen
+    const strike = () => {
+      mineSound(sound, 'strike', { rate: 0.93 + Math.random() * 0.14 })
+      if (data.title) mineSound(sound, 'vein')
     }
-    at(broke ? 3200 : 1500, () => done.current())
+    if (reduce) {
+      strike()
+      if (broke) mineSound(sound, 'shatter')
+    } else {
+      at(IMPACT, () => { setPhase('hit'); strike(); burst(40, 380, 7, HIT) })
+      if (broke) at(1180, () => { setPhase('broken'); burst(150, 640, 32); mineSound(sound, 'shatter') })
+    }
+    at(broke ? 3500 : 1900, () => done.current())
     return () => timers.forEach(clearTimeout)
     // Ein Schlag läuft genau einmal ab
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,7 +177,9 @@ export function BlockHit({ data, reduce, sound, onDone }: { data: BlockHitData; 
     <div className={`block-hit ${phase} ${broke ? 'breaking' : ''}`} role="status" style={{ '--glow': glow(tier) } as CSSProperties}>
       <strong className="block-title">{phase === 'broken' ? 'Block zerbrochen!' : data.title ?? ''}</strong>
       <div className="block-stage">
-        <img src={stageImg(tier, stage)} alt="" />
+        <img className="block-body" src={stageImg(tier, stage)} alt="" />
+        <span className="block-flare" />
+        <img className="block-pick" src={pickImg(data.pick)} alt="" />
         <canvas ref={ref} />
       </div>
       {phase !== 'broken' && <HealthBar hits={hits} />}
