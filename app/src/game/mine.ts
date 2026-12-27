@@ -114,7 +114,7 @@ export interface SetHaul {
   vein: boolean
 }
 
-type HaulSet = Pick<SetRecord, 'id' | 'loggedAt' | 'exerciseId' | 'warmup' | 'distanceKm' | 'durationSec' | 'prs'>
+type HaulSet = Pick<SetRecord, 'id' | 'loggedAt' | 'exerciseId' | 'warmup' | 'distanceKm' | 'durationSec' | 'prs' | 'goal'>
 
 /**
  * Ausbeute eines Workouts, Satz für Satz. `sets` in der Reihenfolge des Trainings.
@@ -129,6 +129,7 @@ export function haulOf(
   const endurance = cardioFactor(w)
   const bySet = new Map<number, SetHaul>()
   const veins = new Set<string>()
+  const goals = new Set<string>()
   let used = 0, lifted = 0, minutes = 0
   for (const s of [...sets].sort((a, b) => a.loggedAt - b.loggedAt)) {
     if (s.warmup) continue
@@ -149,13 +150,15 @@ export function haulOf(
     used += eq
     const vein = !!s.prs?.length && !veins.has(s.exerciseId) && veins.size < MINE.maxVeins
     if (vein) veins.add(s.exerciseId)
+    const goal = !km && !!s.goal && !goals.has(s.exerciseId)
+    if (goal) goals.add(s.exerciseId)
     const rnd = seeded(Math.imul((s.id ?? 0) + 1, 2654435761) ^ (s.loggedAt % 4294967296))
     const ores: OreBag = {}
     const parts = km ? Math.max(1, Math.round(eq / MINE.setsPerKm)) : 1
     // Eine Goldader wirkt bei Läufen nur auf einen Kilometer, sonst wäre ein Lauf zehnmal so viel wert wie Kraft
     for (let p = 0; p < parts; p++) {
       const jitter = 1 + (rnd() * 2 - 1) * MINE.jitter
-      const n = Math.max(1, Math.round((MINE.orePerSet * eq * factor * oreMult * jitter * (vein && p === 0 ? MINE.veinMult : 1)) / parts))
+      const n = Math.max(1, Math.round((MINE.orePerSet * eq * factor * oreMult * jitter * ((vein && p === 0 ? MINE.veinMult : 1) + (goal ? MINE.goalBonus : 0))) / parts))
       const ore = pickLayer(depth, rnd)
       ores[ore.id] = (ores[ore.id] ?? 0) + n
       if (furnace && depth >= MINE.layerWeights.length && rnd() < SMELT.coalChance) ores.kohle = (ores.kohle ?? 0) + Math.ceil(n * SMELT.coalShare)

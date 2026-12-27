@@ -9,6 +9,7 @@ import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
 import { recordText } from '../lib/records'
 import { playSound } from '../lib/sound'
+import { TargetIcon } from './GoalHit'
 import { RankBadge } from './RankBadge'
 
 export interface CelebrationData {
@@ -18,6 +19,8 @@ export interface CelebrationData {
   xpBefore: number
   xpAfter: number
   streakDays: number
+  /** Dabei auch das Ziel vom letzten Mal geschafft */
+  goal?: boolean
 }
 
 /** Fünfzackiger Stern für Rekorde und Level-Ups */
@@ -158,6 +161,8 @@ export function Celebration({ data, settings: s, onClose }: { data: CelebrationD
         <div className="celebrate-sub">
           {text ? `${text.label} · ${text.diff}` : rankUp ? rank.blurb : `Du hast Level ${after.level} erreicht`}
         </div>
+
+        {data.goal && <div className="goal-tag big"><TargetIcon size={18} /> Ziel vom letzten Mal geschafft</div>}
 
         <div className="card celebrate-xp">
           <div className="card-row">

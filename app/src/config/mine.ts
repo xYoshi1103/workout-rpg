@@ -15,6 +15,8 @@ export const MINE = {
   jitter: 0.2,
   /** Rekord: Goldader, dieser Satz bringt so viel mehr */
   veinMult: 10,
+  /** Ziel vom letzten Mal geschafft: so viel mehr Erz für diesen Satz, je Übung einmal */
+  goalBonus: 0.5,
   /** Höchstens so viele Goldadern je Workout (je Übung eine) */
   maxVeins: 2,
   /** Jede erfüllte Planwoche erhöht den Verkaufspreis dauerhaft um diesen Anteil */

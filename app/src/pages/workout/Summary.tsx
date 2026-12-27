@@ -27,9 +27,12 @@ import { levelFromXp } from '../../game/level'
 import { CHEST_ORIGIN, CHESTS } from '../../config/engagement'
 import { compareLoad } from '../../game/compare'
 import { bestWeight, goalState } from '../../game/goals'
+import { suggestNext } from '../../game/suggest'
+import { lightWorkoutIds } from '../../db/insights'
+import { TargetIcon } from '../../ui/GoalHit'
 import { masteryOf } from '../../game/mastery'
 import { setVolume, isEndurance } from '../../game/strength'
-import { fmt, fmtInt, formatClock, formatDistance, formatVolume, formatWeight } from '../../lib/format'
+import { fmt, fmtInt, formatClock, formatDistance, formatVolume, formatWeight, stepInKg, toDisplayWeight } from '../../lib/format'
 import { Celebration } from '../../ui/Celebration'
 
 const SOURCE_LABEL: Record<XpSource, string> = {
@@ -94,11 +97,16 @@ export function Summary({ settings: s }: { settings: Settings }) {
     const before = await db.workouts.where('startedAt').below(w.startedAt).reverse().sortBy('startedAt')
     const prev = before.find((x) => x.counted && x.session === w.session)
     const mine = await setsOf(id)
-    const earlier = (await db.sets.toArray()).filter((x) => x.workoutId !== id && x.loggedAt < w.startedAt)
+    const all = await db.sets.toArray()
+    const earlier = all.filter((x) => x.workoutId !== id && x.loggedAt < w.startedAt)
     const upto = [...earlier, ...mine]
     const exIds = [...new Set(mine.filter((x) => !x.warmup).map((x) => x.exerciseId))]
+    // Nur solange es das jüngste Training der Übung ist, und nicht aus einer leichten Woche
+    const light = (await lightWorkoutIds(db)).has(id)
+    const newer = new Set(all.filter((x) => x.workoutId !== id && x.loggedAt >= w.startedAt && !x.warmup).map((x) => x.exerciseId))
     return {
       w,
+      goalIds: light ? [] : exIds.filter((e) => !newer.has(e)),
       sets: mine,
       chests: await db.chests.where('workoutId').equals(id).toArray(),
       levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier), to: masteryOf(e, upto) })).filter((m) => m.to.level > m.from.level),
@@ -118,8 +126,28 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }, [id])
   if (!data) return null
 
-  const { w, sets, log, prev, profile, quests, badges, finds, gains, chests, levelUps, goalHits, haul } = data
+  const { w, sets, log, prev, profile, quests, badges, finds, gains, chests, levelUps, goalHits, haul, goalIds } = data
   const now = totals(w, sets)
+  const nextGoals = goalIds.flatMap((e) => {
+    const x = getExercise(e)
+    const mine = sets.filter((y) => y.exerciseId === e && !y.warmup)
+    const next = suggestNext(mine, x.type, s.goal, stepInKg(x.stepKg, s.weightUnit), x.timed)
+    if (!next) return []
+    const top = Math.max(...mine.map((y) => y.weightKg))
+    const reps = mine.filter((y) => y.weightKg === top).map((y) => y.reps)
+    const more = next.reps - Math.min(...reps)
+    const plain = next.weightKg === 0
+    return [{
+      e, name: x.name, kind: next.kind,
+      today: `${plain ? '' : `${x.bodyKg ? '+' : ''}${formatWeight(top, s.weightUnit)} · `}${reps.slice(0, 5).join(' ')}${x.timed ? ' s' : plain ? ' Wdh.' : ''}`,
+      value: plain ? String(next.reps) : `${x.bodyKg ? '+' : ''}${fmt(toDisplayWeight(next.weightKg, s.weightUnit))}`,
+      unit: plain ? (x.timed ? 's' : 'Wdh.') : `${s.weightUnit} × ${next.reps}${x.timed ? ' s' : ''}`,
+      chip: next.kind === 'more-weight' ? 'Mehr Gewicht'
+        : next.kind === 'more-reps' && more > 0 ? `${more} ${x.timed ? 'Sekunden' : more === 1 ? 'Wiederholung' : 'Wiederholungen'} mehr`
+        : next.kind === 'less-weight' ? 'Etwas leichter, dafür sauber' : 'Niveau halten',
+    }]
+  })
+  const goalsDone = new Set(sets.filter((x) => x.goal).map((x) => x.exerciseId)).size
   const xpToday = log.reduce((a, e) => a + e.amount, 0)
   const bySource = (Object.keys(SOURCE_LABEL) as XpSource[])
     .map((k) => ({ k, xp: log.filter((e) => e.source === k).reduce((a, e) => a + e.amount, 0) }))
@@ -187,6 +215,21 @@ export function Summary({ settings: s }: { settings: Settings }) {
         <div className="preview">Riesenblock zerbrochen! Extra dabei: {Object.entries(haul.block).map(([id, n]) => `${formatMoney(n)} ${ORE_BY_ID[id]?.name}`).join(', ')}.</div>
       )}
       {!haul && w.counted && <div className="preview">Das war mehr als dein Wochenplan. Dafür gibt es nur bei Cardio Erz. Erholung bringt dich weiter.</div>}
+
+      {nextGoals.length > 0 && (
+        <section className="next-goals" aria-label="Dein Ziel fürs nächste Mal">
+          <h2>Dein Ziel fürs nächste Mal</h2>
+          {goalsDone > 0 && <p className="goals-done"><TargetIcon size={18} /> Heute {goalsDone === 1 ? 'ein Ziel' : `${goalsDone} Ziele`} geschafft</p>}
+          {nextGoals.map((g, i) => (
+            <motion.div key={g.e} className={`next-goal ${g.kind}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.07 }}>
+              <span className="who"><strong>{g.name}</strong><small>Heute {g.today}</small></span>
+              <span className="new"><b className="num">{g.value}</b> <small>{g.unit}</small></span>
+              <span className="next-how">{g.chip}</span>
+            </motion.div>
+          ))}
+          <p className="muted">Kein guter Tag? Kein Problem, dann passt sich das Ziel an.</p>
+        </section>
+      )}
 
       <motion.section className="card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <div className="card-row">

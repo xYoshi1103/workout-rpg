@@ -25,7 +25,7 @@ export function PlateRow({ exerciseId, total, settings: s }: { exerciseId: strin
     ? `Leichter als die Stange (${fmt(bar)} ${unit})`
     : !load.plates.length
       ? load.rest ? `Nur die Stange, ${fmt(load.rest)} ${unit} fehlen` : 'Nur die Stange'
-      : `Pro Seite: ${load.plates.map(fmt).join(' + ')}`
+      : `Pro Seite: ${load.plates.map((p) => p.toLocaleString('de-DE', { maximumFractionDigits: 2 })).join(' + ')}`
   return (
     <>
       <button type="button" className="plates" onClick={() => setOpen(true)} aria-label={`${text}. Stange ${fmt(bar)} ${unit}, ändern`}>

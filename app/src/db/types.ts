@@ -152,6 +152,8 @@ export interface SetRecord {
   /** Wiederholungen im Tank (0 = bis ans Versagen, 4 = vier oder mehr). Optional. */
   rir?: number
   prs?: PrType[]
+  /** Mit diesem Satz wurde das Ziel vom letzten Mal geschafft (höchstens einer je Übung und Workout) */
+  goal?: true
 }
 
 export type XpSource = 'set' | 'pr' | 'streak' | 'comeback' | 'workout' | 'quest'

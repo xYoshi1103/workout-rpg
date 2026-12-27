@@ -18,6 +18,9 @@ export function BarChart(props: { data: BarDatum[]; color: string; summary: stri
   const slot = (W - PAD.l - PAD.r) / Math.max(1, data.length)
   const bw = Math.min(26, slot * 0.66)
   const base = H - PAD.b
+  // Der Höchstwert bekommt nur eine Zahl, wenn sie nicht mit der letzten zusammenstößt
+  const best = data.findIndex((d) => d.value === max)
+  const labelBest = (data.length - 1 - best) * slot >= 90
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={props.summary} className="chart">
       <line x1={PAD.l} x2={W - PAD.r} y1={base} y2={base} stroke="var(--line)" />
@@ -39,7 +42,7 @@ export function BarChart(props: { data: BarDatum[]; color: string; summary: stri
             {(i === 0 || i === data.length - 1 || data.length <= 8) && (
               <text x={x + bw / 2} y={H - 6} textAnchor="middle" className="chart-label">{d.label}</text>
             )}
-            {d.value > 0 && (i === data.length - 1 || d.value === max) && (
+            {d.value > 0 && (i === data.length - 1 || (i === best && labelBest)) && (
               <text x={i === data.length - 1 && data.length > 4 ? W - 2 : x + bw / 2} y={base - h - 4} textAnchor={i === data.length - 1 && data.length > 4 ? 'end' : 'middle'} className="chart-value">{format(d.value)}</text>
             )}
           </g>

@@ -7,7 +7,7 @@ import { BodyFigure } from '../../ui/BodyFigure'
 import { bodyMap } from '../../game/bodyMap'
 import { AUTOREG, CARDIO_MIN_PER_KM, DELOAD, PROGRESSION, RUN_KG_PER_KM } from '../../config/balance'
 import { db } from '../../db/db'
-import { BLOCK, ORE_BY_ID } from '../../config/mine'
+import { BLOCK, MINE, ORE_BY_ID, ORES } from '../../config/mine'
 import { bestRecords } from '../../game/celebrate'
 import type { PersonalRecord } from '../../game/pr'
 import { useStock } from '../../db/mine'
@@ -34,12 +34,14 @@ import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
 import { levelFromXp } from '../../game/level'
 import { epley1RM, isEndurance, machineKm, paceSecPerKm, setVolume } from '../../game/strength'
 import { detectStall, suggestNext } from '../../game/suggest'
+import { gained, meetsGoal, trail, type GoalTarget } from '../../game/nextGoal'
 import {
   displayToKm, formatClock, formatPace, formatVolume, formatWeight, fromDisplayWeight, fmt, kmToDisplay,
   stepInKg, toDisplayWeight, weightStepDisplay,
 } from '../../lib/format'
 import { buzz } from '../../lib/haptics'
 import { Celebration, type CelebrationData } from '../../ui/Celebration'
+import { GoalHit, TargetIcon, type GoalHitData } from '../../ui/GoalHit'
 import { Sheet } from '../../ui/Sheet'
 import { Stepper } from '../../ui/controls'
 import { SETPLAN } from '../../config/muscles'
@@ -63,6 +65,7 @@ interface PendingSet {
   xp: number
   xpBefore: number
   xpAfter: number
+  goal?: GoalHitData
 }
 
 /** Je Workout die Sätze der laufenden Übung. Außerhalb der Ansicht, damit ein Seitenwechsel nichts verschluckt. */
@@ -73,7 +76,7 @@ const DOUBLE_TAP_MS = 500
 
 const SUGGEST_NOTE = {
   'more-weight': 'Zeit für mehr Gewicht',
-  'more-reps': 'Ziel für heute',
+  'more-reps': 'Mehr Wiederholungen als letztes Mal',
   hold: 'Letztes Mal war es am Limit, halte das Niveau',
   'less-weight': 'Etwas leichter, saubere Wiederholungen zuerst',
 } as const
@@ -183,6 +186,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [flash, setFlash] = useState(0)
   const [fly, setFly] = useState<{ id: number; text: string } | null>(null)
   const [party, setParty] = useState<CelebrationData | null>(null)
+  /** Ziel vom letzten Mal für die gezeigte Übung */
+  const [target, setTarget] = useState<(GoalTarget & { id: string }) | null>(null)
+  const [goalHit, setGoalHit] = useState<GoalHitData | null>(null)
   /** Hiebe auf den kleinen Block oben */
   const [strike, setStrike] = useState(0)
   /** Workout wird beendet, sobald die letzte Feier vorbei ist */
@@ -225,6 +231,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (!exId) return
     const e = getExercise(exId)
     let alive = true
+    setTarget(null)
     void Promise.all([getExerciseHistory(exId), lightWorkoutIds(db), db.sets.where('workoutId').equals(wid).toArray()]).then(([all, light, here]) => {
       if (!alive) return
       setLightIds(light)
@@ -250,12 +257,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       const adj = current.length && latest ? nextAfter(exId, latest) : null
       setAdjust(adj)
       const lightGoal = lightNow ? deloadTarget(previous, e.stepKg, DELOAD.suggestedLoad) : null
+      setTarget(next && !lightGoal ? { id: exId, weightKg: next.weightKg, reps: next.reps } : null)
       const start = current.length ? (adj && adj !== 'ask' ? adj : latest) : (lightGoal ?? next ?? latest)
       setHint(
         lightGoal
           ? `Leichte Woche: ${setText(lightGoal, exId)} · etwa ${Math.round(DELOAD.suggestedLoad * 100)} % deines letzten Gewichts, saubere Technik`
           : next
-            ? `Vorschlag: ${setText(next, exId)} · ${SUGGEST_NOTE[next.kind]}`
+            ? SUGGEST_NOTE[next.kind]
             : null,
       )
       const w0 = start?.weightKg ?? e.startKg
@@ -351,13 +359,16 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     setWarmup(!!nextWarm)
     setExtraFor(null)
     setLater(null)
-    const r = await logSet(entry)
+    // Ziel vom letzten Mal: zählt je Übung und Workout einmal
+    const reached = !isRun && !warmup && target?.id === ex.id && !exSets.some((x) => x.goal) && meetsGoal({ weightKg, reps }, target)
+    const done = reached ? { ...entry, goal: true as const } : entry
+    const r = await logSet(done)
     if (damage > 0) {
       setHit({ id: r.setId, text: formatWeight(damage, s.weightUnit) })
       setTimeout(() => setHit((h) => (h?.id === r.setId ? null : h)), 1200)
     }
     // Derselbe feste Zufall wie bei der Abrechnung: was hier gezeigt wird, liegt nachher auch im Lager
-    const logged: SetRecord = { ...entry, id: r.setId, loggedAt: r.loggedAt, prs: r.prs.map((p) => p.type) }
+    const logged: SetRecord = { ...done, id: r.setId, loggedAt: r.loggedAt, prs: r.prs.map((p) => p.type) }
     const grown = haulOf(workout, [...sets, logged], stock?.oreMult ?? 1, stock?.mine.depth ?? 0, stock?.furnace)
     const found = grown.bySet.get(r.setId)
     if (found) setStrike((n) => n + 1)
@@ -366,10 +377,26 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     group.sets.push({
       setId: r.setId, hits: grown.hits - haul.hits, ores: found?.ores ?? {}, vein: !!found?.vein,
       prs: r.prs, bigMoment: r.bigMoment, xp: r.xp.total, xpBefore: r.xpBefore, xpAfter: r.xpAfter,
+      ...(reached ? { goal: goalData(ex, logged) } : {}),
     })
     pending.set(wid, group)
     // Gefeiert wird erst, wenn die Übung geschafft ist
     if (!entry.warmup && sets.filter((x) => x.exerciseId === ex.id && !x.warmup).length + 1 >= setGoalOf(workout, ex.id)) celebrate(grown.hits)
+  }
+
+  const goalData = (e: Exercise, set: SetRecord): GoalHitData => {
+    const past = trail((history ?? []).filter((x) => !lightIds.has(x.workoutId)), wid, 2)
+    const more = gained(set, past[past.length - 1])
+    const day = (at: number) => new Date(at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
+    const short = (x: SetRecord) => (x.weightKg > 0 ? `${fmt(toDisplayWeight(x.weightKg, s.weightUnit))} × ${x.reps}` : e.timed ? `${x.reps} s` : `${x.reps}`)
+    return {
+      id: set.id!, exercise: e.name, value: setText(set, e.id), bonus: MINE.goalBonus,
+      note: !more ? 'Niveau gehalten'
+        : 'weightKg' in more ? `${formatWeight(more.weightKg, s.weightUnit)} mehr als letztes Mal`
+        : `${more.reps} ${e.timed ? (more.reps === 1 ? 'Sekunde' : 'Sekunden') : more.reps === 1 ? 'Wiederholung' : 'Wiederholungen'} mehr als letztes Mal`,
+      steps: [...past.map((x) => ({ text: short(x), day: day(x.loggedAt) })), { text: short(set), day: 'Heute' }],
+      ore: mineFactor(workout) > 0 && stock ? ORES[stock.mine.depth].id : undefined,
+    }
   }
 
   /** Alles Gesammelte auf einmal: erst die Hiebe auf den Block, danach Rekorde und Level-Up. */
@@ -404,11 +431,16 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       shown = true
     }
     const record = all.some((x) => x.bigMoment)
+    const goal = all.find((x) => x.goal)?.goal
     if (record || levelFromXp(xpAfter).level > levelFromXp(xpBefore).level) {
       setParty({
         record: record ? { exercise: e.name, prs: bestRecords(all.map((x) => x.prs)), timed: e.timed } : undefined,
-        xpGained: xp, xpBefore, xpAfter, streakDays: streak?.days ?? 0,
+        xpGained: xp, xpBefore, xpAfter, streakDays: streak?.days ?? 0, goal: !!goal,
       })
+      shown = true
+    } else if (goal) {
+      // Bei einem Rekord steht das Ziel mit im Rekord-Bild, zwei Feiern hintereinander wären zu viel
+      setGoalHit(goal)
       shown = true
     }
     return shown
@@ -431,7 +463,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const onFinish = async () => {
     setConfirmEnd(false)
     // Steht noch eine Feier aus, kommt die zuerst
-    if (block || party || celebrate(haul.hits)) return setLeaving(true)
+    if (block || party || goalHit || celebrate(haul.hits)) return setLeaving(true)
     await finish()
   }
 
@@ -446,9 +478,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   }
 
   useEffect(() => {
-    if (leaving && !block && !party) void finish()
+    if (leaving && !block && !party && !goalHit) void finish()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leaving, block, party])
+  }, [leaving, block, party, goalHit])
 
   const elapsed = (now - workout.startedAt) / 1000
   const doneSets = (id: string) => sets.filter((x) => x.exerciseId === id && !x.warmup).length
@@ -514,6 +546,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const firstRow = Math.max(0, Math.min(doneHere - 1, rowCount - 4))
   const doneRows = exSets.filter((x) => !x.warmup)
   const figure = bodyMap(exId ? [exId] : [])
+  /** Das Ziel steht in der Zeile, bis der erste Arbeitssatz gemacht ist */
+  const showGoal = !!target && target.id === exId && noWork && !warmup && !isRun
 
   const mined = saleLines(haul.ores, stock?.mult ?? 1, stock?.furnace).reverse()
   const minedValue = mined.reduce((a, l) => a + l.value, 0)
@@ -575,10 +609,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                 <span key={k} className={`wk-row ${x ? 'ok' : now && !warmup ? 'on' : ''}`}>
                   <b>{k + 1}</b>
                   <span>
-                    {x ? chipText(x) : now && !warmup ? 'Jetzt dran' : now && workTarget && !isRun ? `Danach ${setText(workTarget, ex.id)}` : 'Geplant'}
+                    {x ? <>{chipText(x)}{x.goal && <span className="goal-tag"><TargetIcon size={14} /> Ziel</span>}</> : now && showGoal && ex ? <span className="goal-now"><TargetIcon size={18} /> Ziel {setText(target, ex.id)}</span> : now && !warmup ? 'Jetzt dran' : now && workTarget && !isRun ? `Danach ${setText(workTarget, ex.id)}` : 'Geplant'}
                     {now && nowNote && <small className="pull">{nowNote}</small>}
                   </span>
                   {x && <motion.span className="wk-tick" initial={k === doneHere - 1 ? { scale: 0 } : false} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 18 }}>✓</motion.span>}
+                  {now && showGoal && stock && mineFactor(workout) > 0 && <span className="goal-ore num"><OreIcon id={ORES[stock.mine.depth].id} size={24} glow={false} />+{Math.round(MINE.goalBonus * 100)} %</span>}
                 </span>
               )
             })}
@@ -713,6 +748,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
 
       <AnimatePresence>
         {party && !block && <Celebration data={party} settings={s} onClose={() => setParty(null)} />}
+        {goalHit && !block && !party && <GoalHit key={goalHit.id} data={goalHit} settings={s} onClose={() => setGoalHit(null)} />}
       </AnimatePresence>
 
       <ExercisePicker
