@@ -171,7 +171,7 @@ export const RANKS: ReadonlyArray<{ fromLevel: number; title: string; color: str
 ]
 
 /** Nach so vielen Tagen ohne Backup erinnert die App (sobald es Daten gibt). */
-export const BACKUP_REMINDER_DAYS = 14
+export const BACKUP_REMINDER_DAYS = 28
 
 /** Startwerte für Quests/Boss (die ersten 2 Wochen, bevor adaptiv gerechnet wird). */
 export const QUEST_START = {

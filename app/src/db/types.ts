@@ -51,6 +51,8 @@ export interface Profile {
   seenMonth?: number
   /** Deload-Hinweis ist bis zu diesem Tag (Tageszahl) ausgeblendet */
   deloadSnoozeDay?: number
+  /** Sicherungs-Hinweis auf der Startseite ist bis zu diesem Tag ausgeblendet */
+  backupSnoozeDay?: number
   /** Leichte Wochen (Tageszahlen, inklusive). Ihre Einheiten zählen nicht für Vorschläge. */
   deloads?: Array<{ from: number; to: number; run?: number }>
   /** Höchstes je erreichtes Level (bleibt nach Prestige) */

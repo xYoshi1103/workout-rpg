@@ -1,8 +1,10 @@
 import { motion } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
-import { DELOAD } from '../config/balance'
+import { BACKUP_REMINDER_DAYS, DELOAD } from '../config/balance'
 import { db } from '../db/db'
+import { backupDue } from '../db/backup'
+import { downloadBackup } from '../ui/DataSection'
 import { useChests } from '../db/engagement'
 import { useQuestSnapshot } from '../db/history'
 import { endDeload, snoozeDeload, startDeload, useDeload, useDeloadWeek } from '../db/insights'
@@ -12,7 +14,7 @@ import { CoinIcon } from '../ui/mine/Icons'
 import { OreIcon } from '../ui/mine/OreIcon'
 import { useSale } from '../ui/mine/useSale'
 import { useRewardState } from '../db/settings'
-import { useActiveWorkout, useStreak, useToday } from '../db/workouts'
+import { useActiveWorkout, useStreak, useToday, useWorkoutCount } from '../db/workouts'
 import type { Profile, Settings } from '../db/types'
 import { levelFromXp, rankForLevel } from '../game/level'
 import { bodyMap } from '../game/bodyMap'
@@ -81,6 +83,9 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
     return new Set(days.filter((d) => d >= from && d < from + 7).map((d) => d - from))
   }, [dayNo])
   const plans = usePlans(s)
+  const workoutCount = useWorkoutCount() ?? 0
+  // Nie gesichert: erst fragen, wenn schon etwas zu verlieren ist
+  const backup = backupDue(s.lastBackupAt, workoutCount >= (s.lastBackupAt ? 1 : 3), BACKUP_REMINDER_DAYS) && (profile.backupSnoozeDay ?? 0) <= dayNo
   const heroSession = active?.session ?? today.session
   const heroTitle = heroSession ?? 'Ruhetag'
   const heroItems = plans?.find((p) => p.session === heroSession)?.items ?? []
@@ -115,6 +120,17 @@ export function Dashboard({ settings: s, profile }: { settings: Settings; profil
       <span className="notice-actions">
         <button className="btn-ghost small" onClick={() => void startDeload(db, dayNo)}>Starten</button>
         <button className="btn-ghost small" onClick={() => void snoozeDeload(db, dayNo)}>Später</button>
+      </span>
+    </div>
+  ) : backup ? (
+    <div className="notice cyan" role="status">
+      <span>
+        <strong>Sichere deine Daten</strong>
+        <small>{s.lastBackupAt ? `Die letzte Sicherung ist über ${BACKUP_REMINDER_DAYS / 7} Wochen alt.` : 'Alles liegt nur auf diesem Handy.'} Die Datei landet in deinen Downloads.</small>
+      </span>
+      <span className="notice-actions">
+        <button className="btn-ghost small" onClick={() => void downloadBackup()}>Sichern</button>
+        <button className="btn-ghost small" onClick={() => void db.profile.update('main', { backupSnoozeDay: dayNo + 7 })}>Später</button>
       </span>
     </div>
   ) : streak?.toCatchUp ? (
