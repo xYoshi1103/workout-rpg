@@ -7,8 +7,8 @@ import { useChests } from '../db/engagement'
 import { digDeeper, useStock, useTreasures } from '../db/mine'
 import { updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
-import { useToday, useWeekFull } from '../db/workouts'
-import { heatShare, nextDepth } from '../game/mine'
+import { useActiveWorkout, useToday, useWeekFull, useWorkoutSets } from '../db/workouts'
+import { haulOf, heatShare, hitBlock, nextDepth } from '../game/mine'
 import { formatMoney, fullMoney } from '../game/money'
 import { buzz } from '../lib/haptics'
 import { mineSound } from '../lib/mineSound'
@@ -33,10 +33,14 @@ export function MinePage({ settings: s }: { settings: Settings }) {
   const { sell, show } = useSale(s, today)
   const [pop, setPop] = useState(0)
   const [zoom, setZoom] = useState<string | null>(null)
+  // Sätze aus einem laufenden Workout zählen auf den Block schon mit, gutgeschrieben wird beim Beenden
+  const active = useActiveWorkout()
+  const activeSets = useWorkoutSets(active?.id)
   const busy = useRef(false)
   if (!stock) return null
 
   const { mine, lines, value } = stock
+  const block = hitBlock(mine.blockHits ?? 0, active ? haulOf(active, activeSets, 1, mine.depth).hits : 0)
   const heat = heatShare(lines)
   const deep = nextDepth(mine.depth, mine.money, stock.level)
   const kept = (treasures ?? []).filter((t) => t.state === 'kept').length
@@ -77,7 +81,7 @@ export function MinePage({ settings: s }: { settings: Settings }) {
         </div>
       </section>
 
-      <BlockCard tier={mine.depth} hits={mine.blockHits ?? 0} broken={mine.blocks ?? 0} reduce={s.reduceMotion} />
+      <BlockCard tier={mine.depth} hits={block.hits} broken={(mine.blocks ?? 0) + block.broken} reduce={s.reduceMotion} />
 
       <section className={`card store ${value > 0 ? 'full' : ''}`} aria-label="Lager">
         <div className="card-row"><span className="eyebrow">Im Lager</span>{value > 0 && <span className="store-value num">{formatMoney(value)}</span>}</div>

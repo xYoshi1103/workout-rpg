@@ -1025,3 +1025,9 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .reduce-motion .block-hit, .reduce-motion .block-hit img, .reduce-motion .block-hit::after { animation: none; }
 .reduce-motion .block-hit.broken .block-stage img { opacity: 0.35; }
 .reduce-motion .block-hit.broken::after { display: none; }
+.block-strip { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
+.block-strip img { width: 46px; height: 46px; flex: none; animation: block-jolt 0.45s ease-out; }
+.block-strip > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.block-strip b { color: var(--text); }
+.block-strip .block-hp { height: 8px; }
+.reduce-motion .block-strip img { animation: none; }

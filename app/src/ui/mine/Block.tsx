@@ -103,6 +103,20 @@ export function BlockCard({ tier, hits, broken, reduce }: { tier: number; hits: 
   )
 }
 
+/** Kleiner Block, der beim Training immer zu sehen ist. */
+export function BlockStrip({ tier, hits, paused }: { tier: number; hits: number; paused: boolean }) {
+  const left = BLOCK.hits - hits
+  return (
+    <div className="block-strip" style={{ '--glow': glow(tier) } as CSSProperties}>
+      <img key={hits} src={stageImg(tier, blockStage(hits))} alt="" />
+      <div>
+        <span>{paused ? 'Riesenblock pausiert: mehr als dein Wochenplan' : <>Riesenblock: noch <b>{left}</b> {left === 1 ? 'Satz' : 'Sätze'}</>}</span>
+        <HealthBar hits={hits} />
+      </div>
+    </div>
+  )
+}
+
 export interface BlockHitData {
   id: number
   tier: number

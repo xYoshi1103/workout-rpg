@@ -14,7 +14,7 @@ import { blockReward, haulOf, hitBlock, mineFactor, saleLines, type OreBag } fro
 import { formatMoney } from '../../game/money'
 import { mineSound } from '../../lib/mineSound'
 import { OreIcon } from '../../ui/mine/OreIcon'
-import { BlockHit, type BlockHitData } from '../../ui/mine/Block'
+import { BlockHit, BlockStrip, type BlockHitData } from '../../ui/mine/Block'
 import { lightWorkoutIds } from '../../db/insights'
 import { dayNumber } from '../../lib/date'
 import { deloadTarget, inDeload } from '../../game/deload'
@@ -357,14 +357,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (found && stock) {
       const bonus = blockReward(broke ? now.broken - old.broken : 0, mineFactor(workout), stock.oreMult, stock.mine.depth)
       const gain = (bag: OreBag) => Object.entries(bag).map(([oreId, n]) => `+${formatMoney(n)} ${ORE_BY_ID[oreId]?.name}`)
-      // Beim Rekord-Bildschirm steht das Erz dort, der Block kommt nur dazu, wenn er bricht
-      if ((!r.bigMoment && !leveled) || broke) {
-        setBlock({
-          id: r.setId, tier: stock.mine.depth, before: old.hits, after: now.hits, broke,
-          title: found.vein ? 'Goldader!' : undefined,
-          lines: broke ? [...gain(bonus), 'Liegt nach dem Workout im Lager'] : [...gain(found.ores), `+${r.xp.total} XP`],
-        })
-      }
+      // Nach einem Rekord-Bildschirm kommt der Schlag, sobald der geschlossen ist
+      setBlock({
+        id: r.setId, tier: stock.mine.depth, before: old.hits, after: now.hits, broke,
+        title: found.vein ? 'Goldader!' : undefined,
+        lines: broke ? [...gain(bonus), 'Liegt nach dem Workout im Lager'] : [...gain(found.ores), `+${r.xp.total} XP`],
+      })
     } else if (!r.bigMoment && !leveled && r.xp.total > 0) setFly({ id: r.setId, text: `+${r.xp.total} XP` })
   }
 
@@ -481,6 +479,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           <h1 lang="de" className={(ex?.name.length ?? 0) > 20 ? 'long' : ''}>{ex ? ex.name : 'Noch keine Übung'}</h1>
           {ex && <BodyFigure map={figure} />}
         </div>
+        {stock && <BlockStrip tier={stock.mine.depth} hits={hitBlock(stock.mine.blockHits ?? 0, haul.hits).hits} paused={mineFactor(workout) === 0} />}
       </header>
 
       {workout.comebackMult && workout.comebackMult > 1 && sets.length === 0 && (
