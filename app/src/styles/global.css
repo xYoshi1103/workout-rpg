@@ -113,7 +113,7 @@ h2 { font-size: 22px; }
 .reward { color: var(--lime); font-family: var(--font-head); font-weight: 700; }
 
 /* Stats */
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .stat {
   background: var(--card); border: 1px solid var(--line); border-radius: 20px;
   padding: 14px 4px; text-align: center;
@@ -276,7 +276,7 @@ h2 { font-size: 22px; }
 }
 .rank.locked { opacity: 0.55; }
 .rank.now { border-color: var(--rank); box-shadow: 0 0 24px color-mix(in srgb, var(--rank) 30%, transparent); }
-.badges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .badge-card {
   display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 18px;
   background: var(--card); border: 1.5px solid var(--line);
@@ -297,7 +297,7 @@ h2 { font-size: 22px; }
 .icon-btn.small { width: 44px; height: 44px; flex: none; }
 .icon-btn:disabled { opacity: 0.35; }
 .deload { border-color: var(--orange); }
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tile { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; min-height: 78px; color: var(--text); }
 
 /* Belohnungen */
@@ -445,7 +445,7 @@ h2 { font-size: 22px; }
 .goal-mark.on { background: var(--text); }
 .mastery-card { display: flex; flex-direction: column; gap: 8px; }
 .mastery-level { color: var(--lime); font-weight: 700; font-size: 14px; }
-.gear-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gear-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .gear-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .gear-empty { width: 40px; height: 40px; display: grid; place-items: center; border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); font-weight: 700; }
 .talent { display: flex; align-items: center; gap: 12px; }
@@ -572,7 +572,7 @@ h2 { font-size: 22px; }
 .vol-n { grid-area: v; text-align: right; font-weight: 600; }
 .vol-prev { grid-area: p; font-size: 12px; }
 /* Karten und Truhen */
-.cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .xcard {
   position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 4px; padding: 14px 14px 12px; min-height: 196px;
   border-radius: 20px; border: 2px solid var(--tier);
@@ -605,7 +605,7 @@ h2 { font-size: 22px; }
 .luck { display: grid; gap: 8px; }
 .luck-track { height: 14px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .luck-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--violet), var(--lime)); box-shadow: 0 0 12px rgba(198, 255, 61, 0.45); }
-.standards { display: grid; gap: 4px; }
+.standards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .std-row { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
 .std-level { color: var(--cyan); font-weight: 700; }
 .std-track { height: 8px; border-radius: 999px; background: var(--bg); overflow: hidden; }
@@ -1150,3 +1150,10 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .reduce-motion .goal-rays { animation: none !important; }
 .app:has(.plates) .wk-row small { padding-bottom: 2px; line-height: 1.15; font-size: 12.5px; }
 .app:has(.plates) .wk-row { min-height: 34px; }
+.badge-card { position: relative; min-width: 0; }
+.badge-card strong { font-size: 15px; }
+@media (max-width: 380px) { .badge-card strong { font-size: 14px; letter-spacing: -0.01em; } }
+.standards > *, .standards .card-row { flex-wrap: wrap; min-width: 0; }
+.badge-card strong, .cards-grid strong { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.badge-state { position: absolute; right: 12px; bottom: 12px; font-size: 13px; line-height: 1.4; color: var(--rarity); }
+.cards-grid > * { min-width: 0; }

@@ -73,10 +73,7 @@ export function AchievementsPage({ profile }: { profile: Profile }) {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: Math.min(i * 0.03, 0.3) }}
                   >
-                    <div className="card-row">
-                      <strong>{secret(p) ? '???' : p.def.name}</strong>
-                      <span aria-label={p.unlocked ? 'Freigeschaltet' : 'Gesperrt'}>{p.unlocked ? '★' : '🔒'}</span>
-                    </div>
+                    <strong>{secret(p) ? '???' : p.def.name}</strong>
                     <div className="muted" style={{ fontSize: 13 }}>{secret(p) ? 'Geheimes Abzeichen. Schaltet eine besondere Farbe frei.' : p.def.text}</div>
                     {secret(p) ? null : p.unlocked ? (
                       <div className="muted" style={{ fontSize: 12 }}>
@@ -93,6 +90,7 @@ export function AchievementsPage({ profile }: { profile: Profile }) {
                         </div>
                       </>
                     )}
+                    <span className="badge-state" role="img" aria-label={p.unlocked ? 'Freigeschaltet' : 'Gesperrt'}>{p.unlocked ? '★' : secret(p) ? '🔒' : ''}</span>
                   </motion.div>
                 ))}
               </div>
