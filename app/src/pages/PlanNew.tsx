@@ -1,3 +1,5 @@
+import { SETPLAN } from '../config/muscles'
+import { MinutesSlider } from '../ui/MinutesSlider'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { EXERCISES } from '../config/exercises'
@@ -20,8 +22,8 @@ export function PlanNewPage({ settings: s }: { settings: Settings }) {
   const plans = usePlans(s)
   const [muscles, setMuscles] = useState<MuscleId[]>([])
   const [devices, setDevices] = useState<string[]>([])
-  const [cardioMin, setCardioMin] = useState('10')
-  const [minutes, setMinutes] = useState('45')
+  const [cardioMin, setCardioMin] = useState(10)
+  const [minutes, setMinutes] = useState(45)
   const [perWeek, setPerWeek] = useState('2')
   const [plan, setPlan] = useState<GeneratedPlan | null>(null)
   const [name, setName] = useState('')
@@ -29,7 +31,7 @@ export function PlanNewPage({ settings: s }: { settings: Settings }) {
   const [error, setError] = useState<string | null>(null)
 
   const label = (m: MuscleId) => MUSCLES.find((x) => x.id === m)!.label
-  const mix = () => setPlan(generatePlan({ muscles, minutes: Number(minutes), perWeek: Number(perWeek), goal: s.goal, rest: s.restSeconds, cardio: { ids: devices, minutes: Number(cardioMin) } }, Math.random))
+  const mix = () => setPlan(generatePlan({ muscles, minutes: muscles.length ? Math.min(minutes, SETPLAN.cardioMax) : minutes, perWeek: Number(perWeek), goal: s.goal, rest: s.restSeconds, cardio: { ids: devices, minutes: cardioMin } }, Math.random))
   const create = () => {
     mix()
     setName(planName(muscles, devices.length > 0))
@@ -87,11 +89,14 @@ export function PlanNewPage({ settings: s }: { settings: Settings }) {
               })}
             </div>
             {devices.length > 0 && muscles.length > 0 && (
-              <Choice label="Cardio-Zeit" cols={3} value={cardioMin} onChange={setCardioMin} options={['10', '15', '20'].map((v) => ({ value: v, label: `${v} min` }))} />
+              <>
+                <strong>Cardio-Zeit</strong>
+                <MinutesSlider label="Cardio-Zeit" open value={cardioMin} onChange={setCardioMin} />
+              </>
             )}
           </Section>
           <Section title="Wie viel Zeit hast du?" hint={devices.length ? 'Insgesamt, Cardio ist schon dabei.' : undefined}>
-            <Choice label="Zeit" cols={3} value={minutes} onChange={setMinutes} options={['30', '45', '60'].map((v) => ({ value: v, label: `${v} min` }))} />
+            <MinutesSlider label="Zeit" min={15} open={!muscles.length} value={muscles.length ? Math.min(minutes, SETPLAN.cardioMax) : minutes} onChange={setMinutes} />
           </Section>
           {muscles.length > 0 && <Section title="Wie oft pro Woche?" hint="Öfter heißt: weniger Sätze pro Einheit nötig.">
             <Choice label="Häufigkeit" cols={3} value={perWeek} onChange={setPerWeek} options={['1', '2', '3'].map((v) => ({ value: v, label: `${v}-mal` }))} />

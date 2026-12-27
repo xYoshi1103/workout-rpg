@@ -3,18 +3,20 @@ import { getExercise } from '../config/exercises'
 import { SETPLAN } from '../config/muscles'
 import type { Settings } from '../db/types'
 import { addUnique, moveItem, removeAt, replaceAt } from '../game/library'
-import { fallbackSets, isCardio, minutesOf, planMinutes, type PlanItem } from '../game/setplan'
+import { fallbackSets, isCardio, isOpen, minutesOf, planMinutes, type PlanItem } from '../game/setplan'
 import { ExercisePicker } from '../pages/workout/ExercisePicker'
 import { Stepper } from './controls'
+import { MinutesSlider } from './MinutesSlider'
 import { Sheet } from './Sheet'
 
 const setsText = (n: number) => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`
 /** "4 Sätze" oder bei Cardio "15 min" */
-export const amountText = (x: PlanItem) => (isCardio(x.id) ? `${minutesOf(x)} min` : setsText(x.sets))
+export const amountText = (x: PlanItem) => (isOpen(x) ? 'offen' : isCardio(x.id) ? `${minutesOf(x)} min` : setsText(x.sets))
 /** "14 Sätze · etwa 45 min" */
 export const planSummary = (items: readonly PlanItem[], s: Settings) => {
   const sets = items.reduce((a, x) => a + (isCardio(x.id) ? 0 : x.sets), 0)
-  return `${sets ? `${setsText(sets)} · ` : ''}etwa ${planMinutes(items, s.restSeconds)} min`
+  const time = items.some(isOpen) ? 'Cardio offen' : `etwa ${planMinutes(items, s.restSeconds)} min`
+  return `${sets ? `${setsText(sets)} · ` : ''}${time}`
 }
 
 /** Übungsliste mit Sätzen. Antippen öffnet alles zum Ändern. */
@@ -47,7 +49,7 @@ export function PlanEditor({ items, settings: s, onChange }: { items: PlanItem[]
         {cur && (
           <>
             {isCardio(cur.id) ? (
-              <Stepper label="Minuten" value={minutesOf(cur)} step={5} min={SETPLAN.cardioMin} max={SETPLAN.cardioMax} format={String} onChange={(n) => onChange(items.map((x) => (x.id === cur.id ? { ...x, min: n } : x)))} />
+              <MinutesSlider label="Minuten" open value={minutesOf(cur)} onChange={(n) => onChange(items.map((x) => (x.id === cur.id ? { ...x, min: n } : x)))} />
             ) : (
             <Stepper label="Sätze" value={cur.sets} step={1} min={1} max={SETPLAN.handMax} format={String} onChange={(n) => onChange(items.map((x) => (x.id === cur.id ? { ...x, sets: n } : x)))} />
             )}

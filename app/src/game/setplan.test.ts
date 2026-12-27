@@ -105,6 +105,12 @@ describe('Plan-Generator', () => {
     expect(only).toEqual({ items: [{ id: 'crosstrainer', sets: 1, min: 30 }], missing: [] })
     expect(planMinutes(only.items, rest)).toBe(30)
   })
+  it('offenes Cardio bleibt offen und nimmt dem Krafttraining nicht die Zeit', () => {
+    const w = { muscles: ['brust'] as MuscleId[], minutes: 45, perWeek: 2, goal: 'muscle' as const, rest }
+    const g = generatePlan({ ...w, cardio: { ids: ['fahrrad'], minutes: 185 } }, rng(7))
+    expect(g.items[g.items.length - 1]).toMatchObject({ id: 'fahrrad', min: 185 })
+    expect(g.items.length).toBeGreaterThan(1)
+  })
   it('Cardio am Gerät ist so viel wert wie ein gleich langer Lauf', () => {
     const bike = { warmup: false, weightKg: 0, reps: 0, durationSec: 1200 }
     const run = { ...bike, distanceKm: 20 / 6 }

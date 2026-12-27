@@ -45,6 +45,8 @@ export function sessionTarget(m: MuscleId, goal: Goal, perWeek: number): number 
 export const isCardio = (id: string): boolean => getExercise(id).type === 'run'
 /** Geplante Minuten einer Cardio-Übung */
 export const minutesOf = (x: Pick<PlanItem, 'id' | 'min'>): number => x.min ?? (x.id === 'lauf' ? P.runDefault : P.cardioDefault)
+/** Cardio ohne festes Ende */
+export const isOpen = (x: Pick<PlanItem, 'id' | 'min'>): boolean => isCardio(x.id) && minutesOf(x) >= P.cardioOpen
 export const toSets = (items: readonly PlanItem[]): SetMap => Object.fromEntries(items.map((x) => [x.id, x.sets]))
 export const toMinutes = (items: readonly PlanItem[]): SetMap =>
   Object.fromEntries(items.filter((x) => isCardio(x.id) && x.min).map((x) => [x.id, x.min!]))
@@ -159,9 +161,10 @@ export function generatePlan(w: PlanWish, random: () => number): GeneratedPlan {
   const target = (m: MuscleId) => (wanted.has(m) ? Math.min(P.sessionCap, sessionTarget(m, w.goal, w.perWeek) * P.generatorRoom) : 0)
   const devices = w.cardio?.ids ?? []
   const cardioTotal = wanted.size ? w.cardio?.minutes ?? 0 : w.minutes
-  const each = Math.max(P.cardioMin, Math.floor(cardioTotal / (devices.length || 1) / 5) * 5)
+  const open = cardioTotal >= P.cardioOpen
+  const each = open ? P.cardioOpen : Math.max(P.cardioMin, Math.floor(cardioTotal / (devices.length || 1) / 5) * 5)
   const cardio: PlanItem[] = devices.map((id) => ({ id, sets: 1, min: each }))
-  const budget = (w.minutes - P.warmupMin - each * devices.length) * 60
+  const budget = (w.minutes - P.warmupMin - (open ? P.cardioDefault : each) * devices.length) * 60
   const time = (items: readonly PlanItem[]) => items.reduce((a, x) => a + x.sets * setCost(x.id, w.rest), 0)
   const pool = EXERCISES.filter((e) => counts(e.id))
     // Nur Übungen, deren Hauptmuskeln alle gewünscht sind

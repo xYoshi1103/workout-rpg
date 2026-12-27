@@ -46,7 +46,9 @@ export const SETPLAN = {
   cardioMin: 5,
   cardioDefault: 10,
   runDefault: 30,
-  cardioMax: 120,
+  cardioMax: 180,
+  /** Wert für „offen“: ohne festes Ende, steht am Regler hinter dem Maximum */
+  cardioOpen: 185,
 } as const
 
 interface Trains {

@@ -992,3 +992,10 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .rank-badge { flex: none; display: block; }
 .rank.locked .rank-badge { filter: grayscale(0.85); }
 .today-rank .rank-badge { margin: -8px -6px -8px -10px; }
+
+/* Minuten-Schieberegler */
+.minutes { display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.minutes-value { font: 600 34px/1.1 var(--font-head); text-align: center; }
+.minutes-value small { font-size: 15px; color: var(--muted); }
+.minutes input { width: 100%; height: 44px; margin: 0; accent-color: var(--lime); touch-action: pan-y; }
+.minutes-ends { display: flex; justify-content: space-between; font-size: 13px; }

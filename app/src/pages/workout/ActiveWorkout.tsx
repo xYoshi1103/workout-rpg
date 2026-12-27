@@ -1,3 +1,4 @@
+import { MinutesSlider } from '../../ui/MinutesSlider'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -39,7 +40,7 @@ import { Celebration, type CelebrationData } from '../../ui/Celebration'
 import { Sheet } from '../../ui/Sheet'
 import { Stepper } from '../../ui/controls'
 import { SETPLAN } from '../../config/muscles'
-import { minutesOf, nextOpen, postpone } from '../../game/setplan'
+import { isOpen as openCardio, minutesOf, nextOpen, postpone } from '../../game/setplan'
 import { BossBar } from '../../ui/BossBar'
 import { XpBar } from '../../ui/XpBar'
 import { BigStepper } from './BigStepper'
@@ -210,7 +211,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       setAdjust(null)
       if (e.type === 'run') {
         setHint(null)
-        const planned = workout.cardioMin?.[exId]
+        const min = workout.cardioMin?.[exId]
+        // „offen“ gibt keine Zeit vor
+        const planned = min && min < SETPLAN.cardioOpen ? min : undefined
         const pace = latest?.distanceKm && latest.durationSec ? latest.durationSec / latest.distanceKm : CARDIO_MIN_PER_KM * 60
         setDurationSec(planned ? planned * 60 : latest?.durationSec ?? (e.minutesOnly ? SETPLAN.cardioDefault : SETPLAN.runDefault) * 60)
         setDistanceKm(planned ? Math.max(0.5, Math.round((planned * 60 * 2) / pace) / 2) : latest?.distanceKm ?? 5)
@@ -261,7 +264,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     return setText(x, x.exerciseId)
   }
   const goalText = (id: string) => {
-    if (getExercise(id).type === 'run') return `${getExercise(id).minutesOnly ? '' : 'Lauf, '}${minutesOf({ id, min: workout.cardioMin?.[id] })} min`
+    const cardio = { id, min: workout.cardioMin?.[id] }
+    if (getExercise(id).type === 'run') return `${getExercise(id).minutesOnly ? '' : 'Lauf, '}${openCardio(cardio) ? 'offen' : `${minutesOf(cardio)} min`}`
     const n = setGoalOf(workout, id)
     const left = n - sets.filter((x) => x.exerciseId === id && !x.warmup).length
     return left < n ? `Noch ${left} von ${n} Sätzen` : `${n} ${n === 1 ? 'Satz' : 'Sätze'}`
@@ -552,6 +556,9 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                     </>
                   )}
                 </div>
+                {isRun && (
+                  <MinutesSlider label="Zeit schieben" big={false} min={5} value={Math.round(durationSec / 60)} onChange={(m) => setDurationSec(m * 60)} />
+                )}
                 {isRun && !minutesOnly && <div className="dial-foot muted">Pace: <strong style={{ color: 'var(--text)' }}>{formatPace(paceSecPerKm(durationSec, distanceKm), s.distanceUnit)}</strong></div>}
                 {!isRun && !warmup && <EffortPicker value={rir} onChange={setRir} />}
               </div>
