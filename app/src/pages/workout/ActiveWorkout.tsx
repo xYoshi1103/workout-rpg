@@ -28,7 +28,7 @@ import type { Exercise } from '../../config/exercises'
 import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
 import {
   addExerciseToWorkout, dropExercise, reorderWorkout, setGoalOf, setWorkoutGoal, swapExerciseInWorkout, deleteSet, discardWorkout, finishWorkout, getExerciseHistory, lastSessionSets, logSet,
-  useExerciseHistory, useStreak, useToday, useWorkoutSets,
+  useExerciseHistory, useToday, useWorkoutSets,
 } from '../../db/workouts'
 import { ghostDelta, ghostFor, type Ghost } from '../../game/ghost'
 import { levelFromXp } from '../../game/level'
@@ -124,7 +124,6 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const wid = workout.id!
   const sets = useWorkoutSets(wid)
   const profile = useProfile()
-  const streak = useStreak()
   const today = useToday()
   const boss = useQuestSnapshot(today)?.boss
   const stock = useStock(today)
@@ -418,7 +417,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (record || levelFromXp(xpAfter).level > levelFromXp(xpBefore).level) {
       setParty({
         record: record ? { exercise: e.name, prs: bestRecords(all.map((x) => x.prs)), timed: e.timed } : undefined,
-        xpGained: xp, xpBefore, xpAfter, streakDays: streak?.days ?? 0, goal: !!goal,
+        xpBefore, xpAfter, goal: !!goal,
       })
       shown = true
     } else if (goal) {

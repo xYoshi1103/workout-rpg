@@ -457,7 +457,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
         {leveledOnFinish && !levelUpSeen && (
           <Celebration
             settings={s}
-            data={{ xpGained: finish.xpAfter - finish.xpBefore, xpBefore: finish.xpBefore, xpAfter: finish.xpAfter, streakDays: streak?.days ?? 0 }}
+            data={{ xpBefore: finish.xpBefore, xpAfter: finish.xpAfter }}
             onClose={() => {
               setLevelUpSeen(true)
               nav('.', { replace: true, state: null })

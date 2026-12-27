@@ -1,211 +1,164 @@
-import { animate, motion } from 'framer-motion'
-import { useEffect, useMemo, useState } from 'react'
+import { motion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
 import type { Settings } from '../db/types'
 import { useProfile, useRewardState } from '../db/settings'
 import { levelFromXp, rankForLevel } from '../game/level'
+import { levelShow } from '../game/levelShow'
 import { activeEffect, rankRewards } from '../game/rewards'
 import { prRarity, type PersonalRecord } from '../game/pr'
-import { fmtInt } from '../lib/format'
 import { buzz } from '../lib/haptics'
+import { mineSound, warm } from '../lib/mineSound'
 import { recordText } from '../lib/records'
 import { playSound } from '../lib/sound'
+import { RANK_TONES, RECORD_TONE, type Tone } from './crystal'
+import { playCrystalShow, type ShowOptions } from './crystalShow'
 import { TargetIcon } from './GoalHit'
 import { RankBadge } from './RankBadge'
 
 export interface CelebrationData {
   /** Fehlt bei einem reinen Level-Up */
   record?: { exercise: string; prs: PersonalRecord[]; timed?: boolean }
-  xpGained: number
   xpBefore: number
   xpAfter: number
-  streakDays: number
   /** Dabei auch das Ziel vom letzten Mal geschafft */
   goal?: boolean
 }
 
-/** Fünfzackiger Stern für Rekorde und Level-Ups */
-const STAR = 'M52 34L59.1 49.3L75.8 51.3L63.4 62.7L66.7 79.2L52 71L37.3 79.2L40.6 62.7L28.2 51.3L44.9 49.3Z'
-const COUNT_DELAY = 0.45
-const COUNT_TIME = 0.9
-const IMPACT = COUNT_DELAY + COUNT_TIME
-
-function Confetti({ colors }: { colors: string[] }) {
-  const bits = useMemo(
-    () =>
-      Array.from({ length: 44 }, () => {
-        const angle = Math.random() * Math.PI * 2
-        const dist = 120 + Math.random() * 200
-        return {
-          x: Math.cos(angle) * dist,
-          y: Math.sin(angle) * dist * 0.8,
-          rot: Math.random() * 720 - 360,
-          size: 6 + Math.random() * 7,
-          delay: IMPACT + Math.random() * 0.12,
-        }
-      }),
-    [],
-  )
-  return (
-    <div className="confetti" aria-hidden="true">
-      {bits.map((b, i) => (
-        <motion.i
-          key={i}
-          style={{ background: colors[i % colors.length], width: b.size, height: b.size * 0.55 }}
-          initial={{ x: 0, y: 0, opacity: 0, rotate: 0 }}
-          animate={{ x: b.x, y: [0, b.y, b.y + 320], opacity: [0, 1, 1, 0], rotate: b.rot }}
-          transition={{ duration: 2, delay: b.delay, ease: 'easeOut' }}
-        />
-      ))}
-    </div>
-  )
+interface MomentProps {
+  settings: Settings
+  label: string
+  eyebrow: string
+  title: string
+  tone: Tone
+  /** Kurze Zahl für den Fall, dass die Bilder nicht laden */
+  plain: string
+  show: Pick<ShowOptions, 'from' | 'to' | 'fromTone' | 'ring' | 'badge' | 'unit'>
+  tune: 'record' | 'level' | 'rank'
+  onClose: () => void
+  children: React.ReactNode
 }
 
-/** Rekord- und Level-Up-Moment. Bei reduzierter Bewegung steht sofort das Endbild. */
-export function Celebration({ data, settings: s, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
-  const reduce = s.reduceMotion
-  const before = levelFromXp(data.xpBefore)
-  const after = levelFromXp(data.xpAfter)
-  const levelUp = after.level > before.level
-  const rank = rankForLevel(after.level)
-  const rankUp = rank.index > rankForLevel(before.level).index
+/** Gemeinsame Bühne: Die alte Zahl zerspringt, die neue kommt aus den Splittern. */
+function CrystalMoment({ settings: s, label, eyebrow, title, tone, plain, show, tune, onClose, children }: MomentProps) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const text = useRef<HTMLDivElement>(null)
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
   const profile = useProfile()
-  const confetti = activeEffect(profile?.effect, useRewardState(profile)).colors
-  // Nach einem Prestige ist alles schon freigeschaltet
-  const news = rankUp && !profile?.prestige ? [`Titel ${rank.title}`, ...rankRewards(rank.index)] : []
-  const color = rankUp && !data.record ? rank.color : 'var(--lime)'
-
-  const main = data.record?.prs[0]
-  const text = main ? recordText(main, s, data.record!.timed) : null
-  const from = main ? main.previous : before.level
-  const to = main ? main.value : after.level
-  const [shown, setShown] = useState(reduce ? to : from)
+  const sparks = activeEffect(profile?.effect, useRewardState(profile)).colors
+  const reduce = s.reduceMotion
 
   useEffect(() => {
-    playSound(s.sound, main ? 'record' : 'level')
-    if (reduce) {
-      buzz(s.haptics, 60)
-      return
-    }
-    const count = animate(from, to, { delay: COUNT_DELAY, duration: COUNT_TIME, ease: 'easeOut', onUpdate: setShown })
-    const hit = setTimeout(() => {
-      count.stop() // auch bei ruckelnden Geräten bleibt der echte Endwert stehen
-      setShown(to)
-      buzz(s.haptics, [60, 40, 140])
-    }, IMPACT * 1000)
-    return () => {
-      count.stop()
-      clearTimeout(hit)
-    }
+    warm(s.sound, reduce ? [] : ['riser', 'shatter'])
+    return playCrystalShow(canvas.current!, {
+      ...show, tone, sparks, still: reduce,
+      space: () => text.current!.offsetTop,
+      onStart: () => {
+        setReady(true)
+        if (!reduce) mineSound(s.sound, 'riser', { rate: 1.3, volume: 0.45 })
+      },
+      onHit: () => {
+        if (!reduce) mineSound(s.sound, 'shatter', { rate: 1.1, volume: 0.6 })
+        if (tune === 'rank') mineSound(s.sound, 'open2', { volume: 0.8 })
+        else playSound(s.sound, tune)
+        buzz(s.haptics, reduce ? 60 : [60, 40, 140])
+      },
+    }, () => { setReady(true); setFailed(true) })
     // Läuft genau einmal pro Einblendung.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (
     <motion.div
-      className="celebrate"
+      className={`crystal ${ready ? 'ready' : ''} ${reduce ? 'still' : ''}`}
+      style={{ '--tone': tone[0] } as React.CSSProperties}
       role="dialog"
       aria-modal="true"
-      aria-label={main ? 'Neuer Rekord' : 'Level-Up'}
+      aria-label={label}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
-      <motion.div
-        className="celebrate-inner"
-        animate={reduce ? undefined : { x: [0, -11, 10, -8, 6, -3, 0], y: [0, 5, -5, 4, -2, 1, 0] }}
-        transition={{ delay: IMPACT, duration: 0.45 }}
-      >
-        <div className="badge-wrap">
-          {!reduce &&
-            [0, 1, 2].map((i) => (
-              <motion.span
-                key={i}
-                className="shock"
-                style={{ borderColor: color }}
-                initial={{ scale: 0.4, opacity: 0 }}
-                animate={{ scale: 3.4, opacity: [0, 0.8, 0] }}
-                transition={{ delay: IMPACT + i * 0.16, duration: 1.1, ease: 'easeOut' }}
-              />
-            ))}
-          {!reduce && <Confetti colors={confetti} />}
-          {rankUp && !data.record ? (
-            <motion.div initial={reduce ? false : { y: -320, rotate: -200, scale: 0.4 }} animate={{ y: 0, rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 170, damping: 15 }}>
-              <RankBadge rank={rank.index} size={220} />
-            </motion.div>
-          ) : (
-          <motion.svg
-            width="104"
-            height="118"
-            viewBox="0 0 104 118"
-            aria-hidden="true"
-            initial={reduce ? false : { y: -320, rotate: -200, scale: 0.4 }}
-            animate={{ y: 0, rotate: 0, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 170, damping: 15 }}
-          >
-            <path d="M52 4 100 31v56L52 114 4 87V31z" fill="var(--hero)" stroke={color} strokeWidth="5" />
-            <path d={STAR} fill={color} />
-          </motion.svg>
-          )}
-        </div>
-
-        <div className="eyebrow" style={{ color }}>
-          {main ? `Neuer Rekord · ${prRarity(main)}` : rankUp ? `Neuer Rang · Stufe ${rank.index + 1}` : 'Level-Up'}
-        </div>
-        <div className="celebrate-name" style={!main && rankUp ? { color: rank.color, fontSize: 30 } : undefined}>
-          {main ? data.record!.exercise : rank.title}
-        </div>
-        <div className="celebrate-value" aria-label={`${text ? text.format(to) : to} ${text?.unit ?? ''}`}>
-          <span className="num" aria-hidden="true">{text ? text.format(shown) : Math.round(shown)}</span>
-          {text && <span className="unit" aria-hidden="true">{text.unit}</span>}
-        </div>
-        <div className="celebrate-sub">
-          {text ? `${text.label} · ${text.diff}` : rankUp ? rank.blurb : `Du hast Level ${after.level} erreicht`}
-        </div>
-
-        {data.goal && <div className="goal-tag big"><TargetIcon size={18} /> Ziel vom letzten Mal geschafft</div>}
-
-        <div className="card celebrate-xp">
-          <div className="card-row">
-            <span className="num" style={{ color: 'var(--lime)', fontSize: 26 }}>+{fmtInt(data.xpGained)} XP</span>
-            <span className="num" style={{ color: 'var(--violet)', fontWeight: 700 }}>
-              {levelUp ? `LEVEL UP: ${after.level}` : `Level ${after.level}`}
-            </span>
-          </div>
-          <div className="bar xp">
-            <motion.div
-              initial={reduce ? false : { width: `${before.progress * 100}%` }}
-              animate={{ width: levelUp ? '100%' : `${after.progress * 100}%` }}
-              transition={{ delay: reduce ? 0 : IMPACT + 0.2, duration: 0.8, ease: 'easeOut' }}
-            />
-          </div>
-          <div className="muted">
-            {news.length
-              ? `Neu freigeschaltet: ${news.join(', ')}`
-              : after.isMax
-                ? 'Maximales Level erreicht'
-                : `Noch ${fmtInt(after.xpRemaining)} XP bis Level ${after.level + 1}`}
-          </div>
-        </div>
-
-        <div className="stats celebrate-tiles">
-          {(data.record?.prs.slice(1) ?? []).map((p) => {
-            const t = recordText(p, s, data.record!.timed)
-            return (
-              <div className="stat" key={p.type}>
-                <span className="eyebrow">{p.type === 'oneRm' ? '1RM' : p.type === 'reps' ? 'Wdh.' : 'Pace'}</span>
-                <span className="num" style={{ color: 'var(--lime)' }}>{t.format(p.value)}</span>
-              </div>
-            )
-          })}
-          <div className="stat">
-            <span className="eyebrow">Streak</span>
-            <span className="num" style={{ color: 'var(--orange)' }}>{data.streakDays}</span>
-          </div>
-        </div>
-      </motion.div>
-      <div className="footer-actions celebrate-foot">
+      <canvas ref={canvas} aria-hidden="true" />
+      <div className="crystal-space">{failed && <span className="num" aria-hidden="true">{plain}</span>}</div>
+      <div className="crystal-text" ref={text}>
+        <div className="crystal-eyebrow">{eyebrow}</div>
+        <h2 className={title.length > 14 ? 'long' : ''} lang="de">{title}</h2>
+        {children}
         <button className="btn-primary" autoFocus onClick={onClose}>Weiter</button>
       </div>
     </motion.div>
   )
+}
+
+function RecordMoment({ data, settings: s, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
+  const { exercise, prs, timed } = data.record!
+  const text = recordText(prs[0], s, timed)
+  const rarity = prRarity(prs[0])
+  const from = text.format(prs[0].previous), to = text.format(prs[0].value)
+  const tone = RECORD_TONE[rarity]
+  return (
+    <CrystalMoment
+      settings={s} tune="record" tone={tone} plain={`${to} ${text.unit}`}
+      label={`Neuer Rekord: ${exercise}, ${text.label} ${to} ${text.unit}`}
+      eyebrow={`Neuer Rekord · ${rarity}`} title={exercise}
+      show={{ from, to, fromTone: tone, unit: text.unit }}
+      onClose={onClose}
+    >
+      <p>{text.label}<br />{text.diff}</p>
+      {(prs.length > 1 || data.goal) && (
+        <div className="crystal-extra">
+          {data.goal && <span className="goal"><TargetIcon size={16} /> Ziel vom letzten Mal geschafft</span>}
+          {prs.slice(1).map((p) => {
+            const t = recordText(p, s, timed)
+            return <span key={p.type}>{t.label} <b className="num">{t.format(p.value)} {t.unit}</b></span>
+          })}
+        </div>
+      )}
+    </CrystalMoment>
+  )
+}
+
+function LevelMoment({ data, settings: s, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
+  const profile = useProfile()
+  const before = levelFromXp(data.xpBefore).level
+  const after = levelFromXp(data.xpAfter).level
+  const show = levelShow(before, after)
+  const rank = rankForLevel(after)
+  // Nach einem Prestige ist alles schon freigeschaltet
+  const news = show.rankUp && !profile?.prestige ? rankRewards(rank.index) : []
+  return (
+    <CrystalMoment
+      settings={s} tune={show.rankUp ? 'rank' : 'level'} tone={RANK_TONES[rank.index]} plain={String(after)}
+      label={show.rankUp ? `Neuer Rang: ${rank.title}, Level ${after}` : `Level-Up: Level ${after}`}
+      eyebrow={show.rankUp ? 'Neuer Rang' : 'Level-Up'} title={rank.title}
+      show={{
+        from: String(before), to: String(after), fromTone: RANK_TONES[show.fromRank],
+        ...(show.rankUp ? { badge: rank.index } : { ring: { steps: show.steps, filled: show.filled } }),
+      }}
+      onClose={onClose}
+    >
+      {show.rankUp ? (
+        <>
+          <p>{rank.blurb}</p>
+          {news.length > 0 && <div className="crystal-extra"><span>Neu: {news.join(', ')}</span></div>}
+        </>
+      ) : (
+        <div className="crystal-next">
+          <span>
+            {show.left === 0 ? 'Höchstes Level erreicht. Prestige wartet.' : <>Noch <b>{show.left} Level</b> bis {show.next ? show.next.title : 'Prestige'}</>}
+          </span>
+          {show.next && <RankBadge rank={show.next.rank} size={48} />}
+        </div>
+      )}
+    </CrystalMoment>
+  )
+}
+
+/** Rekord- und Level-Up-Moment. Kommt beides zusammen, folgt das Level-Up auf den Rekord. */
+export function Celebration({ data, settings, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
+  const levelUp = levelFromXp(data.xpAfter).level > levelFromXp(data.xpBefore).level
+  const [recordDone, setRecordDone] = useState(!data.record?.prs.length)
+  if (!recordDone) return <RecordMoment data={data} settings={settings} onClose={() => (levelUp ? setRecordDone(true) : onClose())} />
+  return <LevelMoment data={data} settings={settings} onClose={onClose} />
 }
