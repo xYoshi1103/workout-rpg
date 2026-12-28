@@ -1,28 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { fedDays, sharesPerDay, goldPerDay, hireCost, KUMPEL, median, nextUpgrade } from './kumpel'
+import { fedDays, sharesPerDay, goldPerDay, hireCost, KUMPEL, median, nextUpgrade, oreOf } from './kumpel'
 
 const DAY = 86400000
 
 describe('Kumpel', () => {
   it('bringen voll ausgebaut höchstens den festen Anteil einer Ausbeute je Tag', () => {
     const full = Array(KUMPEL.max).fill(KUMPEL.maxLevel)
-    expect(goldPerDay(full, 9, 1000)).toBeCloseTo(270)
-    expect(goldPerDay([], 9, 1000)).toBe(0)
+    expect(goldPerDay(full, 1000)).toBeCloseTo(270)
+    expect(goldPerDay([], 1000)).toBe(0)
     // Auch bei vier Trainings die Woche bleiben sie deutlich darunter
-    expect(goldPerDay(full, 9, 1000) * 7).toBeLessThan(4 * 1000 * 0.5)
+    expect(goldPerDay(full, 1000) * 7).toBeLessThan(4 * 1000 * 0.5)
   })
 
-  it('werden mit Anzahl, Stufe und Tiefe besser', () => {
-    expect(goldPerDay([0, 0], 0, 1000)).toBeGreaterThan(goldPerDay([0], 0, 1000))
-    expect(goldPerDay([1], 0, 1000)).toBeGreaterThan(goldPerDay([0], 0, 1000))
-    const six = Array(6).fill(0)
-    expect(goldPerDay(six, 3, 1000)).toBeGreaterThan(goldPerDay(six, 0, 1000))
+  it('werden mit Anzahl und Stufe besser und graben nach Stufe besseres Erz', () => {
+    expect(goldPerDay([0, 0], 1000)).toBeGreaterThan(goldPerDay([0], 1000))
+    expect(goldPerDay([1], 1000)).toBeGreaterThan(goldPerDay([0], 1000))
+    expect([oreOf(0, 7), oreOf(5, 7), oreOf(5, 2), oreOf(0, 2)]).toEqual([2, 7, 2, 0])
   })
 
   it('teilen den Tagesertrag nach Stärke auf', () => {
-    const shares = sharesPerDay([2, 0, 0], 0, 1000)
+    const shares = sharesPerDay([2, 0, 0], 1000)
     expect(shares[0]).toBeGreaterThan(shares[1])
-    expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(goldPerDay([2, 0, 0], 0, 1000))
+    expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(goldPerDay([2, 0, 0], 1000))
   })
 
   it('kosten immer mehr, und aufgelevelt wird der schwächste', () => {

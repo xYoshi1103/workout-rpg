@@ -261,7 +261,7 @@ describe('Tiefenbohrung', () => {
 })
 
 describe('Kumpel', () => {
-  it('werden bezahlt und schürfen nur, solange der Proviant reicht', async () => {
+  it('werden bezahlt und schürfen Erz ins Lager, nur solange der Proviant reicht', async () => {
     const d = await fresh()
     await train(d, T0)
     await d.mine.update('main', { money: 1e9 })
@@ -273,8 +273,24 @@ describe('Kumpel', () => {
     // Proviant reicht 3 Tage ab dem Training, gekauft wurde am zweiten
     expect(c.gained).toBeGreaterThan(c.perDay * 1.9)
     expect(c.gained).toBeLessThan(c.perDay * 2.1)
+    expect((await d.mine.get('main'))!.crewOres!.kohle).toBeCloseTo(c.counts[0] * (c.gained / c.perDay))
+    expect((await d.mine.get('main'))!.money).toBe(before.money)
     expect((await settleCrew(d, T0 + 40 * DAY)).gained).toBe(0)
-    expect((await d.mine.get('main'))!.earned).toBe(before.earned)
+  })
+
+  it('verkaufen ihr Erz mit dem Lager, es zählt nicht als verdient', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    const own = (await loadStock(d, D0)).value
+    await d.mine.update('main', { crewOres: { kohle: 10.5 } })
+    const s = await loadStock(d, D0)
+    expect(s.crew).toEqual({ kohle: 10 })
+    expect(s.crewValue).toBeGreaterThan(0)
+    const sale = (await sellAll(d, D0))!
+    expect(sale.total).toBeCloseTo(own + s.crewValue)
+    const m = (await d.mine.get('main'))!
+    expect(m.earned).toBeCloseTo(own)
+    expect(m.crewOres!.kohle).toBeCloseTo(0.5)
   })
 
   it('kosten ohne Gold nichts und kommen nicht', async () => {

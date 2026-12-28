@@ -1,5 +1,5 @@
 /**
- * Kumpel: kleine Bergleute, die nebenher Gold schürfen. Sie arbeiten nur, solange der Proviant
+ * Kumpel: kleine Bergleute, die nebenher Erz schürfen. Sie arbeiten nur, solange der Proviant
  * aus dem Training reicht, und bringen immer weniger als das Training selbst.
  * Preise und Ertrag hängen an `base`, dem Wert einer üblichen Ausbeute: So wachsen sie mit der Mine.
  */
@@ -16,22 +16,22 @@ export const KUMPEL = {
 
 const DAY = 86400000
 
-/** Erzsorte des i-ten Kumpels: je fünf eine bessere, höchstens so tief wie deine Mine. */
-export const oreOf = (i: number, depth: number) => Math.min(5, depth, Math.floor(i / 5))
+/** Erzsorte nach Stufe: voll ausgebaut das tiefste Erz deiner Mine, je Stufe darunter eines weniger. */
+export const oreOf = (lvl: number, depth: number) => Math.max(0, depth - (KUMPEL.maxLevel - lvl))
 
-const weight = (lvl: number, ore: number) => (1 + ore) * (1 + lvl * 0.8)
-const FULL = Array.from({ length: KUMPEL.max }, (_, i) => weight(KUMPEL.maxLevel, oreOf(i, 5))).reduce((a, b) => a + b, 0)
+const weight = (lvl: number) => (1 + lvl) * (1 + lvl * 0.8)
+const FULL = KUMPEL.max * weight(KUMPEL.maxLevel)
 
-export function goldPerDay(levels: readonly number[], depth: number, base: number): number {
-  const w = levels.reduce((a, lvl, i) => a + weight(lvl, oreOf(i, depth)), 0)
+/** Wert des Erzes, das alle zusammen am Tag schürfen */
+export function goldPerDay(levels: readonly number[], base: number): number {
+  const w = levels.reduce((a, lvl) => a + weight(lvl), 0)
   return base * KUMPEL.maxSharePerDay * Math.sqrt(w / FULL)
 }
 
 /** Was jeder einzelne davon am Tag beiträgt */
-export function sharesPerDay(levels: readonly number[], depth: number, base: number): number[] {
-  const w = levels.map((lvl, i) => weight(lvl, oreOf(i, depth)))
-  const sum = w.reduce((a, b) => a + b, 0), total = goldPerDay(levels, depth, base)
-  return w.map((x) => (total * x) / sum)
+export function sharesPerDay(levels: readonly number[], base: number): number[] {
+  const sum = levels.reduce((a, lvl) => a + weight(lvl), 0), total = goldPerDay(levels, base)
+  return levels.map((lvl) => (total * weight(lvl)) / sum)
 }
 
 /** Preis des nächsten Kumpels, null wenn der Stollen voll ist */

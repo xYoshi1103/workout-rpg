@@ -1354,6 +1354,11 @@ button.tc { cursor: pointer; }
 .crew-cave { position: relative; flex: 1; min-height: 0; background: #07080f center / cover; }
 .crew-cave canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .crew footer { display: grid; gap: 8px; text-align: center; padding: 10px 14px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #14122a, #0b0d18); border-top: 1px solid #ffc93340; }
+.crew-stash { display: flex; align-items: center; gap: 10px; }
+.crew-stash ul { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
+.crew-stash li { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+.crew-stash button { flex: none; min-height: 44px; padding: 4px 14px; border-radius: 12px; border: 1px solid #ffc93388; background: #2a1c08; color: #ffe08a; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.crew-stash button small { display: block; font-size: 12px; font-weight: 600; }
 .crew footer > p { margin: 0; font-size: 14px; color: #ffe08a; }
 .crew-buy { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .crew-buy .dive-go { display: grid; place-content: center; font-size: 17px; line-height: 1.25; }

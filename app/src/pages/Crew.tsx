@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ORE_BY_ID, ORES } from '../config/mine'
 import { db } from '../db/db'
 import { buyCrew, settleCrew, useStock, type Crew } from '../db/mine'
 import type { Settings } from '../db/types'
 import { useToday } from '../db/workouts'
-import { fedUntil, goldPerDay, sharesPerDay, hireCost, KUMPEL, nextUpgrade } from '../game/kumpel'
+import { fedUntil, goldPerDay, hireCost, KUMPEL, nextUpgrade } from '../game/kumpel'
 import { formatMoney } from '../game/money'
 import { zoneOf } from '../game/mine'
 import { buzz } from '../lib/haptics'
 import { audio } from '../lib/sound'
+import { OreIcon } from '../ui/mine/OreIcon'
+import { useSale } from '../ui/mine/useSale'
 import { crewCanvas, type CrewScene } from '../ui/crewCanvas'
 
 /** Leise Klänge: Picken beim Treffer, ein Ton beim zerbrochenen Block */
@@ -35,9 +38,10 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
   const [now, setNow] = useState(() => Date.now())
   const [message, setMessage] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
-  const scene = useRef<CrewScene>({ levels: [], shares: [], depth: 0, asleep: true, slot: true })
+  const scene = useRef<CrewScene>({ levels: [], ores: [], counts: [], asleep: true, slot: true })
   const sound = useRef(s.sound)
   const busy = useRef(false)
+  const { sell, show } = useSale(s, today)
 
   // Beim Öffnen und dann jede Minute gutschreiben
   useEffect(() => {
@@ -46,7 +50,7 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
       if (!alive) return
       setCrew(c)
       setNow(Date.now())
-      if (greet && c.gained >= 1) setMessage(`Deine Kumpel haben ${formatMoney(c.gained)} Gold gesammelt.`)
+      if (greet && c.gained >= 1) setMessage(`Deine Kumpel haben Erz für ${formatMoney(c.gained)} eingelagert.`)
     })
     run(true)
     const timer = setInterval(() => run(false), 60000)
@@ -61,8 +65,7 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
   const fed = !stock ? 0 : stock.mine.test ? now + KUMPEL.foodDays * 86400000 : fedUntil(stock.hauls.map((h) => h.at))
   const asleep = fed <= now
   useEffect(() => {
-    const depth = stock?.mine.depth ?? 0
-    scene.current = { levels, depth, shares: sharesPerDay(levels, depth, crew?.base ?? KUMPEL.minBase), asleep, slot: levels.length < KUMPEL.max }
+    scene.current = { levels, ores: crew?.ores ?? [], counts: crew?.counts ?? [], asleep, slot: levels.length < KUMPEL.max }
     sound.current = s.sound
   })
 
@@ -91,7 +94,7 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
   if (!stock) return null
   const money = stock.mine.money
   const base = crew?.base ?? KUMPEL.minBase
-  const perDay = goldPerDay(levels, stock.mine.depth, base)
+  const perDay = goldPerDay(levels, base)
   const hire = crew ? hireCost(levels.length, base) : null
   const up = crew ? nextUpgrade(levels, base) : null
   const days = Math.max(0, (fed - now) / 86400000)
@@ -117,7 +120,7 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
       <header>
         <div className="crew-head">
           <div><small>Dein Gold</small><b className="num crew-gold">{formatMoney(money)}</b></div>
-          <div className="crew-rate"><small>{levels.length} von {KUMPEL.max} Kumpel</small><b className="num">+{formatMoney(perDay, 1)} am Tag</b></div>
+          <div className="crew-rate"><small>{levels.length} von {KUMPEL.max} Kumpel</small><b className="num">Erz für {formatMoney(perDay, 1)}/Tag</b></div>
           <button className="icon-btn" aria-label="Zurück zur Mine" onClick={() => nav('/mine', { replace: true })}>✕</button>
         </div>
         <div className="crew-food"><span>Proviant</span><span className="num">{days > 0 ? `noch ${days >= 1 ? `${Math.ceil(days)} ${Math.ceil(days) === 1 ? 'Tag' : 'Tage'}` : `${Math.ceil(days * 24)} Std.`}` : 'leer'}</span></div>
@@ -127,6 +130,14 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
         <canvas ref={canvas} role="img" aria-label={`${levels.length} Kumpel im Stollen, ${asleep ? 'sie schlafen' : 'sie schürfen'}`} />
       </div>
       <footer>
+        {Object.keys(stock.crew).length > 0 && (
+          <div className="crew-stash">
+            <ul aria-label="Erz von deinen Kumpeln im Lager">
+              {ORES.filter((o) => stock.crew[o.id]).map((o) => <li key={o.id} title={ORE_BY_ID[o.id].name}><OreIcon id={o.id} size={30} /><b className="num">{formatMoney(stock.crew[o.id], 1)}</b><span className="sr-only">{o.name}</span></li>)}
+            </ul>
+            <button type="button" onClick={() => void sell()}>Lager verkaufen<small className="num">+{formatMoney(stock.value, 1)}</small></button>
+          </div>
+        )}
         {asleep && levels.length > 0
           ? <p role="status">Deine Kumpel schlafen. Trainiere, dann gibt es neuen Proviant.</p>
           : message && <p role="status">{message}</p>}
@@ -140,9 +151,10 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
         </div>
         <details>
           <summary>So funktioniert es</summary>
-          <p>Deine Kumpel schürfen nebenher Gold, auch wenn die App zu ist. Jedes Training gibt ihnen Proviant für {KUMPEL.foodDays} Tage, ohne Proviant schlafen sie nur, verloren geht nichts. Aufgelevelt wird immer der schwächste. Sie bringen weniger als dein Training und zählen nicht zu „Insgesamt verdient“.</p>
+          <p>Deine Kumpel schürfen nebenher Erz und legen es in dein Lager, auch wenn die App zu ist. Verkaufen musst du es selbst. Jedes Training gibt ihnen Proviant für {KUMPEL.foodDays} Tage, ohne Proviant schlafen sie nur, verloren geht nichts. Aufgelevelt wird immer der schwächste, jede Stufe gräbt ein besseres Erz, bis zum tiefsten deiner Mine. Sie bringen weniger als dein Training und ihr Erz zählt nicht zu „Insgesamt verdient“.</p>
         </details>
       </footer>
+      {show}
     </div>
   )
 }

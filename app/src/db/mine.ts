@@ -7,7 +7,7 @@ import {
   type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
 import { MAX_LEVEL } from '../config/balance'
-import { fedDays, fedUntil, goldPerDay, hireCost, median, nextUpgrade, KUMPEL } from '../game/kumpel'
+import { fedDays, fedUntil, goldPerDay, hireCost, median, nextUpgrade, oreOf, sharesPerDay, KUMPEL } from '../game/kumpel'
 import { levelFromXp, totalXpForLevel } from '../game/level'
 import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
@@ -51,6 +51,9 @@ export interface Stock {
   restDays: number
   lines: SaleLine[]
   value: number
+  /** Ganze Erzstücke der Kumpel und ihr Anteil am Lagerwert */
+  crew: OreBag
+  crewValue: number
   mult: number
   weeks: number
   treasureBonus: number
@@ -73,10 +76,14 @@ export async function loadStock(db: AppDB, today: number): Promise<Stock> {
   const last = [...hauls].reverse().find((h) => !h.extra)
   const days = last ? restDays(Math.max(mine.shiftDay, dayNumber(last.at)), today, trained) : 0
   const rested = restBag(last && withoutBlock(last.ores, last.block), days)
-  const lines = saleLines(addBags(mined, rested), mult, furnace)
+  const own = addBags(mined, rested)
+  // Von den Kumpeln zählen nur ganze Stücke
+  const crew = Object.fromEntries(Object.entries(mine.crewOres ?? {}).map(([id, n]) => [id, Math.floor(n)]).filter(([, n]) => Number(n) > 0)) as OreBag
+  const lines = saleLines(addBags(own, crew), mult, furnace)
+  const value = lines.reduce((a, l) => a + l.value, 0)
   return {
     mine, oreMult: kindMult('erz', mine.ups), furnace, hauls, mined, rested, restDays: days, lines, mult, weeks, treasureBonus: treasures,
-    value: lines.reduce((a, l) => a + l.value, 0),
+    value, crew, crewValue: value - bagValue(own, mult, furnace),
     level: await bestLevel(db),
     lastValue: last ? bagValue(withoutBlock(last.ores, last.block), mult, furnace) : 0,
   }
@@ -121,8 +128,10 @@ export async function sellAll(db: AppDB, today: number): Promise<Sale | null> {
     if (s.value <= 0) return null
     for (const h of s.hauls) if (h.soldFor == null) await db.hauls.update(h.workoutId, { soldFor: bagValue(h.ores, s.mult, s.furnace) })
     const after = cap(s.mine.money + s.value)
+    // Angefangene Stücke der Kumpel bleiben liegen
+    const crewOres = s.mine.crewOres && Object.fromEntries(Object.entries(s.mine.crewOres).map(([id, n]) => [id, n - (s.crew[id] ?? 0)]))
     const test = s.mine.test && { ...s.mine.test, ores: undefined }
-    await db.mine.put({ ...s.mine, ...(test && { test }), money: after, earned: cap(s.mine.earned + s.value), shiftDay: today - 1 })
+    await db.mine.put({ ...s.mine, ...(test && { test }), money: after, crewOres, earned: cap(s.mine.earned + s.value - s.crewValue), shiftDay: today - 1 })
     return { lines: s.lines, total: s.value, before: s.mine.money, after }
   })
 }
@@ -135,10 +144,14 @@ export interface Crew {
   depth: number
   /** Wert einer üblichen Ausbeute, Maßstab für Preise und Ertrag */
   base: number
+  /** Wert des Erzes, das sie am Tag schürfen */
   perDay: number
+  /** Je Kumpel: welches Erz (Nummer in ORES) und wie viele Stücke am Tag */
+  ores: number[]
+  counts: number[]
   /** Bis dahin reicht der Proviant */
   fedUntil: number
-  /** Gerade eben gutgeschrieben */
+  /** Wert des gerade eben eingelagerten Erzes */
   gained: number
 }
 
@@ -148,7 +161,7 @@ export function testMeals(from: number, now: number): number[] {
   return Array.from({ length: Math.floor((now - from) / step) + 1 }, (_, i) => from + i * step).concat(now)
 }
 
-/** Schreibt das Gold seit dem letzten Mal gut. Jede Änderung an den Kumpeln läuft zuerst hier durch. */
+/** Lagert das Erz seit dem letzten Mal ein. Jede Änderung an den Kumpeln läuft zuerst hier durch. */
 export async function settleCrew(db: AppDB, now: number): Promise<Crew> {
   return db.transaction('rw', db.tables, async () => {
     const today = dayNumber(now)
@@ -159,12 +172,15 @@ export async function settleCrew(db: AppDB, now: number): Promise<Crew> {
     // Im Testmodus sind sie immer versorgt, sonst gäbe es nichts auszuprobieren
     const meals = m.test ? testMeals(m.kumpel?.since ?? now, now) : hauls.map((h) => h.at)
     const levels = m.kumpel?.levels ?? []
-    const perDay = goldPerDay(levels, m.depth, base)
-    const gained = m.kumpel ? perDay * fedDays(meals, m.kumpel.since, now) : 0
-    const money = cap(m.money + gained)
-    // Auch "insgesamt verdient" bleibt dem Training vorbehalten
-    if (m.kumpel) await db.mine.put({ ...m, money, kumpel: { levels, since: Math.max(m.kumpel.since, now) } })
-    return { levels, money, depth: m.depth, base, perDay, fedUntil: fedUntil(meals), gained }
+    const perDay = goldPerDay(levels, base)
+    const ores = levels.map((lvl) => oreOf(lvl, m.depth))
+    const counts = sharesPerDay(levels, base).map((value, i) => value / (bagValue({ [ORES[ores[i]].id]: 1000 }, mult, furnace) / 1000))
+    const days = m.kumpel ? fedDays(meals, m.kumpel.since, now) : 0
+    if (m.kumpel) {
+      const found = counts.reduce<OreBag>((bag, n, i) => addBags(bag, { [ORES[ores[i]].id]: n * days }), {})
+      await db.mine.put({ ...m, crewOres: addBags(m.crewOres ?? {}, found), kumpel: { levels, since: Math.max(m.kumpel.since, now) } })
+    }
+    return { levels, money: m.money, depth: m.depth, base, perDay, ores, counts, fedUntil: fedUntil(meals), gained: perDay * days }
   })
 }
 
@@ -277,7 +293,7 @@ const TEST_SETS = 20
 /** Der gemerkte echte Stand, beim ersten Mal neu angelegt. Nur innerhalb einer Transaktion. */
 async function snapshot(db: AppDB, m: Mine): Promise<TestSnapshot> {
   return m.test ?? {
-    money: m.money, earned: m.earned, ups: m.ups, depth: m.depth, shiftDay: m.shiftDay, kumpel: m.kumpel,
+    money: m.money, earned: m.earned, ups: m.ups, depth: m.depth, shiftDay: m.shiftDay, kumpel: m.kumpel, crewOres: m.crewOres,
     sold: Object.fromEntries((await db.hauls.toArray()).filter((h) => h.soldFor != null).map((h) => [h.workoutId, h.soldFor!])),
     treasures: Object.fromEntries((await db.treasures.toArray()).map((t) => [t.id, t.state])),
   }
@@ -356,7 +372,7 @@ export async function endTest(db: AppDB, today: number): Promise<boolean> {
     // Inzwischen gelöschte Workouts: ihr Erlös gehört nicht mehr dazu
     const left = new Set(hauls.map((h) => String(h.workoutId)))
     const gone = Object.entries(sold).reduce((a, [id, v]) => a + (left.has(id) ? 0 : v), 0)
-    await db.mine.put({ ...m, ...real, kumpel: real.kumpel, money: cap(real.money - gone), earned: cap(real.earned - gone) })
+    await db.mine.put({ ...m, ...real, kumpel: real.kumpel, crewOres: real.crewOres, money: cap(real.money - gone), earned: cap(real.earned - gone) })
     return true
   })
 }

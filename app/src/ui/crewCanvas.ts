@@ -1,19 +1,22 @@
 import { ORES } from '../config/mine'
 import { formatMoney } from '../game/money'
-import { oreOf } from '../game/kumpel'
 
 /** Zeichnet den Stollen der Kumpel: Figuren und Erzblöcke sind gerenderte Bilder, Effekte entstehen hier. */
-export interface CrewScene { levels: readonly number[]; shares: readonly number[]; depth: number; asleep: boolean; slot: boolean }
+export interface CrewScene { levels: readonly number[]; ores: readonly number[]; counts: readonly number[]; asleep: boolean; slot: boolean }
 
 const GEAR = ['#c99a5a', '#ffd23f', '#ff7a3d', '#4aa8ff', '#b36bff', '#ff4d8d']
 // Bild der Schlagbewegung nach Phase: halten, ausholen, zuschlagen
 const FRAMES = [[0.12, 4], [0.22, 3], [0.34, 2], [0.5, 0], [0.82, 1], [0.87, 0], [0.91, 2], [0.95, 3], [1, 4]]
 const HIT = 0.95
+// Bei teurem Erz ist es weniger als ein Stück am Tag, dann zählt die Wartezeit
+const perDay = (n = 0) => (n > 0 && n < 1
+  ? `1 in ${Math.ceil(1 / n)} Tagen`
+  : `+${n < 10 ? n.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : formatMoney(n, 1)}/Tag`)
 const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
 
 interface Worker { phase: number; hp: number; bounce: number; born: number }
 interface Spark { x: number; y: number; vx: number; vy: number; c: string; r: number; life: number }
-interface Label { x: number; y: number; text: string; c: string; life: number; size: number }
+interface Label { x: number; y: number; ore: number; text: string; c: string; life: number; size: number }
 interface Flyer { x: number; y: number; ore: number; t: number; s: number }
 
 export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (kind: 'hit' | 'break', ore: number) => void) {
@@ -118,7 +121,7 @@ export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (
           g.restore()
           continue
         }
-        const lvl = levels[i], ore = oreOf(i, scene.depth), colors = ORES[ore].colors
+        const lvl = levels[i], ore = scene.ores[i] ?? 0, colors = ORES[ore].colors
         const moving = !asleep && !still
         const before = m.phase % 1
         if (moving) m.phase += dt * (0.7 + lvl * 0.1)
@@ -151,13 +154,13 @@ export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (
             const bx = ox + 207 * s, by = floor - 60 * s
             for (let k = 0; k < 16; k++) sparks.push({ x: bx, y: by, vx: (Math.random() - 0.5) * 32 * s, vy: (-Math.random() * 12 - 2) * s * 2, c: k % 3 ? colors[2] : colors[3], r: (3 + Math.random() * 7) * s, life: 0.7 })
             flyers.push({ x: bx, y: by, ore, t: 0, s: Math.max(22, 62 * s) })
-            // Sein Ertrag je Tag: je Block wären es nur Bruchteile
-            labels.push({ x: bx, y: by - 45 * s, text: `+${formatMoney(scene.shares[i] ?? 0, 1)}/Tag`, c: colors[3], life: 1.2, size: Math.max(11, 30 * s) })
+            // So viel Erz schürft er am Tag: je Block wären es nur Bruchteile
+            labels.push({ x: bx, y: by - 45 * s, ore, text: perDay(scene.counts[i]), c: colors[3], life: 1.2, size: Math.max(11, 30 * s) })
             onSound('break', ore)
           }
         }
         // Ohne Bewegung zerbricht nichts, der Ertrag steht dann fest am Block
-        if (still && !asleep) labels.push({ x: ox + 207 * s, y: floor - 105 * s, text: `+${formatMoney(scene.shares[i] ?? 0, 1)}/Tag`, c: colors[3], life: 1, size: Math.max(11, 30 * s) })
+        if (still && !asleep) labels.push({ x: ox + 207 * s, y: floor - 105 * s, ore, text: perDay(scene.counts[i]), c: colors[3], life: 1, size: Math.max(11, 30 * s) })
         if (asleep && i % 2 === 0) {
           const z = still ? 0.3 : (now / 1600 + i * 0.3) % 1
           g.globalAlpha = 1 - z
@@ -195,6 +198,8 @@ export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (
         g.strokeText(l.text, l.x, l.y)
         g.fillStyle = l.c
         g.fillText(l.text, l.x, l.y)
+        const icon = l.size * 1.25
+        pic(`erze/${ORES[l.ore].id}.webp`, l.x - g.measureText(l.text).width / 2 - icon, l.y - icon * 0.82, icon)
       }
       g.globalAlpha = 1
       labels = still ? [] : labels.filter((l) => l.life > 0).slice(-40)

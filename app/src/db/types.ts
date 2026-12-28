@@ -269,6 +269,8 @@ export interface MineRecord {
   blocks?: number
   /** Kumpel: Stufe je Bergmann, `since` = bis hierhin ist ihr Gold gutgeschrieben */
   kumpel?: { levels: number[]; since: number }
+  /** Unverkauftes Erz der Kumpel, angefangene Stücke zählen mit */
+  crewOres?: Record<string, number>
   /** Stand vor dem ersten Testgeld (geheimes Testmenü). Fehlt, solange nicht getestet wird. */
   test?: TestSnapshot
 }
@@ -286,6 +288,7 @@ export interface TestSnapshot {
   /** Test-Erz im Lager */
   ores?: Record<string, number>
   kumpel?: MineRecord['kumpel']
+  crewOres?: MineRecord['crewOres']
   /** Gesetzt, sobald das Level zum Testen angehoben wurde */
   level?: {
     /** So viele XP wurden geschenkt und gehen wieder ab */
