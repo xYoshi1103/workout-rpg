@@ -286,6 +286,13 @@ export interface TestSnapshot {
   /** Test-Erz im Lager */
   ores?: Record<string, number>
   kumpel?: MineRecord['kumpel']
+  /** Gesetzt, sobald das Level zum Testen angehoben wurde */
+  level?: {
+    /** So viele XP wurden geschenkt und gehen wieder ab */
+    added: number
+    achievements: string[]
+    profile: Pick<Profile, 'prestige' | 'maxLevel' | 'theme' | 'world' | 'title' | 'emblem' | 'effect'>
+  }
 }
 
 /** Ausbeute eines Workouts. `soldFor` fehlt, solange das Erz im Lager liegt. */

@@ -5,8 +5,9 @@ import { dayNumber } from '../lib/date'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
 import { openChestNow } from './engagement'
-import { buyCrew, buyUpgrade, settleCrew, digDeeper, endTest, keepTreasure, loadStock, openMine, payDive, placeDive, retireRuns, sellAll, sellTreasure, testMoney, testOre } from './mine'
-import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeWorkout } from './progress'
+import { testLevel, buyCrew, buyUpgrade, settleCrew, digDeeper, endTest, keepTreasure, loadStock, openMine, payDive, placeDive, retireRuns, sellAll, sellTreasure, testMoney, testOre } from './mine'
+import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeWorkout, startPrestige } from './progress'
+import { levelFromXp } from '../game/level'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
 let n = 0
@@ -279,5 +280,21 @@ describe('Kumpel', () => {
   it('kosten ohne Gold nichts und kommen nicht', async () => {
     const d = await fresh()
     expect(await buyCrew(d, 'hire', T0)).toBe(false)
+  })
+})
+
+describe('Testmenü: Level', () => {
+  it('hebt aufs Maximum und gibt danach den echten Stand zurück, auch nach einem Prestige', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    const real = (await d.profile.get('main'))!
+    const badges = await d.achievements.count()
+    await testLevel(d, dayNumber(T0))
+    expect(levelFromXp((await d.profile.get('main'))!.xp).isMax).toBe(true)
+    expect(await startPrestige(d, T0 + DAY)).toBe(true)
+    await endTest(d, dayNumber(T0))
+    const after = (await d.profile.get('main'))!
+    expect([after.xp, after.prestige]).toEqual([real.xp, real.prestige])
+    expect(await d.achievements.count()).toBe(badges)
   })
 })

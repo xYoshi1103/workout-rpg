@@ -6,8 +6,9 @@ import {
   saleLines, treasureBonus, treasureValue, treasureWorth, unlockedCount, upgradeCost,
   type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
+import { MAX_LEVEL } from '../config/balance'
 import { fedDays, fedUntil, goldPerDay, hireCost, median, nextUpgrade, KUMPEL } from '../game/kumpel'
-import { levelFromXp } from '../game/level'
+import { levelFromXp, totalXpForLevel } from '../game/level'
 import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
 import { db as appDb } from './db'
@@ -283,6 +284,24 @@ export async function testMoney(db: AppDB, change: (money: number) => number, to
   })
 }
 
+/** Hebt das Level zum Testen auf das Maximum. `endTest` nimmt die geschenkten XP wieder weg. */
+export async function testLevel(db: AppDB, today: number): Promise<void> {
+  await db.transaction('rw', [db.mine, db.hauls, db.treasures, db.profile, db.achievements], async () => {
+    const m = await getMine(db, today)
+    const p = await db.profile.get('main')
+    if (!p) return
+    const test = await snapshot(db, m)
+    const added = Math.max(0, totalXpForLevel(MAX_LEVEL) - p.xp)
+    const { prestige, maxLevel, theme, world, title, emblem, effect } = p
+    const level = test.level ?? {
+      added: 0, achievements: (await db.achievements.toArray()).map((a) => a.id),
+      profile: { prestige, maxLevel, theme, world, title, emblem, effect },
+    }
+    await db.mine.put({ ...m, test: { ...test, level: { ...level, added: level.added + added } } })
+    await db.profile.update('main', { xp: p.xp + added })
+  })
+}
+
 /** Legt so viel Erz ins Lager, wie ein volles Workout mit den jetzigen Ausbauten bringt. */
 export async function testOre(db: AppDB, today: number, seed = Date.now()): Promise<void> {
   await db.transaction('rw', db.mine, db.hauls, db.treasures, async () => {
@@ -299,10 +318,25 @@ export async function testOre(db: AppDB, today: number, seed = Date.now()): Prom
  * Was dabei verkauft wurde, liegt danach wieder im Lager.
  */
 export async function endTest(db: AppDB, today: number): Promise<boolean> {
-  return db.transaction('rw', db.mine, db.hauls, db.treasures, async () => {
+  return db.transaction('rw', [db.mine, db.hauls, db.treasures, db.profile, db.achievements, db.xpLog], async () => {
     const { test, ...m } = await getMine(db, today)
     if (!test) return false
-    const { sold, treasures, ores: _ores, ...real } = test
+    const { sold, treasures, ores: _ores, level, ...real } = test
+    const p = await db.profile.get('main')
+    if (level && p) {
+      // Ein Prestige aus der Testzeit zählt nicht: Eintrag weg, abgezogene XP zurück
+      const resets = (p.prestige ?? 0) - (level.profile.prestige ?? 0)
+      if (resets > 0) {
+        const entries = (await db.xpLog.toArray()).filter((e) => e.source === 'prestige').sort((a, b) => b.at - a.at).slice(0, resets)
+        await db.xpLog.bulkDelete(entries.map((e) => e.id!))
+      }
+      // Workout-XP aus der Testzeit bleiben, nur das Geschenk geht ab
+      const xp = Math.max(0, p.xp + Math.max(0, resets) * totalXpForLevel(MAX_LEVEL) - level.added)
+      await db.profile.update('main', { ...level.profile, xp })
+      // Abzeichen aus der Testzeit verfallen, echte schaltet das nächste Workout wieder frei
+      const have = new Set(level.achievements)
+      await db.achievements.bulkDelete((await db.achievements.toArray()).filter((a) => !have.has(a.id)).map((a) => a.id))
+    }
     const hauls = await db.hauls.toArray()
     for (const h of hauls) {
       const { soldFor: _, ...rest } = h
