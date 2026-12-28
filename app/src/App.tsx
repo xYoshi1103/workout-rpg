@@ -12,6 +12,7 @@ import { activeTheme } from './game/rewards'
 import { activeWorld } from './game/worlds'
 import { ReviewStory, ReviewsPage } from './pages/Reviews'
 import { RewardsPage } from './pages/Rewards'
+import { MonthBossPage } from './pages/MonthBoss'
 import { SeasonPage } from './pages/Season'
 import { AchievementsPage } from './pages/Achievements'
 import { Dashboard } from './pages/Dashboard'
@@ -91,6 +92,7 @@ export default function App() {
             <Route path="/belohnungen" element={<RewardHubPage profile={profile} />} />
             <Route path="/sammlung" element={<RewardsPage profile={profile} />} />
             <Route path="/saison" element={<SeasonPage settings={settings} />} />
+            <Route path="/monatsboss" element={<MonthBossPage settings={settings} />} />
             <Route path="/rueckblick" element={<ReviewsPage profile={profile} />} />
             <Route path="/rueckblick/:kind/:start" element={<ReviewStory settings={settings} profile={profile} />} />
             <Route path="/mehr" element={<MorePage settings={settings} profile={profile} />} />

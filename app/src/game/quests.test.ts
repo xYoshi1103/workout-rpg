@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BOSS_START, QUEST_ADAPTIVE, QUEST_START, RUN_KG_PER_KM, SESSION_FACTORS, weeklyScale } from '../config/balance'
+import { BOSSES } from '../config/balance'
+import { MONTH_BOSS_LOOK, monthBossImageId } from '../config/bosses'
+import { bossLeft } from './quests'
 import { ACHIEVEMENTS, FAMILIES } from '../config/achievements'
 import { dayNumber } from '../lib/date'
 import { almostThere, emptyMetrics, newlyUnlocked } from './achievements'
@@ -163,3 +166,18 @@ describe('Abzeichen-Bilder', () => {
     }
   })
 })
+
+describe('Monats-Boss-Bilder', () => {
+  it('jeder Monat hat Namen, Farbe und beide Bilder', () => {
+    const files = Object.keys(import.meta.glob('../../public/bosse/*.webp'))
+    expect(BOSSES.length).toBe(12)
+    expect(MONTH_BOSS_LOOK.length).toBe(12)
+    for (let m = 0; m < 12; m++) for (const d of [0, 1]) expect(files.some((f) => f.endsWith(`/${monthBossImageId(m)}-${d}.webp`)), `${m}-${d}`).toBe(true)
+  })
+  it('zeigt 0 Leben erst beim Sieg', () => {
+    expect(bossLeft({ hpPercent: 0, defeated: false })).toBe(1)
+    expect(bossLeft({ hpPercent: 0, defeated: true })).toBe(0)
+    expect(bossLeft({ hpPercent: 40, defeated: false })).toBe(40)
+  })
+})
+

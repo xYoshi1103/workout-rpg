@@ -2,8 +2,8 @@ import { alpha, clamp, glowOf, loadImage, sheet } from './crystal'
 import { SparkField, TAU, back, halo, light, orb, put, rays, shine, startLoop, tinted, wave, type Loop } from './stage'
 
 /** Stimmung im Hintergrund, passend zur Saison */
-const WEATHER: Record<string, string> = { frost: 'snow', ember: 'ember', storm: 'bolt', deep: 'bubble', dune: 'sand', star: 'star' }
-const LIGHT: Record<string, string> = { frost: '#e2f7ff', ember: '#ffe0b8', storm: '#e0e9ff', deep: '#c9fff3', dune: '#fff0c2', star: '#efe0ff' }
+const SEASON_WEATHER: Record<string, string> = { frost: 'snow', ember: 'ember', storm: 'bolt', deep: 'bubble', dune: 'sand', star: 'star' }
+const SEASON_LIGHT: Record<string, string> = { frost: '#e2f7ff', ember: '#ffe0b8', storm: '#e0e9ff', deep: '#c9fff3', dune: '#fff0c2', star: '#efe0ff' }
 
 /** Ab hier zeigt das Bild glühende Risse */
 export const CRACKED = 50
@@ -13,6 +13,11 @@ export const trophyImage = (id: string) => `${import.meta.env.BASE_URL}bosse/sie
 export interface BossScene {
   id: string
   color: string
+  /** Für Monats-Bosse, sonst richtet sich beides nach der Saison */
+  weather?: string
+  light?: string
+  /** Siegerbild (Pfad ohne Endung) */
+  trophy?: string
   still: boolean
   /** Leben in Prozent beim Öffnen. 0 zeigt gleich das Siegerabzeichen. */
   hp: number
@@ -23,7 +28,7 @@ export interface BossScene {
   onWin: () => void
 }
 export interface BossShow {
-  hit: (points: number, hpAfter: number) => void
+  hit: (label: string, strong: boolean, hpAfter: number) => void
   stop: () => void
 }
 
@@ -128,18 +133,18 @@ export function playBoss(cv: HTMLCanvasElement, o: BossScene, onError: () => voi
   }
 
   const run = async () => {
-    const [whole, cracked, trophy] = await Promise.all([`${o.id}-0`, `${o.id}-1`, `sieg-${o.id}`].map((f) => loadImage(`bosse/${f}`)))
+    const [whole, cracked, trophy] = await Promise.all([`bosse/${o.id}-0`, `bosse/${o.id}-1`, o.trophy ?? `bosse/sieg-${o.id}`].map((f) => loadImage(f)))
     if (stopped) return
     const g = cv.getContext('2d')!
     const density = Math.min(2.5, window.devicePixelRatio || 1)
-    const c = o.color, l = LIGHT[o.id] ?? '#ffffff'
+    const c = o.color, l = o.light ?? SEASON_LIGHT[o.id] ?? '#ffffff'
     const look = (im: HTMLImageElement) => ({ im, glow: glowOf(tinted(im, c), 12), white: tinted(im, '#ffffff'), sheen: sheet(im.width, im.height) })
     const looks = [look(whole), look(cracked)], prize = look(trophy)
     const beams = rays([l, c], 22)
     const wash = orb([[0, alpha(c, 1)], [0.4, alpha(c, 0.32)], [1, alpha(c, 0)]])
     const flash = orb([[0, 'rgba(255,255,255,.75)'], [0.3, alpha(l, 0.4)], [1, alpha(c, 0)]])
     const shadow = orb([[0, 'rgba(0,0,0,.9)'], [1, 'rgba(0,0,0,0)']])
-    const sky = weather(WEATHER[o.id]), sparks = new SparkField()
+    const sky = weather(o.weather ?? SEASON_WEATHER[o.id]), sparks = new SparkField()
     let bits: ReturnType<typeof shards> = []
 
     let W = 0, H = 0, unit = 1
@@ -160,7 +165,7 @@ export function playBoss(cv: HTMLCanvasElement, o: BossScene, onError: () => voi
     const labels: { t: number; x: number; text: string }[] = []
     const LOAD = 1.3
 
-    strike = (points, hpAfter) => {
+    strike = (label, strong, hpAfter) => {
       active = t
       hp = hpAfter
       if (o.still) {
@@ -169,11 +174,11 @@ export function playBoss(cv: HTMLCanvasElement, o: BossScene, onError: () => voi
         return
       }
       hitAt = t
-      power = points >= 60 ? 1 : 0.7
+      power = strong ? 1 : 0.7
       side = (Math.random() - 0.5) * 110
       slash = -0.7 + Math.random() * 0.5
-      sparks.burst(side, 0, points >= 60 ? 110 : 70, [c, l, '#ffffff'], power)
-      labels.push({ t: 0, x: side * 0.6, text: `−${points}` })
+      sparks.burst(side, 0, strong ? 110 : 70, [c, l, '#ffffff'], power)
+      labels.push({ t: 0, x: side * 0.6, text: label })
       if (hp <= 0) {
         bits = shards(cracked)
         die = t + 0.6
@@ -296,7 +301,7 @@ export function playBoss(cv: HTMLCanvasElement, o: BossScene, onError: () => voi
   }
   run().catch(fail)
   return {
-    hit: (points, hpAfter) => strike(points, hpAfter),
+    hit: (label, strong, hpAfter) => strike(label, strong, hpAfter),
     stop: () => { stopped = true; loop?.stop(); cleanup() },
   }
 }

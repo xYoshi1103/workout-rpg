@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { SEASON, STATS, type StatId } from '../config/balance'
 import { useQuestSnapshot, useStatPoints } from '../db/history'
@@ -15,6 +14,7 @@ import { shownPoints } from '../lib/bossSeen'
 import { bossHp } from '../game/season'
 import { BossHp } from './BossStage'
 import { bossImage, trophyImage } from './bossCanvas'
+import { MonthBossFace, monthBossSeen, monthBossStyle } from './MonthBossRow'
 import { Ring } from './Ring'
 
 const STAT_COLOR: Record<StatId, string> = {
@@ -39,6 +39,7 @@ export function Overview({ settings: s, profile }: { settings: Settings; profile
   const seasonOpen = featureOpen('seasons', levelFromXp(profile.xp).level, profile.prestige)
   const longTerm = snap?.quests.filter((q) => q.kind !== 'daily') ?? []
   const boss = snap?.boss
+  const month = boss ? monthBossSeen(boss) : null
   // Der Hieb selbst passiert auf der Saison-Seite
   const seen = season ? shownPoints(season.info.index, season.points) : 0
   const seenHp = season ? bossHp(seen, season.goal) : 100
@@ -81,20 +82,19 @@ export function Overview({ settings: s, profile }: { settings: Settings; profile
               </span>
             </button>
           )}
-          {boss && (
-            <div className="boss-row">
-              <span className="card-row">
-                <span className="eyebrow" style={{ color: 'var(--pink)' }}>Monats-Boss</span>
-                <span className="muted" style={{ fontSize: 13 }}>{boss.daysLeft === 0 ? 'Letzter Tag' : `${boss.daysLeft} Tage übrig`}</span>
-              </span>
-              <span className="boss-name">{boss.name}</span>
-              <div className="bar boss slim" role="progressbar" aria-valuenow={boss.hpPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Boss-HP">
-                <motion.div initial={{ width: '100%' }} animate={{ width: `${boss.hpPercent}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} />
-              </div>
-              <span className="muted" style={{ fontSize: 13 }}>
-                {boss.defeated ? `Besiegt! +${boss.reward} XP` : `${boss.hpPercent} % HP · ${formatVolume(boss.dealt, s.weightUnit)} von ${formatVolume(boss.hp, s.weightUnit)}`}
-              </span>
-            </div>
+          {boss && month && (
+            <button className="boss-row season-boss" style={monthBossStyle(boss)} onClick={() => nav('/monatsboss')}>
+              <MonthBossFace boss={boss} hp={month.hp} top={
+                <span className="card-row">
+                  <span className="eyebrow" style={{ color: 'var(--season)' }}>Monats-Boss · {boss.daysLeft === 0 ? 'letzter Tag' : `${boss.daysLeft} Tage`}</span>
+                  <span aria-hidden="true">›</span>
+                </span>
+              }>
+                {month.fresh > 0
+                  ? <span className="boss-fresh">Neuer Hieb bereit: −{month.fresh} %</span>
+                  : <span className="muted" style={{ fontSize: 13 }}>{boss.defeated ? `Besiegt! +${boss.reward} XP` : `${month.hp} % Leben · ${formatVolume(boss.dealt, s.weightUnit)} von ${formatVolume(boss.hp, s.weightUnit)}`}</span>}
+              </MonthBossFace>
+            </button>
           )}
         </section>
       )}

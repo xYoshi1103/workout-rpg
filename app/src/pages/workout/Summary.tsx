@@ -30,7 +30,9 @@ import { compareLoad } from '../../game/compare'
 import { bestWeight, goalState } from '../../game/goals'
 import { suggestNext } from '../../game/suggest'
 import { lightWorkoutIds } from '../../db/insights'
+import { useQuestSnapshot } from '../../db/history'
 import { useSeason } from '../../db/seasons'
+import { MonthBossFace, monthBossSeen, monthBossStyle } from '../../ui/MonthBossRow'
 import { bossHp } from '../../game/season'
 import { featureOpen } from '../../game/rewards'
 import { shownPoints } from '../../lib/bossSeen'
@@ -97,6 +99,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   const today = useToday()
   const stock = useStock(today)
   const season = useSeason(today)
+  const monthBoss = useQuestSnapshot(today)?.boss
   /** Verleihung direkt nach dem Workout, danach auf Tippen */
   const [awards, setAwards] = useState(!!finish)
   const [awardAt, setAwardAt] = useState(0)
@@ -188,6 +191,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   }
   const seen = season ? shownPoints(season.info.index, season.points) : 0
   const bossOpen = season && season.points > seen && featureOpen('seasons', lv.level, profile?.prestige)
+  const month = monthBoss ? monthBossSeen(monthBoss) : null
 
   const openShare = () => {
     const done = sets.filter((x) => !x.warmup)
@@ -350,6 +354,17 @@ export function Summary({ settings: s }: { settings: Settings }) {
           <button className="btn-ghost small" style={{ marginTop: 10 }} onClick={() => nav('/truhen')}>Öffnen</button>
         </motion.section>
       ))}
+
+      {monthBoss && month && month.fresh > 0 && (
+        <motion.section className="card boss-call" aria-label="Monats-Boss" style={monthBossStyle(monthBoss)} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
+          <div className="boss-row season-boss">
+            <MonthBossFace boss={monthBoss} hp={month.hp} top={<span className="eyebrow" style={{ color: 'var(--season)' }}>Dein Training trifft</span>}>
+              <span className="boss-fresh">Hieb bereit: −{month.fresh} %</span>
+            </MonthBossFace>
+          </div>
+          <button className="btn-ghost" onClick={() => nav('/monatsboss')}>Zuschlagen</button>
+        </motion.section>
+      )}
 
       {bossOpen && (
         <motion.section className="card boss-call" aria-label="Saison-Boss" style={{ '--season': season.info.def.color } as React.CSSProperties} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>

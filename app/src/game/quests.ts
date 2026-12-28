@@ -105,6 +105,10 @@ export const bossName = (day: number) => BOSSES[((monthKey(day) % BOSSES.length)
 
 export interface Boss {
   id: string
+  /** Kalendermonat, 0 = Januar */
+  month: number
+  /** Fortlaufende Nummer des Monats (Jahr * 12 + Monat) */
+  index: number
   name: string
   hp: number
   dealt: number
@@ -121,6 +125,8 @@ export function bossState(ctx: QuestContext): Boss {
   const dealt = ctx.history.filter((w) => w.day >= ms && w.day < ms + daysInMonth(ms)).reduce((a, w) => a + loadKg(w), 0)
   return {
     id: `boss:${monthId(ms)}`,
+    month: monthKey(ms) % 12,
+    index: monthKey(ms),
     name: bossName(ms),
     hp,
     dealt,
@@ -130,6 +136,9 @@ export function bossState(ctx: QuestContext): Boss {
     reward: QUEST_START.bossRewardXp,
   }
 }
+
+/** Angezeigte Lebenspunkte: 0 erst beim Sieg, vorher mindestens 1. */
+export const bossLeft = (b: Pick<Boss, 'hpPercent' | 'defeated'>) => (b.defeated ? 0 : Math.max(1, b.hpPercent))
 
 /** Alle aktuellen Quests (Tag, Woche, Monat). Boss: siehe bossState. */
 export function buildQuests(ctx: QuestContext): Quest[] {

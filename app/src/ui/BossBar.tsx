@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import type { Boss } from '../game/quests'
+import { bossLeft, type Boss } from '../game/quests'
+import { monthBossPicture } from './MonthBossRow'
 
 /** Schlanke Boss-Leiste im Workout: schrumpft nach jedem Satz, wackelt beim Treffer. */
 export function BossBar({ boss, hit }: { boss: Boss; hit: { id: number; text: string } | null }) {
   return (
     <div className="bossbar" aria-label={`${boss.name}: ${boss.hpPercent} Prozent Lebenspunkte`}>
-      <span className="eyebrow" style={{ color: 'var(--pink)' }}>Boss</span>
+      <img src={monthBossPicture(boss, bossLeft(boss))} width={48} height={48} alt={boss.name} />
       <motion.div
         key={hit?.id ?? 'idle'}
         className="bar boss slim"
