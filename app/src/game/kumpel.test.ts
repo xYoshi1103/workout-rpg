@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fedDays, goldPerDay, hireCost, KUMPEL, median, nextUpgrade } from './kumpel'
+import { fedDays, sharesPerDay, goldPerDay, hireCost, KUMPEL, median, nextUpgrade } from './kumpel'
 
 const DAY = 86400000
 
@@ -17,6 +17,12 @@ describe('Kumpel', () => {
     expect(goldPerDay([1], 0, 1000)).toBeGreaterThan(goldPerDay([0], 0, 1000))
     const six = Array(6).fill(0)
     expect(goldPerDay(six, 3, 1000)).toBeGreaterThan(goldPerDay(six, 0, 1000))
+  })
+
+  it('teilen den Tagesertrag nach Stärke auf', () => {
+    const shares = sharesPerDay([2, 0, 0], 0, 1000)
+    expect(shares[0]).toBeGreaterThan(shares[1])
+    expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(goldPerDay([2, 0, 0], 0, 1000))
   })
 
   it('kosten immer mehr, und aufgelevelt wird der schwächste', () => {

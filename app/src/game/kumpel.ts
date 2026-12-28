@@ -27,6 +27,13 @@ export function goldPerDay(levels: readonly number[], depth: number, base: numbe
   return base * KUMPEL.maxSharePerDay * Math.sqrt(w / FULL)
 }
 
+/** Was jeder einzelne davon am Tag beiträgt */
+export function sharesPerDay(levels: readonly number[], depth: number, base: number): number[] {
+  const w = levels.map((lvl, i) => weight(lvl, oreOf(i, depth)))
+  const sum = w.reduce((a, b) => a + b, 0), total = goldPerDay(levels, depth, base)
+  return w.map((x) => (total * x) / sum)
+}
+
 /** Preis des nächsten Kumpels, null wenn der Stollen voll ist */
 export const hireCost = (count: number, base: number) =>
   count >= KUMPEL.max ? null : Math.ceil(base * 0.25 * Math.pow(1.15, count))

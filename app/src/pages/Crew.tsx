@@ -4,7 +4,7 @@ import { db } from '../db/db'
 import { buyCrew, settleCrew, useStock, type Crew } from '../db/mine'
 import type { Settings } from '../db/types'
 import { useToday } from '../db/workouts'
-import { fedUntil, goldPerDay, hireCost, KUMPEL, nextUpgrade } from '../game/kumpel'
+import { fedUntil, goldPerDay, sharesPerDay, hireCost, KUMPEL, nextUpgrade } from '../game/kumpel'
 import { formatMoney } from '../game/money'
 import { zoneOf } from '../game/mine'
 import { buzz } from '../lib/haptics'
@@ -35,7 +35,7 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
   const [now, setNow] = useState(() => Date.now())
   const [message, setMessage] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
-  const scene = useRef<CrewScene>({ levels: [], depth: 0, asleep: true, slot: true })
+  const scene = useRef<CrewScene>({ levels: [], shares: [], depth: 0, asleep: true, slot: true })
   const sound = useRef(s.sound)
   const busy = useRef(false)
 
@@ -61,7 +61,8 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
   const fed = !stock ? 0 : stock.mine.test ? now + KUMPEL.foodDays * 86400000 : fedUntil(stock.hauls.map((h) => h.at))
   const asleep = fed <= now
   useEffect(() => {
-    scene.current = { levels, depth: stock?.mine.depth ?? 0, asleep, slot: levels.length < KUMPEL.max }
+    const depth = stock?.mine.depth ?? 0
+    scene.current = { levels, depth, shares: sharesPerDay(levels, depth, crew?.base ?? KUMPEL.minBase), asleep, slot: levels.length < KUMPEL.max }
     sound.current = s.sound
   })
 

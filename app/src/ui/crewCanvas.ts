@@ -1,8 +1,9 @@
 import { ORES } from '../config/mine'
+import { formatMoney } from '../game/money'
 import { oreOf } from '../game/kumpel'
 
 /** Zeichnet den Stollen der Kumpel: Figuren und Erzblöcke sind gerenderte Bilder, Effekte entstehen hier. */
-export interface CrewScene { levels: readonly number[]; depth: number; asleep: boolean; slot: boolean }
+export interface CrewScene { levels: readonly number[]; shares: readonly number[]; depth: number; asleep: boolean; slot: boolean }
 
 const GEAR = ['#c99a5a', '#ffd23f', '#ff7a3d', '#4aa8ff', '#b36bff', '#ff4d8d']
 // Bild der Schlagbewegung nach Phase: halten, ausholen, zuschlagen
@@ -12,6 +13,7 @@ const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
 
 interface Worker { phase: number; hp: number; bounce: number; born: number }
 interface Spark { x: number; y: number; vx: number; vy: number; c: string; r: number; life: number }
+interface Label { x: number; y: number; text: string; c: string; life: number; size: number }
 interface Flyer { x: number; y: number; ore: number; t: number; s: number }
 
 export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (kind: 'hit' | 'break', ore: number) => void) {
@@ -38,7 +40,7 @@ export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (
   size()
 
   const workers: Worker[] = []
-  let sparks: Spark[] = [], flyers: Flyer[] = []
+  let sparks: Spark[] = [], flyers: Flyer[] = [], labels: Label[] = []
   let first = true
 
   const round = (x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() }
@@ -149,9 +151,13 @@ export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (
             const bx = ox + 207 * s, by = floor - 60 * s
             for (let k = 0; k < 16; k++) sparks.push({ x: bx, y: by, vx: (Math.random() - 0.5) * 32 * s, vy: (-Math.random() * 12 - 2) * s * 2, c: k % 3 ? colors[2] : colors[3], r: (3 + Math.random() * 7) * s, life: 0.7 })
             flyers.push({ x: bx, y: by, ore, t: 0, s: Math.max(22, 62 * s) })
+            // Sein Ertrag je Tag: je Block wären es nur Bruchteile
+            labels.push({ x: bx, y: by - 45 * s, text: `+${formatMoney(scene.shares[i] ?? 0, 1)}/Tag`, c: colors[3], life: 1.2, size: Math.max(11, 30 * s) })
             onSound('break', ore)
           }
         }
+        // Ohne Bewegung zerbricht nichts, der Ertrag steht dann fest am Block
+        if (still && !asleep) labels.push({ x: ox + 207 * s, y: floor - 105 * s, text: `+${formatMoney(scene.shares[i] ?? 0, 1)}/Tag`, c: colors[3], life: 1, size: Math.max(11, 30 * s) })
         if (asleep && i % 2 === 0) {
           const z = still ? 0.3 : (now / 1600 + i * 0.3) % 1
           g.globalAlpha = 1 - z
@@ -174,6 +180,24 @@ export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (
       }
       g.globalAlpha = 1
       sparks = sparks.filter((p) => p.life > 0).slice(-500)
+      g.textAlign = 'center'
+      g.textBaseline = 'alphabetic'
+      g.lineJoin = 'round'
+      for (const l of labels) {
+        if (!still) {
+          l.y -= 26 * dt
+          l.life -= dt
+        }
+        g.globalAlpha = Math.max(0, Math.min(1, l.life * 1.8))
+        g.font = `900 ${l.size}px system-ui`
+        g.lineWidth = 3.5
+        g.strokeStyle = '#100a1cdd'
+        g.strokeText(l.text, l.x, l.y)
+        g.fillStyle = l.c
+        g.fillText(l.text, l.x, l.y)
+      }
+      g.globalAlpha = 1
+      labels = still ? [] : labels.filter((l) => l.life > 0).slice(-40)
       // Erze fliegen nach oben links zum Gold
       for (const f of flyers) {
         f.t += dt * 1.3
