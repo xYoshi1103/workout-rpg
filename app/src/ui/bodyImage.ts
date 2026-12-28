@@ -49,7 +49,7 @@ function load(name: string) {
 
 /** Fertige Bilder merken, damit die Startseite beim Zurückkommen sofort steht */
 const done = new Map<string, HTMLCanvasElement>()
-const KEEP = 6
+const KEEP = 40
 
 const keyOf = (figure: Figure, map: BodyMap, width: number) =>
   JSON.stringify([figure, bodyView(map), Object.entries(map.heat).sort(), width, worldColors()])

@@ -40,8 +40,7 @@ import { BadgeArt, BadgeShow } from '../../ui/Badge'
 import { BossHp } from '../../ui/BossStage'
 import { bossImage } from '../../ui/bossCanvas'
 import { TargetIcon } from '../../ui/GoalHit'
-import { masteryOf, rankIndex } from '../../game/mastery'
-import { ExerciseArt } from '../../ui/ExerciseArt'
+import { masteryOf } from '../../game/mastery'
 import { setVolume, isEndurance } from '../../game/strength'
 import { fmt, fmtInt, formatClock, formatDistance, formatVolume, formatWeight, stepInKg, toDisplayWeight } from '../../lib/format'
 import { Celebration } from '../../ui/Celebration'
@@ -399,7 +398,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
           <div className="eyebrow" style={{ color: 'var(--lime)' }}>Meisterschaft</div>
           {levelUps.map(({ e, to }) => (
             <div className="card-row" key={e} style={{ marginTop: 8 }}>
-              <span className="mastery-name"><ExerciseArt id={e} rank={rankIndex(to.level)} size={44} /><strong>{getExercise(e).name}</strong></span>
+              <span className="mastery-name"><strong>{getExercise(e).name}</strong></span>
               <span className="mastery-level">Stufe {to.level}{to.tier ? ` · ${to.tier}` : ''}</span>
             </div>
           ))}

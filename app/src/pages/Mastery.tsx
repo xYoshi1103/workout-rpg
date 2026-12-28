@@ -6,13 +6,14 @@ import { MASTERY, MASTERY_TIERS } from '../config/engagement'
 import { getExercise } from '../config/exercises'
 import { db } from '../db/db'
 import { useMastery, useShines } from '../db/engagement'
-import type { Settings, SetRecord } from '../db/types'
+import type { Figure, Settings, SetRecord } from '../db/types'
 import { bestSet, levelPoints, rankIndex, rankUps, type Mastery } from '../game/mastery'
 import { saveRanks, seenRanks } from '../lib/cardSeen'
 import { fmtInt, formatDistance, formatDuration, formatWeight } from '../lib/format'
 import { fx } from '../lib/fxSound'
 import { buzz } from '../lib/haptics'
-import { ExerciseArt } from '../ui/ExerciseArt'
+import { bodyMap } from '../game/bodyMap'
+import { BodyPicture } from '../ui/BodyPicture'
 import { sparks, type Sparks } from '../ui/fxCanvas'
 
 /** Je Rang: Name, helle, mittlere und dunkle Farbe der Fassung */
@@ -44,16 +45,17 @@ interface CardProps {
   level: number
   share: number
   shiny: boolean
+  figure?: Figure
 }
 
 /** Die Sammelkarte selbst. Als Knopf im Raster, als Bild in der Großansicht. */
-function CardFace({ m, rank, level, share, shiny }: CardProps) {
+function CardFace({ m, level, rank, share, shiny, figure }: CardProps) {
   const ex = getExercise(m.exerciseId)
   const points = level === m.level ? m.points : levelPoints(level)
   return (
     <span className="tc-in">
       <span className="tc-rays" />
-      <ExerciseArt id={m.exerciseId} rank={rank} className="tc-art" />
+      <span className="tc-art"><BodyPicture map={bodyMap([m.exerciseId])} figure={figure} width={420} /></span>
       <span className="tc-group">{ex.group}</span>
       <span className="tc-level num">{level}</span>
       <span className="tc-foot">
@@ -128,7 +130,7 @@ function CardView({ m, sets, shiny, from, settings: s, onClose }: { m: Mastery; 
         <button className="icon-btn tc-close" aria-label="Schließen" autoFocus onClick={onClose}>✕</button>
         <div className={`tc-stage ${phase}`} ref={stage} onPointerMove={tilt} onPointerLeave={level} onPointerUp={level}>
           <div key={`${shown}-${run}`} className={`tc ${shiny ? 'shiny' : ''}`} style={rankVars(shown)}>
-            <CardFace m={m} rank={shown} level={phase === 'charge' ? MASTERY_TIERS[rank - 1].level - 1 : m.level} share={phase === 'charge' ? 1 : m.share} shiny={shiny} />
+            <CardFace m={m} rank={shown} level={phase === 'charge' ? MASTERY_TIERS[rank - 1].level - 1 : m.level} share={phase === 'charge' ? 1 : m.share} shiny={shiny} figure={s.figure} />
           </div>
         </div>
         {from !== undefined && phase !== 'charge' && <p className="tc-up" role="status" style={{ color: RANKS[rank][2] }}>Aufstieg: {RANKS[rank][0]}!</p>}
@@ -145,7 +147,7 @@ function CardView({ m, sets, shiny, from, settings: s, onClose }: { m: Mastery; 
         <div className="tc-ladder">
           {RANKS.map(([r, a], i) => (
             <div key={r} className={i > rank ? 'no' : i === rank ? 'is' : ''} style={{ '--a': a } as React.CSSProperties}>
-              <ExerciseArt id={m.exerciseId} rank={i} />
+              <i aria-hidden="true" />
               {r}
               <span className="muted">{i ? `ab ${MASTERY_TIERS[i - 1].level}` : 'Start'}</span>
             </div>
@@ -228,7 +230,7 @@ export function MasteryPage({ settings }: { settings: Settings }) {
           const shiny = shines?.has(m.exerciseId) ?? false
           return (
             <button key={m.exerciseId} className={`tc ${shiny ? 'shiny' : ''} ${m.exerciseId in ups ? 'ready' : ''}`} style={rankVars(rank)} onClick={() => openCard(m.exerciseId)}>
-              <CardFace m={m} rank={rank} level={m.level} share={m.share} shiny={shiny} />
+              <CardFace m={m} rank={rank} level={m.level} share={m.share} shiny={shiny} figure={settings.figure} />
               {m.exerciseId in ups && <span className="tc-badge">Aufstieg!</span>}
             </button>
           )

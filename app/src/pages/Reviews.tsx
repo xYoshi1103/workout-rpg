@@ -23,7 +23,8 @@ import { fx, fxTick } from '../lib/fxSound'
 import { fmtInt, formatDistance, formatVolume } from '../lib/format'
 import { BEFORE, REVIEW_NAME, WEEKDAYS, formatHours, periodLabel } from '../lib/reviewText'
 import { renderCard, shareImage, type CardData } from '../lib/shareCard'
-import { ExerciseArt, exerciseImage } from '../ui/ExerciseArt'
+import { bodyMap } from '../game/bodyMap'
+import { BodyPicture } from '../ui/BodyPicture'
 import { sparks, type Sparks } from '../ui/fxCanvas'
 
 const FEATURE = { week: 'weekly-review', month: 'monthly-review', year: 'year-review' } as const
@@ -258,7 +259,7 @@ function buildSlides(r: Review, s: Settings, running: boolean, card: CardData, f
     add('volume', '#c6ff3d', (
       <>
         <Over>Bewegt</Over>
-        <Hero src={exerciseImage('kniebeuge')} />
+        <Hero src={asset('abzeichen/v100')} />
         {count(r.volumeKg, (n) => formatVolume(n, s.weightUnit))}
         {cmp ? <><div className="story-under">Das ist</div><Pill at={1.5}>{cmp}</Pill></> : <div className="story-under">In {plural(r.sets, 'Arbeitssatz', 'Arbeitssätzen')}.</div>}
       </>
@@ -268,7 +269,7 @@ function buildSlides(r: Review, s: Settings, running: boolean, card: CardData, f
     add('km', '#4db8ff', (
       <>
         <Over>Gelaufen</Over>
-        <Hero src={exerciseImage('lauf')} />
+        <Hero src={asset('abzeichen/k50')} />
         {count(r.km, (n) => formatDistance(n, s.distanceUnit))}
         <div className="story-under">Jeder Kilometer zählt für deine Ausdauer.</div>
       </>
@@ -282,7 +283,6 @@ function buildSlides(r: Review, s: Settings, running: boolean, card: CardData, f
         <div className="story-records">
           {x.records.slice(0, 3).map((e, i) => (
             <div key={e.id} style={delay(0.4 + i * 0.25)}>
-              <ExerciseArt id={e.id} rank={e.rank} size={60} />
               <strong>{getExercise(e.id).name}</strong>
               <em className="num">{e.count}×</em>
             </div>
@@ -295,7 +295,7 @@ function buildSlides(r: Review, s: Settings, running: boolean, card: CardData, f
     add('top', '#9d6bff', (
       <>
         <Over>Deine Lieblingsübung</Over>
-        <ExerciseArt id={r.topExercise.id} rank={x.topRank} className="story-hero" />
+        <span className="story-body-pic"><BodyPicture map={bodyMap([r.topExercise.id])} figure={s.figure} width={480} /></span>
         <div className="story-title">{getExercise(r.topExercise.id).name}</div>
         <div className="story-under">
           {fmtInt(r.topExercise.sets)}-mal eingetragen.
