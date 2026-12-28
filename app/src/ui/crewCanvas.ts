@@ -80,7 +80,7 @@ export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (
       first = false
 
       g.clearRect(0, 0, W, H)
-      round(0, 0, W, H, 0, '#07050f66')
+      round(0, 0, W, H, 0, '#07050f26')
       if (!still) {
         for (let i = 0; i < 28; i++) {
           const t = (now / (9000 + rnd(i) * 9000) + rnd(i + 3)) % 1
@@ -195,11 +195,13 @@ export function crewCanvas(canvas: HTMLCanvasElement, still: boolean, onSound: (
         g.font = `900 ${l.size}px system-ui`
         g.lineWidth = 3.5
         g.strokeStyle = '#100a1cdd'
-        g.strokeText(l.text, l.x, l.y)
+        // Am Rand nach innen rücken, sonst wird der Text abgeschnitten
+        const icon = l.size * 1.25, half = g.measureText(l.text).width / 2
+        const x = Math.min(Math.max(l.x, half + icon + 4), W - half - 4)
+        g.strokeText(l.text, x, l.y)
         g.fillStyle = l.c
-        g.fillText(l.text, l.x, l.y)
-        const icon = l.size * 1.25
-        pic(`erze/${ORES[l.ore].id}.webp`, l.x - g.measureText(l.text).width / 2 - icon, l.y - icon * 0.82, icon)
+        g.fillText(l.text, x, l.y)
+        pic(`erze/${ORES[l.ore].id}.webp`, x - half - icon, l.y - icon * 0.82, icon)
       }
       g.globalAlpha = 1
       labels = still ? [] : labels.filter((l) => l.life > 0).slice(-40)
