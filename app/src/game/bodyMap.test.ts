@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bodyMap, bodyView, hiddenInPicture } from './bodyMap'
+import { bodyMap, bodyView } from './bodyMap'
 
 describe('Figur', () => {
   it('Push von vorn, Pull von hinten, Beine als Beine', () => {
@@ -15,14 +15,12 @@ describe('Figur', () => {
     expect(bodyView(bodyMap(['bankdruecken']))).toBe('front')
     expect(bodyView(bodyMap(['rudern']))).toBe('back')
     expect(bodyView(bodyMap(['kniebeuge']))).toBe('legs')
-    expect(bodyView(bodyMap(['beinbeuger']))).toBe('legs')
+    expect(bodyView(bodyMap(['beinbeuger']))).toBe('legs-back')
   })
 
-  it('erkennt Uebungen, deren Muskeln auf den Bildern fehlen', () => {
-    expect(hiddenInPicture(bodyMap(['beinbeuger']))).toBe(true)
-    expect(hiddenInPicture(bodyMap(['hip-thrust']))).toBe(true)
-    expect(hiddenInPicture(bodyMap(['kniebeuge']))).toBe(false)
-    expect(hiddenInPicture(bodyMap(['rudern']))).toBe(false)
-    expect(hiddenInPicture(bodyMap([]))).toBe(false)
+  it('zeigt Po, Beinbeuger und Waden von hinten', () => {
+    expect(bodyView(bodyMap(['hip-thrust']))).toBe('legs-back')
+    expect(bodyView(bodyMap(['wadenheben']))).toBe('legs-back')
+    expect(bodyView(bodyMap(['kniebeuge', 'wadenheben']))).toBe('legs')
   })
 })

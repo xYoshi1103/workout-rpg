@@ -8,15 +8,10 @@ export interface BodyMap {
   heat: Partial<Record<MuscleId, Heat>>
 }
 
-/** Welches Körperbild gezeigt wird. Beine gibt es nur von vorn. */
-export type BodyView = 'front' | 'back' | 'legs'
-export const bodyView = (map: BodyMap): BodyView => (map.crop === 'legs' ? 'legs' : map.side)
-
-/** Trainiert die Übung nur Muskeln, die auf den Körperbildern nicht zu sehen sind (Po, Beinrückseite)? */
-export const hiddenInPicture = (map: BodyMap) => {
-  const hot = Object.keys(map.heat).filter((m) => map.heat[m as MuscleId] === 'hot')
-  return map.crop === 'legs' && hot.length > 0 && hot.every((m) => m === 'hams' || m === 'po')
-}
+/** Welches Körperbild gezeigt wird */
+export type BodyView = 'front' | 'back' | 'legs' | 'legs-back'
+export const bodyView = (map: BodyMap): BodyView =>
+  map.crop === 'upper' ? map.side : map.side === 'back' ? 'legs-back' : 'legs'
 
 const LEGS: MuscleId[] = ['quads', 'hams', 'po', 'waden']
 /** Muskeln, die man nur von hinten sieht */
@@ -43,5 +38,7 @@ export function bodyMap(ids: readonly string[], setsOf: (id: string) => number =
   const all = [...sum.values()].reduce((a, b) => a + b, 0)
   const crop = legs > all / 2 ? 'legs' : 'upper'
   const seen = (list: MuscleId[]) => total(list.filter((m) => LEGS.includes(m) === (crop === 'legs')))
-  return { side: seen(BACK) > seen(FRONT) ? 'back' : 'front', crop, heat }
+  // Waden allein sieht man von hinten am besten
+  const calvesOnly = crop === 'legs' && !seen(FRONT) && sum.has('waden')
+  return { side: seen(BACK) > seen(FRONT) || calvesOnly ? 'back' : 'front', crop, heat }
 }

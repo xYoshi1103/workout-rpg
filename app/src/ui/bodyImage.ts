@@ -10,6 +10,7 @@ export const MASKS: Record<BodyView, MuscleId[]> = {
   front: ['schultern', 'brust', 'bizeps', 'trizeps', 'bauch'],
   back: ['schultern', 'trizeps', 'ruecken'],
   legs: ['quads', 'waden'],
+  'legs-back': ['po', 'hams', 'waden'],
 }
 
 type Rgb = [number, number, number]
@@ -110,7 +111,8 @@ export async function drawBody(figure: Figure, map: BodyMap, width: number): Pro
     for (const [mask, color, power] of [[mWarm, warm, 0.5], [mHot, hot, 0.64]] as const) {
       const f = mask ? (mask[i + 3] / 255) * (1 - edge * 0.55) : 0
       if (!f) continue
-      const e = Math.pow(l, 1.05) * 2.5
+      // schwarzer Stoff (Po unter der Hose) würde sonst nicht leuchten
+      const e = Math.pow(l + (1 - smooth(0.02, 0.14, l)) * 0.21, 1.05) * 2.5
       const w = smooth(0.5, 1.05, e) * 0.34
       for (let k = 0; k < 3; k++) out[k] = out[k] * (1 - f) + (out[k] * 1.25 * (1 - power) + (e * color[k] * 0.95 + w) * power) * f
     }
