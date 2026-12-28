@@ -3,7 +3,7 @@ import type { SetRecord } from '../db/types'
 import { compareLoad, nextCompare } from './compare'
 import { ghostDelta, ghostFor } from './ghost'
 import { bestWeight, goalMarks, goalState } from './goals'
-import { allMastery, masteryLevel, masteryOf, masteryTier } from './mastery'
+import { allMastery, bestSet, masteryLevel, masteryOf, masteryTier, rankIndex, rankUps } from './mastery'
 
 const DAY = 86400000
 let id = 0
@@ -102,5 +102,27 @@ describe('Geist-Rennen', () => {
     expect(g).toBeNull() // andere Übung
     const g2 = ghostFor([set({ workoutId: 1, exerciseId: 'pullup', loggedAt: 0, weightKg: 0, reps: 10 })], 'pullup', 2, now)!
     expect(ghostDelta(0, 12, g2)).toBe(20)
+  })
+})
+
+describe('Übungskarten', () => {
+  const set = (o: Partial<SetRecord>): SetRecord => ({ workoutId: 1, exerciseId: 'bankdruecken', loggedAt: 0, warmup: false, weightKg: 0, reps: 0, ...o })
+
+  it('zählt den Rang von 0 (neu) bis 7 (Legende)', () => {
+    expect([0, 4, 5, 10, 29, 30, 50].map(rankIndex)).toEqual([0, 0, 1, 2, 4, 5, 7])
+  })
+
+  it('nimmt als Bestwert das schwerste Gewicht, dann die meisten Wiederholungen, ohne Aufwärmen', () => {
+    const best = bestSet([set({ weightKg: 100, reps: 3 }), set({ weightKg: 100, reps: 5 }), set({ weightKg: 140, reps: 1, warmup: true }), set({ weightKg: 80, reps: 12 })])
+    expect([best?.weightKg, best?.reps]).toEqual([100, 5])
+    expect(bestSet([set({ distanceKm: 3 }), set({ distanceKm: 8 })])?.distanceKm).toBe(8)
+    expect(bestSet([])).toBeNull()
+  })
+
+  it('feiert Aufstiege nur gegenüber dem letzten Ansehen', () => {
+    const cards = [{ exerciseId: 'a', level: 11 }, { exerciseId: 'b', level: 6 }, { exerciseId: 'c', level: 2 }]
+    expect(rankUps(null, cards)).toEqual({})
+    expect(rankUps({ a: 1, b: 1 }, cards)).toEqual({ a: 1 })
+    expect(rankUps({ a: 2 }, cards)).toEqual({ b: 0 })
   })
 })

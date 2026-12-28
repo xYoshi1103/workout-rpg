@@ -49,3 +49,33 @@ export function allMastery(sets: readonly SetRecord[]): Mastery[] {
   const ids = [...new Set(sets.filter((s) => !s.warmup).map((s) => s.exerciseId))]
   return ids.map((id) => masteryOf(id, sets)).sort((a, b) => b.points - a.points)
 }
+
+/** 0 ohne Rang, sonst 1 (Bronze) bis 7 (Legende). */
+export const rankIndex = (level: number) => MASTERY_TIERS.filter((t) => level >= t.level).length
+
+/** Der beste Arbeitssatz: die weiteste Strecke, sonst das schwerste Gewicht, sonst die meisten Wiederholungen oder die längste Zeit. */
+export function bestSet(sets: readonly SetRecord[]): SetRecord | null {
+  const score = (s: SetRecord) => [s.distanceKm ?? 0, s.weightKg, s.reps, s.durationSec ?? 0]
+  let best: SetRecord | null = null
+  for (const s of sets) {
+    if (s.warmup) continue
+    if (!best) { best = s; continue }
+    const a = score(s), b = score(best), i = a.findIndex((v, k) => v !== b[k])
+    if (i >= 0 && a[i] > b[i]) best = s
+  }
+  return best
+}
+
+/**
+ * Karten, deren Rang seit dem letzten Ansehen gestiegen ist (Übung → bisheriger Rang).
+ * Beim allerersten Besuch (`seen` = null) wird nichts gefeiert.
+ */
+export function rankUps(seen: Readonly<Record<string, number>> | null, cards: readonly Pick<Mastery, 'exerciseId' | 'level'>[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (!seen) return out
+  for (const c of cards) {
+    const old = seen[c.exerciseId] ?? 0
+    if (rankIndex(c.level) > old) out[c.exerciseId] = old
+  }
+  return out
+}

@@ -97,7 +97,7 @@ export default function App() {
             <Route path="/rueckblick/:kind/:start" element={<ReviewStory settings={settings} profile={profile} />} />
             <Route path="/mehr" element={<MorePage settings={settings} profile={profile} />} />
             <Route path="/ziele" element={<GoalsPage settings={settings} />} />
-            <Route path="/meisterschaft" element={<MasteryPage />} />
+            <Route path="/meisterschaft" element={<MasteryPage settings={settings} />} />
             <Route path="/mine" element={<MinePage settings={settings} />} />
             <Route path="/truhen" element={<ChestsPage settings={settings} />} />
             <Route path="/schatzkammer" element={<TreasuryPage settings={settings} />} />
