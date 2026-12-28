@@ -57,7 +57,8 @@ export function CrewPage({ settings: s }: { settings: Settings }) {
   }, [])
 
   const levels = stock?.mine.kumpel?.levels ?? []
-  const fed = stock ? fedUntil(stock.hauls.map((h) => h.at)) : 0
+  // Im Testmodus sind die Kumpel immer versorgt
+  const fed = !stock ? 0 : stock.mine.test ? now + KUMPEL.foodDays * 86400000 : fedUntil(stock.hauls.map((h) => h.at))
   const asleep = fed <= now
   useEffect(() => {
     scene.current = { levels, depth: stock?.mine.depth ?? 0, asleep, slot: levels.length < KUMPEL.max }

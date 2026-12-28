@@ -298,3 +298,16 @@ describe('Testmenü: Level', () => {
     expect(await d.achievements.count()).toBe(badges)
   })
 })
+
+describe('Testmenü: Kumpel', () => {
+  it('sind im Testmodus auch ohne Training versorgt', async () => {
+    const d = await fresh()
+    await testMoney(d, () => 1e9, D0)
+    expect(await buyCrew(d, 'hire', T0)).toBe(true)
+    const c = await settleCrew(d, T0 + 10 * DAY)
+    expect(c.gained).toBeCloseTo(c.perDay * 10)
+    expect(c.fedUntil).toBeGreaterThan(T0 + 10 * DAY)
+    await endTest(d, D0)
+    expect((await d.mine.get('main'))!.kumpel).toBeUndefined()
+  })
+})

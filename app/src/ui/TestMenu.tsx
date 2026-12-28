@@ -33,7 +33,7 @@ export function TestMenu({ open, onClose }: { open: boolean; onClose: () => void
         {done
           ? 'Dein echter Stand ist wieder da.'
           : mine?.test
-            ? `Testmodus läuft. Dein echter Stand mit ${formatMoney(mine.test.money)} Gold ist gemerkt, auch Level, Ausbauten und Tiefe. Beende ihn am besten vor dem nächsten Workout.`
+            ? `Testmodus läuft. Dein echter Stand mit ${formatMoney(mine.test.money)} Gold ist gemerkt, auch Level, Ausbauten und Tiefe. Deine Kumpel sind solange versorgt. Beende ihn am besten vor dem nächsten Workout.`
             : 'Beim ersten Tipp merkt sich die App deinen echten Stand. Den kannst du hier jederzeit zurückholen.'}
       </p>
       {mine?.test && <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => void endTest(db, today).then(setDone)}>Echten Stand zurückholen</button>}

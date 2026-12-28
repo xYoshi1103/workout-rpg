@@ -142,6 +142,12 @@ export interface Crew {
   gained: number
 }
 
+/** Lückenlose Vorräte von `from` bis jetzt */
+export function testMeals(from: number, now: number): number[] {
+  const step = KUMPEL.foodDays * 86400000
+  return Array.from({ length: Math.floor((now - from) / step) + 1 }, (_, i) => from + i * step).concat(now)
+}
+
 /** Schreibt das Gold seit dem letzten Mal gut. Jede Änderung an den Kumpeln läuft zuerst hier durch. */
 export async function settleCrew(db: AppDB, now: number): Promise<Crew> {
   return db.transaction('rw', db.tables, async () => {
@@ -150,7 +156,8 @@ export async function settleCrew(db: AppDB, now: number): Promise<Crew> {
     const { mult, furnace, hauls } = await loadStock(db, today)
     const recent = hauls.filter((h) => !h.extra).slice(-5).map((h) => bagValue(withoutBlock(h.ores, h.block), mult, furnace))
     const base = Math.max(KUMPEL.minBase, median(recent))
-    const meals = hauls.map((h) => h.at)
+    // Im Testmodus sind sie immer versorgt, sonst gäbe es nichts auszuprobieren
+    const meals = m.test ? testMeals(m.kumpel?.since ?? now, now) : hauls.map((h) => h.at)
     const levels = m.kumpel?.levels ?? []
     const perDay = goldPerDay(levels, m.depth, base)
     const gained = m.kumpel ? perDay * fedDays(meals, m.kumpel.since, now) : 0
