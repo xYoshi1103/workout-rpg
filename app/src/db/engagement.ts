@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { GOALS, LUCK, MILESTONES, type ChestOrigin } from '../config/engagement'
 import { getExercise } from '../config/exercises'
 import { chestForWorkout, openChest } from '../game/chest'
-import { allMastery, type Mastery } from '../game/mastery'
+import { allMastery, canPrestige, masteryOf, masteryPoints, type Mastery } from '../game/mastery'
 import { bestWeight, goalState, type GoalState } from '../game/goals'
 import { levelFromXp } from '../game/level'
 import { dayNumber } from '../lib/date'
@@ -68,6 +68,19 @@ export async function convertOpenSpins(db: AppDB, now = Date.now()): Promise<num
       await db.spins.update(s.id, { spunAt: now, prize: 'chest', rolled: undefined })
     }
     return open.length
+  })
+}
+
+/** Karte ins Prestige schicken. Sätze und Rekorde bleiben, nur die Kartenstufe beginnt neu. */
+export async function prestigeCard(db: AppDB, exerciseId: string): Promise<boolean> {
+  return db.transaction('rw', db.sets, db.profile, async () => {
+    const profile = await db.profile.get('main')
+    const sets = await db.sets.toArray()
+    const all = profile?.cardPrestige ?? {}
+    if (!profile || !canPrestige(masteryOf(exerciseId, sets, all))) return false
+    const points = masteryPoints(sets.filter((s) => s.exerciseId === exerciseId))
+    await db.profile.update('main', { cardPrestige: { ...all, [exerciseId]: [...(all[exerciseId] ?? []), points] } })
+    return true
   })
 }
 
@@ -187,7 +200,7 @@ export function useGoals(): GoalView[] | undefined {
 }
 
 export function useMastery(): Mastery[] | undefined {
-  return useLiveQuery(async () => allMastery(await appDb.sets.toArray()), [])
+  return useLiveQuery(async () => allMastery(await appDb.sets.toArray(), (await appDb.profile.get('main'))?.cardPrestige), [])
 }
 
 export function useLuck(): Luck | undefined {

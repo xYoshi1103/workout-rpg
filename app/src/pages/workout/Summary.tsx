@@ -120,12 +120,13 @@ export function Summary({ settings: s }: { settings: Settings }) {
     // Nur solange es das jüngste Training der Übung ist, und nicht aus einer leichten Woche
     const light = (await lightWorkoutIds(db)).has(id)
     const newer = new Set(all.filter((x) => x.workoutId !== id && x.loggedAt >= w.startedAt && !x.warmup).map((x) => x.exerciseId))
+    const resets = (await db.profile.get('main'))?.cardPrestige
     return {
       w,
       goalIds: light ? [] : exIds.filter((e) => !newer.has(e)),
       sets: mine,
       chests: await db.chests.where('workoutId').equals(id).toArray(),
-      levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier), to: masteryOf(e, upto) })).filter((m) => m.to.level > m.from.level),
+      levelUps: exIds.map((e) => ({ e, from: masteryOf(e, earlier, resets), to: masteryOf(e, upto, resets) })).filter((m) => m.to.level > m.from.level),
       goalHits: (await db.goals.toArray())
         .filter((g) => g.createdAt <= (w.endedAt ?? Infinity))
         .map((g) => ({ g, a: goalState(g, bestWeight(earlier, g.exerciseId)), b: goalState(g, bestWeight(upto, g.exerciseId)) }))

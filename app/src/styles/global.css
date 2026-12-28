@@ -1260,6 +1260,14 @@ button.tc { cursor: pointer; }
 .tc-stage.pop .tc.r9 { animation: tc-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1), tc-spin 6s linear infinite; }
 .reduce-motion .tc.r9 { animation: none; }
 
+/* Prestige: Sterne auf der Karte und der Knopf dazu */
+.tc-stars { position: absolute; left: 9.5cqw; top: 17cqw; font-size: 8cqw; letter-spacing: 0.04em; color: #ffd75e; text-shadow: 0 0 6px #ffb300, 0 1px 2px #000; }
+.tc-prestige-btn { min-height: 48px; padding: 0 20px; border: 0; border-radius: 14px; font: inherit; font-weight: 700; color: #2a1c00; background: linear-gradient(135deg, #fff1b0, #ffc933 55%, #e59a00); box-shadow: 0 0 18px #ffc93355; cursor: pointer; }
+.tc-prestige { display: grid; gap: 10px; text-align: center; }
+.tc-prestige p { margin: 0; }
+.tc-prestige-row { display: flex; gap: 8px; }
+.tc-prestige-row > * { flex: 1; }
+
 /* Rückblick: lebendige Bühne */
 .story { overflow-x: hidden; background: radial-gradient(120% 70% at 50% 38%, color-mix(in srgb, var(--slide) 26%, #10122a), #0b0d1a 72%); }
 .story > canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }

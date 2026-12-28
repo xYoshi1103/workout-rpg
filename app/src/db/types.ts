@@ -51,6 +51,8 @@ export interface Profile {
   effect?: string
   /** Wie oft neu gestartet (fehlt = 0) */
   prestige?: number
+  /** Karten-Prestige je Übung: Punktestand bei jedem Neustart, je Eintrag ein Stern */
+  cardPrestige?: Record<string, number[]>
   /** Zuletzt angesehene Rückblicke (Starttag des Zeitraums) */
   seenWeek?: number
   seenMonth?: number

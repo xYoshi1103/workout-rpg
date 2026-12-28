@@ -2,12 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { MASTERY, MASTERY_TIERS } from '../config/engagement'
+import { CARD_PRESTIGE, MASTERY, MASTERY_TIERS } from '../config/engagement'
 import { getExercise } from '../config/exercises'
 import { db } from '../db/db'
-import { useMastery, useShines } from '../db/engagement'
+import { prestigeCard, useMastery, useShines } from '../db/engagement'
 import type { Figure, Settings, SetRecord } from '../db/types'
-import { bestSet, levelPoints, rankIndex, rankUps, type Mastery } from '../game/mastery'
+import { bestSet, canPrestige, levelPoints, rankIndex, rankUps, type Mastery } from '../game/mastery'
 import { saveRanks, seenRanks } from '../lib/cardSeen'
 import { fmtInt, formatDistance, formatDuration, formatWeight } from '../lib/format'
 import { fx } from '../lib/fxSound'
@@ -59,6 +59,7 @@ function CardFace({ m, level, rank, share, shiny, figure }: CardProps) {
       <span className="tc-art"><BodyPicture map={bodyMap([m.exerciseId])} figure={figure} width={420} /></span>
       <span className="tc-group">{ex.group}</span>
       <span className="tc-level num">{level}</span>
+      {m.stars > 0 && <span className="tc-stars" role="img" aria-label={`Prestige ${m.stars}`}>{'★'.repeat(m.stars)}</span>}
       <span className="tc-foot">
         <strong className="tc-name">{ex.name}</strong>
         <span className="tc-rank">{RANKS[rank][0]}{shiny ? ' · Glanz' : ''}</span>
@@ -79,6 +80,7 @@ function CardView({ m, sets, shiny, from, settings: s, onClose }: { m: Mastery; 
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const show = useRef<Sparks | null>(null)
+  const [asking, setAsking] = useState(false)
   const before = from ?? rank - 1
   const shown = phase === 'charge' ? before : rank
   const name = getExercise(m.exerciseId).name
@@ -116,6 +118,18 @@ function CardView({ m, sets, shiny, from, settings: s, onClose }: { m: Mastery; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, run])
 
+  const prestige = async () => {
+    setAsking(false)
+    if (!(await prestigeCard(db, m.exerciseId))) return
+    saveRanks({ ...seenRanks(), [m.exerciseId]: 0 })
+    setPhase('pop')
+    fx(s.sound, 'levelup')
+    buzz(s.haptics, [60, 40, 140])
+    const b = stage.current!.getBoundingClientRect()
+    show.current?.burst(b.left + b.width / 2, b.top + b.height / 2, ['#ffe27a', '#ffc933', '#ffffff'], 140)
+    stage.current!.scrollIntoView({ block: 'center' })
+  }
+
   const tilt = (e: React.PointerEvent) => {
     if (still) return
     const card = stage.current!.firstElementChild as HTMLElement
@@ -135,7 +149,7 @@ function CardView({ m, sets, shiny, from, settings: s, onClose }: { m: Mastery; 
             <CardFace m={m} rank={shown} level={phase === 'charge' ? MASTERY_TIERS[rank - 1].level - 1 : m.level} share={phase === 'charge' ? 1 : m.share} shiny={shiny} figure={s.figure} />
           </div>
         </div>
-        {from !== undefined && phase !== 'charge' && <p className="tc-up" role="status" style={{ color: RANKS[rank][2] }}>Aufstieg: {RANKS[rank][0]}!</p>}
+        {from !== undefined && rank > from && phase !== 'charge' && <p className="tc-up" role="status" style={{ color: RANKS[rank][2] }}>Aufstieg: {RANKS[rank][0]}!</p>}
         <div className="tc-stats">
           <div><b className="num">{fmtInt(m.sets)}</b><span>Sätze</span></div>
           <div><b className="num">{fmtInt(sets.filter((x) => x.prs?.length).length)}</b><span>Rekorde</span></div>
@@ -145,6 +159,17 @@ function CardView({ m, sets, shiny, from, settings: s, onClose }: { m: Mastery; 
         {rank > 0 && !still && (
           <button className="btn-ghost" disabled={phase === 'charge'} onClick={() => { setRun(run + 1); setPhase('charge') }}>Aufstieg nochmal ansehen</button>
         )}
+        {canPrestige(m) && phase !== 'charge' && (asking ? (
+          <div className="tc-prestige card">
+            <p>Die Karte beginnt wieder bei <b>Rookie</b> und bekommt <b>einen Stern</b>. Sätze, Rekorde und Bestwert bleiben. Das lässt sich nicht rückgängig machen.</p>
+            <div className="tc-prestige-row">
+              <button className="btn-ghost" onClick={() => setAsking(false)}>Abbrechen</button>
+              <button className="tc-prestige-btn" onClick={prestige}>Stern holen</button>
+            </div>
+          </div>
+        ) : (
+          <button className="tc-prestige-btn" onClick={() => { fx(s.sound, 'tap'); setAsking(true) }}>★ Prestige</button>
+        ))}
         <h2>Ränge dieser Karte</h2>
         <div className="tc-ladder">
           {RANKS.map(([r, a], i) => (
@@ -208,7 +233,7 @@ export function MasteryPage({ settings }: { settings: Settings }) {
       </header>
       <p className="muted" style={{ margin: 0 }}>
         Jede trainierte Übung bekommt eine Karte. Sie wird mit jedem Arbeitssatz (1 Punkt) und jedem Rekord (5 Punkte) besser. Ab Stufe {MASTERY_TIERS[0].level} trägt sie einen Rang.
-        Glanz bekommst du aus Rekord-Kisten.
+        Ab {CARD_PRESTIGE.fromTier} kannst du sie freiwillig neu beginnen und bekommst dafür einen Stern. Glanz bekommst du aus Rekord-Kisten.
       </p>
 
       {list && list.length === 0 && <div className="card muted">Noch keine Übung trainiert. Nach deinem ersten Workout bekommst du deine erste Karte.</div>}

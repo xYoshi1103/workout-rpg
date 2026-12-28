@@ -1,4 +1,4 @@
-import { MASTERY, MASTERY_TIERS } from '../config/engagement'
+import { CARD_PRESTIGE, MASTERY, MASTERY_TIERS } from '../config/engagement'
 import type { SetRecord } from '../db/types'
 
 /** Punkte einer Übung: Arbeitssätze plus Rekorde. Aufwärmsätze zählen nicht. */
@@ -30,28 +30,38 @@ export interface Mastery {
   /** 0 bis 1 zur nächsten Stufe (1 auf der Höchststufe) */
   share: number
   sets: number
+  /** Sterne durch Prestige */
+  stars: number
 }
 
-export function masteryOf(exerciseId: string, sets: readonly SetRecord[]): Mastery {
+export type CardResets = Readonly<Record<string, readonly number[]>>
+
+export function masteryOf(exerciseId: string, sets: readonly SetRecord[], resets: CardResets = {}): Mastery {
   const mine = sets.filter((s) => s.exerciseId === exerciseId)
-  const points = masteryPoints(mine)
+  const done = resets[exerciseId] ?? []
+  // Nach einem Prestige zählt nur, was seitdem dazugekommen ist
+  const points = Math.max(0, masteryPoints(mine) - (done.at(-1) ?? 0))
   const level = masteryLevel(points)
   const lo = levelPoints(level)
   const hi = levelPoints(level + 1)
   return {
-    exerciseId, points, level, tier: masteryTier(level), sets: mine.filter((s) => !s.warmup).length,
+    exerciseId, points, level, tier: masteryTier(level), stars: done.length, sets: mine.filter((s) => !s.warmup).length,
     share: level >= MASTERY.maxLevel ? 1 : Math.min(1, (points - lo) / (hi - lo)),
   }
 }
 
-/** Alle Übungen mit mindestens einem Arbeitssatz, höchste Stufe zuerst. */
-export function allMastery(sets: readonly SetRecord[]): Mastery[] {
+/** Alle Übungen mit mindestens einem Arbeitssatz, meiste Sterne und höchste Stufe zuerst. */
+export function allMastery(sets: readonly SetRecord[], resets: CardResets = {}): Mastery[] {
   const ids = [...new Set(sets.filter((s) => !s.warmup).map((s) => s.exerciseId))]
-  return ids.map((id) => masteryOf(id, sets)).sort((a, b) => b.points - a.points)
+  return ids.map((id) => masteryOf(id, sets, resets)).sort((a, b) => b.stars - a.stars || b.points - a.points)
 }
 
 /** 0 ohne Rang, sonst 1 (Bronze) bis 9 (Infinity). */
 export const rankIndex = (level: number) => MASTERY_TIERS.filter((t) => level >= t.level).length
+
+export const canPrestige = (m: Pick<Mastery, 'level' | 'stars'>) =>
+  m.stars < CARD_PRESTIGE.maxStars && masteryTier(m.level) !== '' &&
+  rankIndex(m.level) > MASTERY_TIERS.findIndex((t) => t.name === CARD_PRESTIGE.fromTier)
 
 /** Der beste Arbeitssatz: die weiteste Strecke, sonst das schwerste Gewicht, sonst die meisten Wiederholungen oder die längste Zeit. */
 export function bestSet(sets: readonly SetRecord[]): SetRecord | null {

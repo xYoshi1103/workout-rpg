@@ -35,6 +35,12 @@ export const MASTERY_TIERS: ReadonlyArray<{ level: number; name: string }> = [
   { level: 45, name: 'Infinity' },
 ]
 
+/** Karten-Prestige: ab diesem Rang freiwillig zurück auf Anfang, dafür ein Stern. */
+export const CARD_PRESTIGE = {
+  fromTier: 'Legend',
+  maxStars: 5,
+}
+
 /** Geist-Rennen: Vergleich mit deinem Satz von früher. */
 export const GHOST = {
   /** So alt muss ein Satz mindestens sein, um "Vormonat" zu heißen (Tage) */

@@ -3,7 +3,7 @@ import type { SetRecord } from '../db/types'
 import { compareLoad, nextCompare } from './compare'
 import { ghostDelta, ghostFor } from './ghost'
 import { bestWeight, goalMarks, goalState } from './goals'
-import { allMastery, bestSet, masteryLevel, masteryOf, masteryTier, rankIndex, rankUps } from './mastery'
+import { allMastery, bestSet, canPrestige, masteryLevel, masteryOf, masteryTier, rankIndex, rankUps } from './mastery'
 
 const DAY = 86400000
 let id = 0
@@ -124,5 +124,20 @@ describe('Übungskarten', () => {
     expect(rankUps(null, cards)).toEqual({})
     expect(rankUps({ a: 1, b: 1 }, cards)).toEqual({ a: 1 })
     expect(rankUps({ a: 3 }, cards)).toEqual({ b: 0 })
+  })
+})
+
+describe('Karten-Prestige', () => {
+  const sets = Array.from({ length: 900 }, () => set({ exerciseId: 'a' }))
+
+  it('ist erst ab Legend möglich und höchstens fünfmal', () => {
+    expect(canPrestige(masteryOf('a', sets.slice(0, 899)))).toBe(false)
+    expect(canPrestige(masteryOf('a', sets))).toBe(true)
+    expect(canPrestige({ level: 50, stars: 5 })).toBe(false)
+  })
+
+  it('beginnt die Karte neu und zählt nur die Punkte seitdem', () => {
+    const m = masteryOf('a', [...sets, set({ exerciseId: 'a' })], { a: [900] })
+    expect([m.points, m.level, m.stars, m.sets]).toEqual([1, 1, 1, 901])
   })
 })
