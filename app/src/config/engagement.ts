@@ -24,15 +24,15 @@ export const MASTERY = {
 /** Ränge der Meisterschaft: ab dieser Stufe trägt die Übung den Namen. */
 export const MASTERY_TIERS: ReadonlyArray<{ level: number; name: string }> = [
   { level: 4, name: 'Bronze' },
-  { level: 7, name: 'Silber' },
+  { level: 7, name: 'Silver' },
   { level: 10, name: 'Gold' },
-  { level: 14, name: 'Platin' },
-  { level: 19, name: 'Diamant' },
-  { level: 24, name: 'Meister' },
-  { level: 30, name: 'Legende' },
-  { level: 37, name: 'Mythisch' },
+  { level: 14, name: 'Platinum' },
+  { level: 19, name: 'Diamond' },
+  { level: 24, name: 'Master' },
+  { level: 30, name: 'Legend' },
+  { level: 37, name: 'Mythic' },
   // etwa 5 Jahre bei einer Übung pro Woche (3 Sätze + 1 Rekord)
-  { level: 45, name: 'Unendlich' },
+  { level: 45, name: 'Infinity' },
 ]
 
 /** Geist-Rennen: Vergleich mit deinem Satz von früher. */

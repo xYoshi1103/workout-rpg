@@ -18,16 +18,16 @@ import { sparks, type Sparks } from '../ui/fxCanvas'
 
 /** Je Rang: Name, helle, mittlere und dunkle Farbe der Fassung */
 const RANKS = [
-  ['Neu', '#c3cae6', '#6b739c', '#343a5c'],
+  ['Rookie', '#c3cae6', '#6b739c', '#343a5c'],
   ['Bronze', '#ffd0a0', '#d08a4e', '#6b3a18'],
-  ['Silber', '#ffffff', '#b9c6e4', '#5a6690'],
+  ['Silver', '#ffffff', '#b9c6e4', '#5a6690'],
   ['Gold', '#fff0a8', '#ffc933', '#8a5b00'],
-  ['Platin', '#dbfff6', '#5fdcc4', '#14685c'],
-  ['Diamant', '#e8fdff', '#52d8ff', '#14568f'],
-  ['Meister', '#e6d6ff', '#9d6bff', '#3a1787'],
-  ['Legende', '#ffe9b0', '#ff9a2e', '#a3330a'],
-  ['Mythisch', '#ffc2cc', '#ff3d62', '#7a0022'],
-  ['Unendlich', '#ffffff', '#b98cff', '#3b4bff'],
+  ['Platinum', '#dbfff6', '#5fdcc4', '#14685c'],
+  ['Diamond', '#e8fdff', '#52d8ff', '#14568f'],
+  ['Master', '#e6d6ff', '#9d6bff', '#3a1787'],
+  ['Legend', '#ffe9b0', '#ff9a2e', '#a3330a'],
+  ['Mythic', '#ffc2cc', '#ff3d62', '#7a0022'],
+  ['Infinity', '#ffffff', '#b98cff', '#3b4bff'],
 ] as const
 
 const rankVars = (r: number) => ({ '--a': RANKS[r][1], '--b': RANKS[r][2], '--c': RANKS[r][3] }) as React.CSSProperties

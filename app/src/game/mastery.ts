@@ -17,7 +17,7 @@ export function masteryLevel(points: number): number {
   return Math.min(MASTERY.maxLevel, Math.floor(Math.sqrt(points / MASTERY.base)))
 }
 
-/** Rangname der Stufe, z. B. "Silber". Leer unter Stufe 5. */
+/** Rangname der Stufe, z. B. "Silver". Leer unter Stufe 5. */
 export function masteryTier(level: number): string {
   return [...MASTERY_TIERS].reverse().find((t) => level >= t.level)?.name ?? ''
 }
@@ -50,7 +50,7 @@ export function allMastery(sets: readonly SetRecord[]): Mastery[] {
   return ids.map((id) => masteryOf(id, sets)).sort((a, b) => b.points - a.points)
 }
 
-/** 0 ohne Rang, sonst 1 (Bronze) bis 9 (Unendlich). */
+/** 0 ohne Rang, sonst 1 (Bronze) bis 9 (Infinity). */
 export const rankIndex = (level: number) => MASTERY_TIERS.filter((t) => level >= t.level).length
 
 /** Der beste Arbeitssatz: die weiteste Strecke, sonst das schwerste Gewicht, sonst die meisten Wiederholungen oder die längste Zeit. */
