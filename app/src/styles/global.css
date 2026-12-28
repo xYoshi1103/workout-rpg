@@ -1337,3 +1337,28 @@ button.tc { cursor: pointer; }
 .dive-bottom details { font-size: 13px; color: var(--muted); }
 .dive-bottom summary { min-height: 44px; display: grid; place-items: center; cursor: pointer; }
 .dive-bottom details p { font-size: 13px; color: var(--muted); padding-bottom: 6px; }
+.crew-entry { justify-content: flex-start; }
+.crew-entry img { flex: none; margin: -8px 0; }
+.crew-entry > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+.crew-entry .dive-entry-go { margin-left: auto; }
+.crew { position: fixed; inset: 0; z-index: 30; max-width: 520px; margin: auto; display: flex; flex-direction: column; background: #07080f; }
+.crew header { padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: linear-gradient(180deg, #1a1430, #0f1022); border-bottom: 1px solid #ffc93340; box-shadow: 0 6px 18px #000a; position: relative; z-index: 1; }
+.crew-head { display: flex; align-items: center; gap: 10px; }
+.crew-head small { display: block; font-size: 12px; color: #aab0d6; }
+.crew-gold { display: block; font-family: var(--font-head); font-size: 30px; line-height: 1.15; background: linear-gradient(180deg, #fff6c8, #ffc933 60%, #e08f00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.crew-rate { margin-left: auto; text-align: right; }
+.crew-rate b { color: #7dffb0; }
+.crew-food { display: flex; justify-content: space-between; margin: 6px 0 4px; font-size: 12px; color: #aab0d6; }
+.crew-bar { height: 8px; border-radius: 9px; background: #ffffff14; overflow: hidden; }
+.crew-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff9a3d, #ffd45a); }
+.crew-cave { position: relative; flex: 1; min-height: 0; background: #07080f center / cover; }
+.crew-cave canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.crew footer { display: grid; gap: 8px; text-align: center; padding: 10px 14px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #14122a, #0b0d18); border-top: 1px solid #ffc93340; }
+.crew footer > p { margin: 0; font-size: 14px; color: #ffe08a; }
+.crew-buy { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crew-buy .dive-go { display: grid; place-content: center; font-size: 17px; line-height: 1.25; }
+.crew-buy small { display: block; font-size: 12px; }
+.crew-buy .dive-go.up { color: #04233a; background: linear-gradient(180deg, #d3f4ff, #5cc8ff 55%, #2a86d6); box-shadow: 0 5px 0 #14507f; }
+.crew footer details { font-size: 13px; color: var(--muted); }
+.crew footer summary { min-height: 44px; display: grid; place-items: center; cursor: pointer; }
+.crew footer details p { margin: 0 0 6px; }

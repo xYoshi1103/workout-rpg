@@ -5,7 +5,7 @@ import { dayNumber } from '../lib/date'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
 import { openChestNow } from './engagement'
-import { buyUpgrade, digDeeper, endTest, keepTreasure, loadStock, openMine, payDive, placeDive, retireRuns, sellAll, sellTreasure, testMoney, testOre } from './mine'
+import { buyCrew, buyUpgrade, settleCrew, digDeeper, endTest, keepTreasure, loadStock, openMine, payDive, placeDive, retireRuns, sellAll, sellTreasure, testMoney, testOre } from './mine'
 import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeWorkout } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
@@ -256,5 +256,28 @@ describe('Tiefenbohrung', () => {
     expect(await placeDive(d, 1e9, D0)).toBe(1800)
     expect(await placeDive(d, 5, D0)).toBe(0)
     expect((await d.mine.get('main'))!.money).toBe(0)
+  })
+})
+
+describe('Kumpel', () => {
+  it('werden bezahlt und schürfen nur, solange der Proviant reicht', async () => {
+    const d = await fresh()
+    await train(d, T0)
+    await d.mine.update('main', { money: 1e9 })
+    expect(await buyCrew(d, 'upgrade', T0 + DAY)).toBe(false)
+    expect(await buyCrew(d, 'hire', T0 + DAY)).toBe(true)
+    const before = (await d.mine.get('main'))!
+    expect(before.kumpel).toEqual({ levels: [0], since: T0 + DAY })
+    const c = await settleCrew(d, T0 + 30 * DAY)
+    // Proviant reicht 3 Tage ab dem Training, gekauft wurde am zweiten
+    expect(c.gained).toBeGreaterThan(c.perDay * 1.9)
+    expect(c.gained).toBeLessThan(c.perDay * 2.1)
+    expect((await settleCrew(d, T0 + 40 * DAY)).gained).toBe(0)
+    expect((await d.mine.get('main'))!.earned).toBe(before.earned)
+  })
+
+  it('kosten ohne Gold nichts und kommen nicht', async () => {
+    const d = await fresh()
+    expect(await buyCrew(d, 'hire', T0)).toBe(false)
   })
 })

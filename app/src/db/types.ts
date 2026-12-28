@@ -267,6 +267,8 @@ export interface MineRecord {
   blockHits?: number
   /** Riesenblock: so viele sind schon zerbrochen */
   blocks?: number
+  /** Kumpel: Stufe je Bergmann, `since` = bis hierhin ist ihr Gold gutgeschrieben */
+  kumpel?: { levels: number[]; since: number }
   /** Stand vor dem ersten Testgeld (geheimes Testmenü). Fehlt, solange nicht getestet wird. */
   test?: TestSnapshot
 }
@@ -283,6 +285,7 @@ export interface TestSnapshot {
   treasures: Record<string, TreasureRecord['state']>
   /** Test-Erz im Lager */
   ores?: Record<string, number>
+  kumpel?: MineRecord['kumpel']
 }
 
 /** Ausbeute eines Workouts. `soldFor` fehlt, solange das Erz im Lager liegt. */

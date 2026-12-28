@@ -6,6 +6,7 @@ import {
   saleLines, treasureBonus, treasureValue, treasureWorth, unlockedCount, upgradeCost,
   type Levels, type OreBag, type SaleLine,
 } from '../game/mine'
+import { fedDays, fedUntil, goldPerDay, hireCost, median, nextUpgrade, KUMPEL } from '../game/kumpel'
 import { levelFromXp } from '../game/level'
 import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
@@ -125,6 +126,54 @@ export async function sellAll(db: AppDB, today: number): Promise<Sale | null> {
   })
 }
 
+/* ---------- Kumpel ---------- */
+
+export interface Crew {
+  levels: number[]
+  money: number
+  depth: number
+  /** Wert einer üblichen Ausbeute, Maßstab für Preise und Ertrag */
+  base: number
+  perDay: number
+  /** Bis dahin reicht der Proviant */
+  fedUntil: number
+  /** Gerade eben gutgeschrieben */
+  gained: number
+}
+
+/** Schreibt das Gold seit dem letzten Mal gut. Jede Änderung an den Kumpeln läuft zuerst hier durch. */
+export async function settleCrew(db: AppDB, now: number): Promise<Crew> {
+  return db.transaction('rw', db.tables, async () => {
+    const today = dayNumber(now)
+    const m = await getMine(db, today)
+    const { mult, furnace, hauls } = await loadStock(db, today)
+    const recent = hauls.filter((h) => !h.extra).slice(-5).map((h) => bagValue(withoutBlock(h.ores, h.block), mult, furnace))
+    const base = Math.max(KUMPEL.minBase, median(recent))
+    const meals = hauls.map((h) => h.at)
+    const levels = m.kumpel?.levels ?? []
+    const perDay = goldPerDay(levels, m.depth, base)
+    const gained = m.kumpel ? perDay * fedDays(meals, m.kumpel.since, now) : 0
+    const money = cap(m.money + gained)
+    // Auch "insgesamt verdient" bleibt dem Training vorbehalten
+    if (m.kumpel) await db.mine.put({ ...m, money, kumpel: { levels, since: Math.max(m.kumpel.since, now) } })
+    return { levels, money, depth: m.depth, base, perDay, fedUntil: fedUntil(meals), gained }
+  })
+}
+
+/** Holt einen neuen Kumpel oder levelt den schwächsten auf. Gibt zurück, ob es geklappt hat. */
+export async function buyCrew(db: AppDB, what: 'hire' | 'upgrade', now: number): Promise<boolean> {
+  return db.transaction('rw', db.tables, async () => {
+    const c = await settleCrew(db, now)
+    const up = what === 'upgrade' ? nextUpgrade(c.levels, c.base) : null
+    const cost = what === 'hire' ? hireCost(c.levels.length, c.base) : (up?.cost ?? null)
+    const m = await getMine(db, dayNumber(now))
+    if (cost == null || m.money < cost) return false
+    const levels = up ? c.levels.map((l, i) => (i === up.index ? l + 1 : l)) : [...c.levels, 0]
+    await db.mine.put({ ...m, money: m.money - cost, kumpel: { levels, since: now } })
+    return true
+  })
+}
+
 /* ---------- Tiefenbohrung ---------- */
 
 /** Einsatz sofort abbuchen (auch ein Schließen der App gibt ihn nicht zurück). Gibt den echten Einsatz zurück. */
@@ -220,7 +269,7 @@ const TEST_SETS = 20
 /** Der gemerkte echte Stand, beim ersten Mal neu angelegt. Nur innerhalb einer Transaktion. */
 async function snapshot(db: AppDB, m: Mine): Promise<TestSnapshot> {
   return m.test ?? {
-    money: m.money, earned: m.earned, ups: m.ups, depth: m.depth, shiftDay: m.shiftDay,
+    money: m.money, earned: m.earned, ups: m.ups, depth: m.depth, shiftDay: m.shiftDay, kumpel: m.kumpel,
     sold: Object.fromEntries((await db.hauls.toArray()).filter((h) => h.soldFor != null).map((h) => [h.workoutId, h.soldFor!])),
     treasures: Object.fromEntries((await db.treasures.toArray()).map((t) => [t.id, t.state])),
   }
@@ -266,7 +315,7 @@ export async function endTest(db: AppDB, today: number): Promise<boolean> {
     // Inzwischen gelöschte Workouts: ihr Erlös gehört nicht mehr dazu
     const left = new Set(hauls.map((h) => String(h.workoutId)))
     const gone = Object.entries(sold).reduce((a, [id, v]) => a + (left.has(id) ? 0 : v), 0)
-    await db.mine.put({ ...m, ...real, money: cap(real.money - gone), earned: cap(real.earned - gone) })
+    await db.mine.put({ ...m, ...real, kumpel: real.kumpel, money: cap(real.money - gone), earned: cap(real.earned - gone) })
     return true
   })
 }

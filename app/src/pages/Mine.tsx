@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MINE, MINE_ZONES, ORE_BY_ID, ORES, SMELT } from '../config/mine'
 import { db } from '../db/db'
 import { useChests } from '../db/engagement'
-import { digDeeper, useStock, useTreasures } from '../db/mine'
+import { digDeeper, settleCrew, useStock, useTreasures } from '../db/mine'
 import { updateSettings } from '../db/settings'
 import type { Settings } from '../db/types'
 import { useActiveWorkout, useToday, useWeekFull, useWorkoutSets } from '../db/workouts'
@@ -25,6 +25,8 @@ const pct = (x: number) => `${Math.round(x * 100)} %`
 
 export function MinePage({ settings: s }: { settings: Settings }) {
   const nav = useNavigate()
+  // Was die Kumpel gesammelt haben, gleich gutschreiben
+  useEffect(() => { void settleCrew(db, Date.now()) }, [])
   const today = useToday()
   const stock = useStock(today)
   const weekFull = useWeekFull()
@@ -124,6 +126,15 @@ export function MinePage({ settings: s }: { settings: Settings }) {
       <AnimatePresence>
         {zoom && <OreZoom id={zoom} price={(ORE_BY_ID[zoom]?.price ?? 0) * stock.mult} count={lines.find((l) => l.ore.id === zoom)?.count ?? 0} onClose={() => setZoom(null)} />}
       </AnimatePresence>
+
+      <button className="dive-entry crew-entry" onClick={() => nav('/kumpel')}>
+        <img src={`${import.meta.env.BASE_URL}kumpel/k${mine.kumpel?.levels[0] ?? 0}-1.webp`} alt="" width={64} height={64} />
+        <span>
+          <strong>Deine Kumpel</strong>
+          <small>{mine.kumpel?.levels.length ? `${mine.kumpel.levels.length} schürfen für dich mit` : 'Bergleute, die nebenher schürfen'}</small>
+        </span>
+        <span className="dive-entry-go">Ansehen</span>
+      </button>
 
       <button className="dive-entry" onClick={() => nav('/bohrung')}>
         <span>
