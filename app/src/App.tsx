@@ -20,6 +20,7 @@ import { Onboarding } from './pages/Onboarding'
 import { SettingsPage } from './pages/Settings'
 import { GoalsPage } from './pages/Goals'
 import { MinePage } from './pages/Mine'
+import { DivePage } from './pages/Dive'
 import { MasteryPage } from './pages/Mastery'
 import { MorePage } from './pages/More'
 import { TreasuryPage } from './pages/Treasury'
@@ -99,6 +100,7 @@ export default function App() {
             <Route path="/ziele" element={<GoalsPage settings={settings} />} />
             <Route path="/meisterschaft" element={<MasteryPage settings={settings} />} />
             <Route path="/mine" element={<MinePage settings={settings} />} />
+            <Route path="/bohrung" element={<DivePage settings={settings} />} />
             <Route path="/truhen" element={<ChestsPage settings={settings} />} />
             <Route path="/schatzkammer" element={<TreasuryPage settings={settings} />} />
             <Route path="/workout" element={<WorkoutRoute settings={settings} />} />

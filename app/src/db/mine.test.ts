@@ -5,7 +5,7 @@ import { dayNumber } from '../lib/date'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
 import { openChestNow } from './engagement'
-import { buyUpgrade, digDeeper, endTest, keepTreasure, loadStock, openMine, retireRuns, sellAll, sellTreasure, testMoney, testOre } from './mine'
+import { buyUpgrade, digDeeper, endTest, keepTreasure, loadStock, openMine, payDive, placeDive, retireRuns, sellAll, sellTreasure, testMoney, testOre } from './mine'
 import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeWorkout } from './progress'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
@@ -243,5 +243,18 @@ describe('Umstieg', () => {
     await restoreBackup(d, file)
     expect((await d.mine.get('main'))!.money).toBe(money)
     expect(await d.hauls.count()).toBe(1)
+  })
+})
+
+describe('Tiefenbohrung', () => {
+  it('bucht den Einsatz ab, nie mehr als vorhanden, und zählt Gewinne nicht als verdient', async () => {
+    const d = await fresh()
+    await d.mine.put({ id: 'main', money: 1000, earned: 1000, depth: 0, shiftDay: D0 })
+    expect(await placeDive(d, 400, D0)).toBe(400)
+    await payDive(d, 1200, D0)
+    expect(await d.mine.get('main')).toMatchObject({ money: 1800, earned: 1000 })
+    expect(await placeDive(d, 1e9, D0)).toBe(1800)
+    expect(await placeDive(d, 5, D0)).toBe(0)
+    expect((await d.mine.get('main'))!.money).toBe(0)
   })
 })

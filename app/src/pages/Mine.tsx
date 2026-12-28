@@ -125,6 +125,14 @@ export function MinePage({ settings: s }: { settings: Settings }) {
         {zoom && <OreZoom id={zoom} price={(ORE_BY_ID[zoom]?.price ?? 0) * stock.mult} count={lines.find((l) => l.ore.id === zoom)?.count ?? 0} onClose={() => setZoom(null)} />}
       </AnimatePresence>
 
+      <button className="dive-entry" onClick={() => nav('/bohrung')}>
+        <span>
+          <strong>Tiefenbohrung</strong>
+          <small>Setz dein Gold: bis ×100 oder alles weg</small>
+        </span>
+        <span className="dive-entry-go">Bohren</span>
+      </button>
+
       <UpgradeList stock={stock} settings={s} today={today} />
 
       <section className={`up2 dig ${deep.levelOk && deep.affordable ? 'ok' : ''}`} aria-label="Tiefer graben" style={{ '--mat': (deep.next ?? ORES[mine.depth]).colors[3] } as React.CSSProperties}>

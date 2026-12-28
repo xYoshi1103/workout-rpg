@@ -125,6 +125,27 @@ export async function sellAll(db: AppDB, today: number): Promise<Sale | null> {
   })
 }
 
+/* ---------- Tiefenbohrung ---------- */
+
+/** Einsatz sofort abbuchen (auch ein Schließen der App gibt ihn nicht zurück). Gibt den echten Einsatz zurück. */
+export async function placeDive(db: AppDB, stake: number, today: number): Promise<number> {
+  return db.transaction('rw', db.mine, async () => {
+    const m = await getMine(db, today)
+    const bet = Math.min(m.money, stake)
+    if (!(bet > 0)) return 0
+    await db.mine.put({ ...m, money: m.money - bet })
+    return bet
+  })
+}
+
+/** Gewinn auszahlen. Zählt nicht als "insgesamt verdient": das bleibt dem Training vorbehalten. */
+export async function payDive(db: AppDB, amount: number, today: number): Promise<void> {
+  await db.transaction('rw', db.mine, async () => {
+    const m = await getMine(db, today)
+    await db.mine.put({ ...m, money: cap(m.money + amount) })
+  })
+}
+
 /** Kauft n Stufen oder mit 'max' so viele wie möglich. Gibt die alte und neue Stufe zurück. */
 export async function buyUpgrade(db: AppDB, id: string, today: number, n: number | 'max' = 1): Promise<{ from: number; to: number; unlocked: boolean } | null> {
   return db.transaction('rw', db.mine, async () => {
