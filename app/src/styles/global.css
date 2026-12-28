@@ -1194,8 +1194,6 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 }
 button.tc { cursor: pointer; }
 .tc-in { position: absolute; inset: 3px; display: block; overflow: hidden; border-radius: 15px; container-type: inline-size; background: radial-gradient(90% 58% at 50% 33%, color-mix(in srgb, var(--b) 40%, #14172e), #0f1226 72%); }
-.tc-rays { position: absolute; left: 50%; top: 34%; width: 190cqw; height: 190cqw; translate: -50% -50%; background: repeating-conic-gradient(color-mix(in srgb, var(--a) 14%, transparent) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(closest-side, #000 10%, transparent 72%); mask: radial-gradient(closest-side, #000 10%, transparent 72%); animation: tc-spin 40s linear infinite; }
-@keyframes tc-spin { to { rotate: 1turn; } }
 .tc .tc-art { position: absolute; left: 0; right: 0; top: 7%; height: 66%; display: block; overflow: hidden; -webkit-mask: linear-gradient(#000 68%, transparent); mask: linear-gradient(#000 68%, transparent); filter: drop-shadow(0 0 5cqw color-mix(in srgb, var(--b) 55%, transparent)); animation: tc-float 4s ease-in-out infinite; }
 .tc .tc-art .body-pic { width: 100%; height: auto; }
 .tc .tc-art .body-pic.legs, .tc .tc-art .body-pic.legs-back { width: auto; height: 100%; margin: 0 auto; }
@@ -1236,7 +1234,7 @@ button.tc { cursor: pointer; }
 .tc-ladder i { justify-self: center; width: 16px; height: 16px; margin: 2px 0 4px; border-radius: 50%; background: var(--a); box-shadow: 0 0 8px var(--a); }
 .tc-ladder .no i { opacity: 0.3; box-shadow: none; }
 .tc-ladder .is { border-color: var(--a); box-shadow: 0 0 12px color-mix(in srgb, var(--a) 50%, transparent); }
-.reduce-motion .tc-rays, .reduce-motion .tc .tc-art, .reduce-motion .tc.shiny .tc-holo, .reduce-motion .tc.ready { animation: none; }
+.reduce-motion .tc .tc-art, .reduce-motion .tc.shiny .tc-holo, .reduce-motion .tc.ready { animation: none; }
 
 /* Rückblick: lebendige Bühne */
 .story { overflow-x: hidden; background: radial-gradient(120% 70% at 50% 38%, color-mix(in srgb, var(--slide) 26%, #10122a), #0b0d1a 72%); }

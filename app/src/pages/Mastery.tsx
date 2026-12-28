@@ -54,7 +54,6 @@ function CardFace({ m, level, rank, share, shiny, figure }: CardProps) {
   const points = level === m.level ? m.points : levelPoints(level)
   return (
     <span className="tc-in">
-      <span className="tc-rays" />
       <span className="tc-art"><BodyPicture map={bodyMap([m.exerciseId])} figure={figure} width={420} /></span>
       <span className="tc-group">{ex.group}</span>
       <span className="tc-level num">{level}</span>
