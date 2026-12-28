@@ -15,7 +15,7 @@ export const GOALS = {
 
 /** Übungs-Meisterschaft: Stufe n braucht base * n² Punkte. */
 export const MASTERY = {
-  base: 5,
+  base: 1,
   perWorkingSet: 1,
   perRecord: 5,
   maxLevel: 50,
@@ -23,13 +23,16 @@ export const MASTERY = {
 
 /** Ränge der Meisterschaft: ab dieser Stufe trägt die Übung den Namen. */
 export const MASTERY_TIERS: ReadonlyArray<{ level: number; name: string }> = [
-  { level: 5, name: 'Bronze' },
-  { level: 10, name: 'Silber' },
-  { level: 15, name: 'Gold' },
-  { level: 20, name: 'Platin' },
-  { level: 30, name: 'Diamant' },
-  { level: 40, name: 'Meister' },
-  { level: 50, name: 'Legende' },
+  { level: 4, name: 'Bronze' },
+  { level: 7, name: 'Silber' },
+  { level: 10, name: 'Gold' },
+  { level: 14, name: 'Platin' },
+  { level: 19, name: 'Diamant' },
+  { level: 24, name: 'Meister' },
+  { level: 30, name: 'Legende' },
+  { level: 37, name: 'Mythisch' },
+  // etwa 5 Jahre bei einer Übung pro Woche (3 Sätze + 1 Rekord)
+  { level: 45, name: 'Unendlich' },
 ]
 
 /** Geist-Rennen: Vergleich mit deinem Satz von früher. */

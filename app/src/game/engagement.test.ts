@@ -43,8 +43,8 @@ describe('Ziele', () => {
 describe('Meisterschaft', () => {
   it('Stufen wachsen quadratisch, mit Obergrenze', () => {
     expect(masteryLevel(0)).toBe(0)
-    expect(masteryLevel(5)).toBe(1)
-    expect(masteryLevel(125)).toBe(5)
+    expect(masteryLevel(1)).toBe(1)
+    expect(masteryLevel(25)).toBe(5)
     expect(masteryLevel(1e9)).toBe(50)
   })
   it('Aufwärmsätze zählen nicht, Rekorde geben Extrapunkte', () => {
@@ -52,9 +52,9 @@ describe('Meisterschaft', () => {
     expect(masteryOf('bench', sets).points).toBe(1 + 6)
   })
   it('Rangnamen', () => {
-    expect(masteryTier(4)).toBe('')
-    expect(masteryTier(5)).toBe('Bronze')
-    expect(masteryTier(12)).toBe('Silber')
+    expect(masteryTier(3)).toBe('')
+    expect(masteryTier(4)).toBe('Bronze')
+    expect(masteryTier(8)).toBe('Silber')
   })
   it('sortiert nach Punkten', () => {
     const sets = [set({}), set({ exerciseId: 'squat' }), set({ exerciseId: 'squat' })]
@@ -108,8 +108,8 @@ describe('Geist-Rennen', () => {
 describe('Übungskarten', () => {
   const set = (o: Partial<SetRecord>): SetRecord => ({ workoutId: 1, exerciseId: 'bankdruecken', loggedAt: 0, warmup: false, weightKg: 0, reps: 0, ...o })
 
-  it('zählt den Rang von 0 (neu) bis 7 (Legende)', () => {
-    expect([0, 4, 5, 10, 29, 30, 50].map(rankIndex)).toEqual([0, 0, 1, 2, 4, 5, 7])
+  it('zählt den Rang von 0 (neu) bis 9 (Unendlich)', () => {
+    expect([0, 3, 4, 7, 23, 24, 30, 45, 50].map(rankIndex)).toEqual([0, 0, 1, 2, 5, 6, 7, 9, 9])
   })
 
   it('nimmt als Bestwert das schwerste Gewicht, dann die meisten Wiederholungen, ohne Aufwärmen', () => {
@@ -123,6 +123,6 @@ describe('Übungskarten', () => {
     const cards = [{ exerciseId: 'a', level: 11 }, { exerciseId: 'b', level: 6 }, { exerciseId: 'c', level: 2 }]
     expect(rankUps(null, cards)).toEqual({})
     expect(rankUps({ a: 1, b: 1 }, cards)).toEqual({ a: 1 })
-    expect(rankUps({ a: 2 }, cards)).toEqual({ b: 0 })
+    expect(rankUps({ a: 3 }, cards)).toEqual({ b: 0 })
   })
 })

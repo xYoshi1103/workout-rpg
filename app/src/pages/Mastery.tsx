@@ -25,7 +25,9 @@ const RANKS = [
   ['Platin', '#dbfff6', '#5fdcc4', '#14685c'],
   ['Diamant', '#e8fdff', '#52d8ff', '#14568f'],
   ['Meister', '#e6d6ff', '#9d6bff', '#3a1787'],
-  ['Legende', '#ffe1f4', '#ff6ac8', '#3b6bff'],
+  ['Legende', '#ffe9b0', '#ff9a2e', '#a3330a'],
+  ['Mythisch', '#ffc2cc', '#ff3d62', '#7a0022'],
+  ['Unendlich', '#ffffff', '#b98cff', '#3b4bff'],
 ] as const
 
 const rankVars = (r: number) => ({ '--a': RANKS[r][1], '--b': RANKS[r][2], '--c': RANKS[r][3] }) as React.CSSProperties
@@ -63,6 +65,7 @@ function CardFace({ m, level, rank, share, shiny, figure }: CardProps) {
         <span className="tc-bar" role="progressbar" aria-valuenow={Math.round(share * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Fortschritt ${ex.name}`}><i style={{ width: `${share * 100}%` }} /></span>
         <span className="tc-points">{level >= MASTERY.maxLevel ? 'Höchste Stufe' : `${points} / ${levelPoints(level + 1)} Punkte`}</span>
       </span>
+      <span className="tc-deco" aria-hidden="true"><i /><i /><i /><i /></span>
       <span className="tc-holo" />
     </span>
   )
@@ -128,7 +131,7 @@ function CardView({ m, sets, shiny, from, settings: s, onClose }: { m: Mastery; 
       <div className="tc-wrap">
         <button className="icon-btn tc-close" aria-label="Schließen" autoFocus onClick={onClose}>✕</button>
         <div className={`tc-stage ${phase}`} ref={stage} onPointerMove={tilt} onPointerLeave={level} onPointerUp={level}>
-          <div key={`${shown}-${run}`} className={`tc ${shiny ? 'shiny' : ''}`} style={rankVars(shown)}>
+          <div key={`${shown}-${run}`} className={`tc r${shown} ${shiny ? 'shiny' : ''}`} style={rankVars(shown)}>
             <CardFace m={m} rank={shown} level={phase === 'charge' ? MASTERY_TIERS[rank - 1].level - 1 : m.level} share={phase === 'charge' ? 1 : m.share} shiny={shiny} figure={s.figure} />
           </div>
         </div>
@@ -145,7 +148,7 @@ function CardView({ m, sets, shiny, from, settings: s, onClose }: { m: Mastery; 
         <h2>Ränge dieser Karte</h2>
         <div className="tc-ladder">
           {RANKS.map(([r, a], i) => (
-            <div key={r} className={i > rank ? 'no' : i === rank ? 'is' : ''} style={{ '--a': a } as React.CSSProperties}>
+            <div key={r} className={`r${i} ${i > rank ? 'no' : i === rank ? 'is' : ''}`} style={{ '--a': a } as React.CSSProperties}>
               <i aria-hidden="true" />
               {r}
               <span className="muted">{i ? `ab ${MASTERY_TIERS[i - 1].level}` : 'Start'}</span>
@@ -228,7 +231,7 @@ export function MasteryPage({ settings }: { settings: Settings }) {
           const rank = m.exerciseId in ups ? ups[m.exerciseId] : rankIndex(m.level)
           const shiny = shines?.has(m.exerciseId) ?? false
           return (
-            <button key={m.exerciseId} className={`tc ${shiny ? 'shiny' : ''} ${m.exerciseId in ups ? 'ready' : ''}`} style={rankVars(rank)} onClick={() => openCard(m.exerciseId)}>
+            <button key={m.exerciseId} className={`tc r${rank} ${shiny ? 'shiny' : ''} ${m.exerciseId in ups ? 'ready' : ''}`} style={rankVars(rank)} onClick={() => openCard(m.exerciseId)}>
               <CardFace m={m} rank={rank} level={m.level} share={m.share} shiny={shiny} figure={settings.figure} />
               {m.exerciseId in ups && <span className="tc-badge">Aufstieg!</span>}
             </button>
