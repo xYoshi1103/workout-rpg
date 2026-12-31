@@ -819,11 +819,19 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .plan-exs > .card-row { flex-wrap: wrap; gap: 2px 12px; margin-bottom: 6px; }
 .plan-exs > .card-row span { font-size: 14px; }
 .plan-exs > p { margin: 8px 0 0; font-size: 14px; }
-.plan-ex { padding: 14px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.plan-ex strong { font-weight: 600; }
-.rep-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.rep-chips span { padding: 4px 10px; border-radius: 9px; font-size: 14px; background: rgba(255, 255, 255, 0.08); }
-.rep-chips small { margin-left: auto; font-size: 13px; color: var(--muted); }
+.plan-ex { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.plan-ex summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 10px 0; list-style: none; cursor: pointer; }
+.plan-ex summary::-webkit-details-marker { display: none; }
+.plan-ex summary > span { min-width: 0; }
+.plan-ex strong { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: break-word; hyphens: auto; }
+.plan-ex small { display: block; margin-top: 2px; font-size: 14.5px; color: var(--muted); }
+.plan-ex svg { flex: none; color: var(--muted); transform: rotate(90deg); transition: transform 0.15s; }
+.plan-ex[open] svg { transform: rotate(-90deg); }
+.plan-ex ol { list-style: none; margin: 0 0 14px; padding: 4px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); }
+.plan-ex li { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; min-height: 42px; font-size: 14.5px; }
+.plan-ex li + li { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.plan-ex li span { color: var(--muted); }
+.plan-ex li b { font-weight: 600; }
 .rows { display: grid; }
 .rows button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 8px 0; text-align: left; background: none; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .rows strong { display: block; font-weight: 600; }

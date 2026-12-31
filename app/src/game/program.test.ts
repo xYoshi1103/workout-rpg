@@ -4,7 +4,7 @@ import { MUSCLES, TRAINS } from '../config/muscles'
 import { CHOICES, PROGRAMS } from '../config/program'
 import type { WorkoutRecord } from '../db/types'
 import { muscleSets } from './setplan'
-import { adviseSet, daysIn, exercisesOf, fullWeeks, inBudget, parseSets, planText, programOf, schedule, slotsOf } from './program'
+import { adviseSet, daysIn, exercisesOf, fullWeeks, inBudget, parseSets, planText, programOf, schedule, setsText, slotsOf } from './program'
 
 const P = programOf()
 const SLOTS = slotsOf(P)
@@ -89,6 +89,9 @@ describe('Programm', () => {
   })
   it('Schreibweise', () => {
     expect(parseSets('10-12@90 max12@90 8-10s@60 30t@60 frei@60').map(planText)).toEqual(['10–12', 'max. 12', '8–10 je Seite', '30 s', 'frei'])
+    expect(['10-12@90 8-10@90 6-8@90', 'max12@90 max12@90', '10s@60 10s@60', '30t@60 30t@60', 'frei@60'].map((x) => setsText(parseSets(x)))).toEqual([
+      '3 Sätze, 6–12 Wdh.', '2 Sätze, bis zu 12 Wdh.', '2 Sätze, 10 Wdh. je Seite', '2 Sätze, 30 Sekunden halten', '1 Satz, so viele du sauber schaffst',
+    ])
   })
 })
 

@@ -7,16 +7,15 @@ import { db } from '../db/db'
 import { startProgram, startProgramWorkout, stopProgram, useProgram } from '../db/program'
 import type { SetPlan } from '../db/types'
 import { useActiveWorkout, useToday } from '../db/workouts'
-import { blockOf, daysIn, exercisesOf, planText, sessionMinutes, shortSession, slotsOf } from '../game/program'
+import { blockOf, daysIn, exercisesOf, planText, sessionMinutes, setsText, shortSession, slotsOf } from '../game/program'
 import { dateOfDay, weekStart, weekdayOf } from '../lib/date'
+import { formatClock } from '../lib/format'
 import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
 import { StartSheet } from '../ui/StartSheet'
 
-const restText = (sets: readonly SetPlan[]) => {
-  const r = sets.map((x) => x.rest), lo = Math.min(...r), hi = Math.max(...r)
-  return `${lo === hi ? lo : `${lo}–${hi}`} s Pause`
-}
+const restText = (sec: number) => (sec < 120 ? `${sec} s` : sec % 60 ? `${formatClock(sec)} min` : `${sec / 60} min`)
+const repsText = (p: SetPlan) => (p.kind === 'free' ? 'Anzahl frei' : p.kind === 'time' ? planText(p) : p.kind === 'side' ? planText(p).replace(' je', ' Wdh. je') : `${planText(p)} Wdh.`)
 
 /** Ein Plan mit festem Ablauf: ansehen, starten, durchblättern */
 export function PlanPage() {
@@ -83,17 +82,14 @@ function PlanView({ plan }: { plan: Program }) {
       <section className="plan-exs" aria-label={`Übungen für ${slot.session}`}>
         <div className="card-row"><h2>{slot.session}</h2><span className="muted num">{list.reduce((a, x) => a + x.sets.length, 0)} Sätze, {sessionMinutes(list)} Minuten</span></div>
         {list.map((x) => (
-          <div key={x.id} className="plan-ex">
-            <strong>{getExercise(x.id).name}</strong>
-            <div className="rep-chips">
-              {x.sets[0].kind === 'free'
-                ? <span>{x.sets.length} Sätze, Anzahl frei</span>
-                : x.sets.map((p, k) => <span key={k} className="num">{planText(p)}</span>)}
-              <small className="num">{restText(x.sets)}</small>
-            </div>
-          </div>
+          <details key={`${slot.week}-${slot.session}-${x.id}`} className="plan-ex">
+            <summary><span><strong lang="de">{getExercise(x.id).name}</strong><small className="num">{setsText(x.sets)}</small></span><Icon name="next" size={20} /></summary>
+            <ol>
+              {x.sets.map((p, k) => <li key={k} className="num"><span>Satz {k + 1}</span><b>{repsText(p)}</b><span>{restText(p.rest)} Pause</span></li>)}
+            </ol>
+          </details>
         ))}
-        <p className="muted">Vorher: {PROGRAM_WARMUP}. Die Zahlen sind Wiederholungen je Satz.</p>
+        <p className="muted">Vorher: {PROGRAM_WARMUP}. Tippe auf eine Übung, um jeden Satz und die Pausen zu sehen.</p>
       </section>
 
       {!program ? (

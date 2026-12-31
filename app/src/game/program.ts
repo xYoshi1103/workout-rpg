@@ -201,6 +201,15 @@ export function planText(p: SetPlan): string {
   return p.kind === 'max' ? `max. ${range}` : p.kind === 'side' ? `${range} je Seite` : p.kind === 'time' ? `${range} s` : range
 }
 
+/** Alle Sätze einer Übung in einer Zeile: „4 Sätze, 6–12 Wdh.“ */
+export function setsText(sets: readonly SetPlan[]): string {
+  const { kind } = sets[0]
+  const lo = Math.min(...sets.map((x) => x.lo)), hi = Math.max(...sets.map((x) => x.hi))
+  const range = lo === hi ? String(hi) : `${lo}–${hi}`
+  return `${sets.length} ${sets.length === 1 ? 'Satz' : 'Sätze'}, ${
+    kind === 'free' ? 'so viele du sauber schaffst' : kind === 'max' ? `bis zu ${hi} Wdh.` : kind === 'time' ? `${range} Sekunden halten` : `${range} Wdh.${kind === 'side' ? ' je Seite' : ''}`}`
+}
+
 /** Vorgabe für Satz `k`. Ohne Programm ergibt sie sich aus Übungsart und Trainingsziel. */
 export function planFor(w: Pick<WorkoutRecord, 'plan'>, e: Exercise, k: number, s: Pick<Settings, 'goal' | 'restSeconds'>): SetPlan {
   // Nach dem Tauschen kann die Vorgabe nicht passen: Sekunden für eine Übung mit Wiederholungen oder umgekehrt
