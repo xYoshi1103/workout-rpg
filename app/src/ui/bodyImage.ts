@@ -14,15 +14,15 @@ export const MASKS: Record<BodyView, MuscleId[]> = {
 }
 
 type Rgb = [number, number, number]
-const LUM: Rgb = [0.3, 0.55, 0.15]
-const lum = (c: ArrayLike<number>) => c[0] * LUM[0] + c[1] * LUM[1] + c[2] * LUM[2]
-const smooth = (a: number, b: number, v: number) => {
+export const LUM: Rgb = [0.3, 0.55, 0.15]
+export const lum = (c: ArrayLike<number>) => c[0] * LUM[0] + c[1] * LUM[1] + c[2] * LUM[2]
+export const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 
 /** Farbwelt aus den CSS-Variablen, Werte 0 bis 1 */
-function worldColors() {
+export function worldColors() {
   const css = getComputedStyle(document.documentElement)
   const rgb = (name: string, fallback: string): Rgb => {
     const v = css.getPropertyValue(name).trim()
@@ -33,7 +33,7 @@ function worldColors() {
 }
 
 const images = new Map<string, Promise<HTMLImageElement>>()
-function load(name: string) {
+export function load(name: string) {
   let p = images.get(name)
   if (!p) {
     p = new Promise((ok, fail) => {

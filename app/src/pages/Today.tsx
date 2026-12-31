@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BACKUP_REMINDER_DAYS } from '../config/balance'
 import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../config/defaults'
@@ -19,6 +19,7 @@ import { recapKey } from '../game/recap'
 import { dayNumber, weekStart } from '../lib/date'
 import { whenText } from '../lib/when'
 import { BodyPicture } from '../ui/BodyPicture'
+import { arriveFigure, leaveFigure } from '../ui/glide'
 import { downloadBackup } from '../ui/DataSection'
 import { Icon } from '../ui/Icon'
 import { blockImage } from '../ui/mine/Block'
@@ -42,6 +43,12 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
     return new Set(days.filter((d) => d >= monday && d <= today))
   }, [monday, today])
   const busy = useRef(false)
+  const fig = useRef<HTMLDivElement | null>(null)
+  const reduce = s.reduceMotion
+  const place = useCallback((el: HTMLDivElement | null) => {
+    fig.current = el
+    if (el) arriveFigure(el, reduce)
+  }, [reduce])
   if (active === undefined || program === undefined) return null
 
   const next = program?.next ?? null
@@ -58,12 +65,16 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
   const weekDone = (w: number) => !!program && program.slots.every((x) => x.week !== w || program.finished.has(x.index))
 
   const start = async () => {
-    if (active) return nav('/workout')
+    const go = () => {
+      leaveFigure(fig.current)
+      nav('/workout')
+    }
+    if (active) return go()
     if (!program || !next || busy.current) return
     busy.current = true // verhindert doppelte Trainings bei langsamem Speicher
     try {
       await startProgramWorkout(db, program.start, next)
-      nav('/workout')
+      go()
     } finally {
       busy.current = false
     }
@@ -137,7 +148,7 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
         })}
       </motion.div>
 
-      <div className={`today-fig ${ids.length ? '' : 'rest'}`} aria-hidden="true"><BodyPicture map={figure} figure={s.figure} /></div>
+      <div className={`today-fig ${ids.length ? '' : 'rest'}`} aria-hidden="true"><div ref={place}><BodyPicture map={figure} figure={s.figure} /></div></div>
 
       <motion.section className="today-lo" {...rise(1)} aria-label="Heute">
         {main}

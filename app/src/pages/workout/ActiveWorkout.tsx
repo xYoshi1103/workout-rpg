@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { CARDIO_MIN_PER_KM } from '../../config/balance'
 import { getExercise, type Exercise } from '../../config/exercises'
 import { BLOCK, MINE, ORES } from '../../config/mine'
-import { SETPLAN } from '../../config/muscles'
+import { MUSCLES, SETPLAN, trainsOf, type MuscleId } from '../../config/muscles'
 import { PROGRAM_WARMUP } from '../../config/program'
 import { chooseCoach, swapForPlan, useLightWorkouts } from '../../db/coach'
 import { useStock } from '../../db/mine'
@@ -14,6 +14,7 @@ import {
   addExerciseToWorkout, deleteSet, discardWorkout, dropExercise, finishWorkout, lastSessionSets, logSet, reorderWorkout, setGoalOf, setWorkoutGoal,
   swapExerciseInWorkout, useExerciseHistory, useToday, useWorkoutSets,
 } from '../../db/workouts'
+import { bodyMap } from '../../game/bodyMap'
 import { bestRecords } from '../../game/celebrate'
 import { COACH, findStall, isLight } from '../../game/coach'
 import { lifts } from '../../game/lifts'
@@ -26,10 +27,12 @@ import { isOpen as openCardio, minutesOf, nextOpen, postpone } from '../../game/
 import { isEndurance, paceSecPerKm } from '../../game/strength'
 import { alreadyWarm, warmupPlan } from '../../game/warmup'
 import {
-  displayToKm, fmt, formatClock, formatPace, formatWeight, fromDisplayWeight, kmToDisplay, stepInKg, toDisplayWeight, weightStepDisplay,
+  displayToKm, fmt, formatClock, formatPace, formatWeight, fromDisplayWeight, kmToDisplay, softBreaks, stepInKg, toDisplayWeight, weightStepDisplay,
 } from '../../lib/format'
 import { buzz } from '../../lib/haptics'
 import { setWords } from '../../lib/liftText'
+import { useWakeLock } from '../../lib/wakeLock'
+import { isArriving, leaveFigure } from '../../ui/glide'
 import { Celebration, type CelebrationData } from '../../ui/Celebration'
 import { Stepper } from '../../ui/controls'
 import { GoalHit, TargetIcon, type GoalHitData } from '../../ui/GoalHit'
@@ -45,11 +48,26 @@ import { BigStepper } from './BigStepper'
 import { CoachSheet } from './CoachSheet'
 import { ExercisePicker } from './ExercisePicker'
 import { RestCard, type RestState } from './RestCard'
+import { TrainFigure } from './TrainFigure'
 
 const pending = pendingHaul(typeof localStorage === 'undefined' ? undefined : localStorage)
 
 /** Schutz vor versehentlichem Doppeltipp auf "Satz geschafft" */
 const DOUBLE_TAP_MS = 500
+
+/** Wer die Uhr einmal klein macht, will sie beim nächsten Satz nicht wieder groß */
+const SMALL_CLOCK = 'rest-small'
+
+const muscleList = (ids: readonly MuscleId[]) => {
+  const names = ids.map((id) => MUSCLES.find((m) => m.id === id)!.label)
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}` : names[0]
+}
+/** „Brust, dazu Trizeps und Schultern“ */
+const musclesOf = (e: Exercise) => {
+  if (e.type === 'run' || e.group === 'Mobility') return null
+  const { main, side = [] } = trainsOf(e)
+  return main.length ? muscleList(main) + (side.length ? `, dazu ${muscleList(side)}` : '') : null
+}
 
 /** Laufendes Training: eine Übung, ihre Sätze untereinander, der aktuelle ist aufgeklappt. */
 export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord; settings: Settings }) {
@@ -74,6 +92,15 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [dial, setDial] = useState<{ key: string; weightKg: number; reps: number } | null>(null)
   const [cardio, setCardio] = useState<{ id: string; distanceKm: number; durationSec: number } | null>(null)
   const [rest, setRest] = useState<RestState | null>(null)
+  const [bigClock, setBigClock] = useState(false)
+  const showClock = (big: boolean) => {
+    setBigClock(big)
+    if (big) localStorage.removeItem(SMALL_CLOCK)
+    else localStorage.setItem(SMALL_CLOCK, '1')
+  }
+  useWakeLock()
+  /** Von „Heute“ gekommen: der Inhalt steigt auf, während die Figur nach oben gleitet */
+  const [enter] = useState(() => !s.reduceMotion && isArriving())
   /** Übung, bei der über das Ziel hinaus noch ein Satz gemacht wird */
   const [extraFor, setExtraFor] = useState<string | null>(null)
   const [panel, setPanel] = useState<'menu' | 'sets' | 'list' | 'swap' | 'add' | 'end' | 'past' | 'coach' | 'coach-swap' | null>(null)
@@ -209,7 +236,10 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     buzz(s.haptics, 25)
     const lastOfAll = !nextId && doneHere + 1 >= goal
     // Sofort los mit der Pause, ohne auf die Datenbank zu warten
-    if (now) setRest(lastOfAll ? null : { endsAt: Date.now() + now.plan.rest * 1000, total: now.plan.rest })
+    if (now) {
+      setRest(lastOfAll ? null : { endsAt: Date.now() + now.plan.rest * 1000, total: now.plan.rest })
+      setBigClock(doneHere + 1 < goal && !localStorage.getItem(SMALL_CLOCK))
+    }
     setExtraFor(null)
     // Besser als letztes Mal: zählt je Übung und Training einmal
     const reached = !!now?.last && (now.kind === 'more-weight' || now.kind === 'more-reps') && !exSets.some((x) => x.goal) && meetsGoal(value, now)
@@ -228,7 +258,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     group.sets.push({ setId: r.setId, hits: grown.hits - haul.hits, ores: found?.ores ?? {}, vein: !!found?.vein, prs: r.prs, bigMoment: r.bigMoment, ...(reached && { goal: goalData(ex, logged) }) })
     pending.set(group)
     // Gefeiert wird erst, wenn die Übung geschafft ist
-    if (doneHere + 1 >= goal) celebrate(grown.hits)
+    if (doneHere + 1 >= goal) {
+      celebrate(grown.hits)
+      // Erst jetzt, sonst blitzt die Uhr kurz vor der Feier auf
+      if (now && !lastOfAll) setBigClock(!localStorage.getItem(SMALL_CLOCK))
+    }
   }
 
   const goalData = (e: Exercise, set: SetRecord): GoalHitData => {
@@ -342,11 +376,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const openIds = workout.exerciseIds.filter(isOpen)
 
   return (
-    <div className="app tr">
+    <div className={`app tr ${enter ? 'enter' : ''}`}>
       <header className="tr-top">
-        <button type="button" className="icon-plain" aria-label="Zurück, das Training läuft weiter" onClick={() => nav('/')}><Icon name="back" /></button>
+        <button type="button" className="icon-plain" aria-label="Zurück, das Training läuft weiter" onClick={() => { leaveFigure(document.querySelector('.tr-fig')); nav('/') }}><Icon name="back" /></button>
         <span className="muted num">{title}</span>
         <button type="button" className="sec" onClick={() => setPanel('end')}>Beenden</button>
+        {ex && <button type="button" className="icon-plain" aria-label="Menü: tauschen, später machen, Sätze ändern" onClick={() => setPanel('menu')}><Icon name="more" /></button>}
       </header>
       {count > 0 && (
         <div className="tr-steps" role="img" aria-label={`Übung ${i + 1} von ${count}`}>
@@ -362,8 +397,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       ) : (
         <>
           <div className="tr-name">
-            <h1 lang="de" className={ex.name.length > 26 ? 'long' : ''}>{ex.name}</h1>
-            <button type="button" className="icon-plain" aria-label="Menü: tauschen, später machen, Sätze ändern" onClick={() => setPanel('menu')}><Icon name="more" /></button>
+            <div>
+              <h1 lang="de" className={ex.name.length > 22 ? 'long' : ''}>{softBreaks(ex.name)}</h1>
+              {musclesOf(ex) && <p>{musclesOf(ex)}</p>}
+            </div>
+            <TrainFigure day={bodyMap(workout.exerciseIds, (id) => setGoalOf(workout, id))} map={bodyMap([ex.id])} figure={s.figure} reduce={s.reduceMotion} />
           </div>
           {hint && <p className="tr-hint">{hint}</p>}
 
@@ -466,8 +504,15 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
               rest={rest}
               haptics={s.haptics}
               sound={s.sound}
-              next={finished && nextId ? 'Dann die nächste Übung' : now && !finished ? `Satz ${doneHere + 1}: ${setText(value, ex.id)}` : 'Weiter geht’s'}
-              onSkip={() => setRest(null)}
+              big={bigClock && !block && !party && !goalHit && !panel}
+              onBig={showClock}
+              reduce={s.reduceMotion}
+              next={finished && nextId ? { label: 'Dann', value: softBreaks(getExercise(nextId).name), short: ['Pause', 'dann die nächste Übung'] } : now && !finished ? { label: `Dann Satz ${doneHere + 1}`, value: setText(value, ex.id), short: [`Satz ${doneHere + 1}`, setText(value, ex.id)] } : { label: 'Pause', value: 'Weiter geht’s', short: ['Pause', 'Weiter geht’s'] }}
+              go={finished && nextId ? 'Zur nächsten Übung' : 'Zum Satz'}
+              onSkip={() => {
+                setRest(null)
+                if (bigClock && finished && next >= 0) show(next)
+              }}
               onAdd={() => setRest({ endsAt: rest.endsAt + 15000, total: rest.total + 15 })}
             />
           )}

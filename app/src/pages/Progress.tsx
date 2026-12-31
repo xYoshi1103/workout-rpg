@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../config/exercises'
 import { useBody } from '../db/body'
 import { db } from '../db/db'
+import { useMuscleWeek } from '../db/muscles'
 import { usePhotos } from '../db/photos'
 import { useProgram } from '../db/program'
 import { recapPath, useRecaps } from '../db/recap'
@@ -15,6 +16,7 @@ import { bodyText } from '../lib/bodyText'
 import { dateOfDay } from '../lib/date'
 import { setWords, valueText } from '../lib/liftText'
 import { Icon } from '../ui/Icon'
+import { MuscleFigure } from '../ui/MuscleFigure'
 import { PhotoImage } from '../ui/PhotoImage'
 import { Spark } from '../ui/Spark'
 
@@ -25,8 +27,9 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
   const photos = usePhotos()
   const body = useBody()
   const recap = useRecaps()?.[0]
+  const muscles = useMuscleWeek(s.goal)
   const [all, setAll] = useState(false)
-  if (!sets || !photos || !body || program === undefined) return null
+  if (!sets || !photos || !body || !muscles || program === undefined) return null
 
   const from = program ? dateOfDay(program.start.day).setHours(0, 0, 0, 0) : 0
   const since = lifts(sets, from)
@@ -43,6 +46,7 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
 
   const records = ever.flatMap((l) => l.days.filter((d) => d.record)).sort((a, b) => b.at - a.at)
 
+  const worked = muscles.filter((m) => m.sets > 0).length
   const weight = bodyPoints(body, 'weight'), waist = bodyPoints(body, 'waist')
   const curve = weight.length ? weight : waist
   const poses = photos.filter((p) => p.pose === (photos.find((x) => x.pose === 'front') ?? photos[0])?.pose)
@@ -61,6 +65,12 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
           {first ? <><PhotoImage photo={first} />{last !== first && <PhotoImage photo={last} className="right" />}</> : <Icon name="camera" size={38} />}
         </span>
         <span><strong>Vorher und nachher</strong><small>{photoText}</small></span>
+      </button>
+
+      <button type="button" className="mu-link" onClick={() => nav('/muskeln')}>
+        <span><strong>Deine Woche</strong><small>{worked ? `${worked} von ${muscles.length} Muskeln haben schon gearbeitet` : 'Sieh, welche Muskeln du trainierst'}</small></span>
+        <MuscleFigure heat={Object.fromEntries(muscles.map((m) => [m.id, m.heat]))} figure={s.figure} width={300} reduce={s.reduceMotion} />
+        <Icon name="next" />
       </button>
 
       {recap && (

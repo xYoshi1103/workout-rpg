@@ -59,3 +59,7 @@ export const displayToKm = (v: number, unit: DistanceUnit) => (unit === 'km' ? v
 /** Gewichtsstufe einer Übung in kg, passend zur angezeigten Einheit (lb hat eigene Stufen). */
 export const stepInKg = (stepKg: number, unit: WeightUnit) =>
   stepKg > 0 ? fromDisplayWeight(weightStepDisplay(stepKg, unit), unit) : 0
+
+/** Lange deutsche Übungsnamen nur an der Wortfuge trennen („Schrägbank-drücken“), auch wenn der Browser keine Silben kennt */
+export const softBreaks = (name: string): string =>
+  name.replace(/(\p{L}{4})(drücken|heben|beugen?|beuger|strecker|ziehen|rudern|presse|curls)/gu, '$1\u00AD$2')

@@ -9,6 +9,7 @@ import { CameraPage } from './pages/Camera'
 import { ExercisesPage } from './pages/Exercises'
 import { LiftPage } from './pages/Lift'
 import { MinePage } from './pages/Mine'
+import { MusclesPage } from './pages/Muscles'
 import { Onboarding } from './pages/Onboarding'
 import { PhotosPage } from './pages/Photos'
 import { PlansPage } from './pages/Plans'
@@ -78,6 +79,7 @@ export default function App() {
             <Route path="/plan/:id" element={<PlanPage />} />
             <Route path="/mine" element={<MinePage settings={settings} />} />
             <Route path="/fortschritt" element={<ProgressPage settings={settings} />} />
+            <Route path="/muskeln" element={<MusclesPage settings={settings} />} />
             <Route path="/rekorde" element={<RecordsPage settings={settings} />} />
             <Route path="/uebung/:id" element={<LiftPage settings={settings} />} />
             <Route path="/rueckblick/:run/:art" element={<RecapPage settings={settings} />} />

@@ -228,3 +228,15 @@ Kommt eine Übung drei Trainings lang nicht voran, steht vor dem ersten Satz ein
 ### Rückblick
 
 `/rueckblick/:run/halbzeit` und `/ende` (`game/recap.ts`, `pages/Recap.tsx`): Seite für Seite zum Weitertippen. Seiten ohne Daten entfallen. Angeboten nach dem entscheidenden Training, auf „Heute“ (Halbzeit einmal, höchstens zwei Wochen lang) und immer unter „Fortschritt“. Gesehen steht im Profil (`recapSeen`). Bei den Steigerungen zählen Grundübungen dreifach, Bauchübungen kaum. Das Bild (`ui/recapImage.ts`) zeigt die Figur; eigene Fotos kommen nur per Schalter dazu, und der ist jedes Mal aus. Beide Bilder zum Teilen nutzen `ui/shareCanvas.ts`.
+
+### Muskelkarte
+
+`/muskeln` (unter „Fortschritt“) zeigt die ganze Figur, jeder Muskel leuchtet so hell, wie er in der Kalenderwoche trainiert wurde. Richtwerte sind `MUSCLES[].weekly` mal Ziel, Mithelfen zählt halb (`game/muscleWeek.ts`). Was der Plan in dieser Woche noch bringt, zählt mit: „Hier ist noch Platz“ steht nur da, wenn auch damit unter 60 Prozent zusammenkommen, und nie in einer leichten Woche. Gemalt wird in `ui/bodyLayers.ts`: Oberkörper und Beine werden übereinandergelegt (`FIT`), jeder Muskel ist eine eigene Lichtschicht.
+
+### Große Pausenuhr
+
+Nach jedem Satz geht die Pause als ganze Seite auf (`RestClock` in `pages/workout/RestCard.tsx`), beim letzten Satz einer Übung erst nach der Feier. „Kleiner“ macht daraus die Karte unten, das merkt sich das Gerät (`localStorage`, `rest-small`), bis man die Karte wieder antippt. Der Bildschirm bleibt im Training an, höchstens 20 Minuten ohne Berührung (`lib/wakeLock.ts`).
+
+### Figur im Training
+
+Neben dem Übungsnamen steht die Figur mit den Muskeln der Übung (`TrainFigure.tsx`). Beim Wechsel zwischen „Heute“ und Training gleitet sie von der einen Stelle zur anderen (`ui/glide.ts`), bei weniger Bewegung steht sie sofort da.
