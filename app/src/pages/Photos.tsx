@@ -1,9 +1,9 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { deletePhoto, usePhotos } from '../db/photos'
-import { updateSettings } from '../db/settings'
 import type { PhotoRecord, Pose, Settings } from '../db/types'
 import { POSES, POSE_LABEL, nextPose, outlineUrl, savePhoto } from '../lib/photo'
+import { BackgroundToggle } from '../ui/BackgroundToggle'
 import { Icon } from '../ui/Icon'
 import { PhotoImage } from '../ui/PhotoImage'
 import { Sheet } from '../ui/Sheet'
@@ -86,6 +86,7 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
         {POSES.map((p) => <button key={p} type="button" aria-pressed={p === pose} onClick={() => { setPick({}); setParams({ ansicht: p }, { replace: true }) }}>{POSE_LABEL[p]}</button>)}
       </div>
 
+      <div className="cmp-wrap">
       {list.length > 1 && left && right ? <Compare key={pose} left={left} right={right} cut={cut} />
         : list.length === 1 ? (
           <div className="cmp single"><PhotoImage photo={list[0]} cut={cut} alt={`${label(list[0])}, ${dayText(list[0])}`} /><span className="cmp-tag left">{label(list[0])}{list[0].week && <small>{dayText(list[0])}</small>}</span></div>
@@ -95,12 +96,8 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
             <span><strong>{pose === 'side' ? 'Oberkörper von der Seite' : 'Dein erstes Foto'}</strong><small>{pose === 'side' ? 'Hier sieht man Haltung, Bauch und Brust am besten.' : 'Gleicher Ort, gleiches Licht, enge Kleidung. Dann sieht man später am meisten.'}</small></span>
           </button>
         )}
-      {list.length > 0 && (
-        <div className="seg" role="group" aria-label="Hintergrund">
-          <button type="button" aria-pressed={!s.bodyOnly} onClick={() => void updateSettings({ bodyOnly: false })}>Original</button>
-          <button type="button" aria-pressed={!!s.bodyOnly} onClick={() => void updateSettings({ bodyOnly: true })}>Nur Körper</button>
-        </div>
-      )}
+      {list.length > 0 && <BackgroundToggle on={!!s.bodyOnly} busy={busy} />}
+      </div>
       <div role="status">
         {busy && <p className="muted" style={{ margin: 0 }}>Der Körper wird ausgeschnitten. Beim ersten Mal lädt die App dafür einmalig etwa 20 MB.</p>}
         {failed && <p className="muted" style={{ margin: 0 }}>Das Ausschneiden hat nicht geklappt. Beim ersten Mal brauchst du dafür Internet.</p>}

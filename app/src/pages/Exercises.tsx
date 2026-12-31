@@ -121,7 +121,7 @@ function Library({ settings: s }: { settings: Settings }) {
           onSaved={() => setOpen(null)}
         />
       )}
-      {open && <ExerciseDetail key={open.id} ex={open} s={s} onClose={() => setOpen(null)} onEdit={() => { setForm({ existing: open }); setOpen(null) }} />}
+      {open && <ExerciseDetail key={open.id} ex={open} onClose={() => setOpen(null)} onEdit={() => { setForm({ existing: open }); setOpen(null) }} />}
     </>
   )
 }

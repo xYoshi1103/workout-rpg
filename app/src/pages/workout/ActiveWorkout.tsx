@@ -13,6 +13,7 @@ import {
   swapExerciseInWorkout, useExerciseHistory, useToday, useWorkoutSets,
 } from '../../db/workouts'
 import { bestRecords } from '../../game/celebrate'
+import { lifts } from '../../game/lifts'
 import { addBags, blockReward, blocksWorth, cardioFactor, haulOf, isWarden, materialIndex, mineFactor, saleLines, wardenFalls } from '../../game/mine'
 import { formatMoney } from '../../game/money'
 import { gained, meetsGoal, trail } from '../../game/nextGoal'
@@ -25,15 +26,18 @@ import {
   displayToKm, fmt, formatClock, formatPace, formatWeight, fromDisplayWeight, kmToDisplay, stepInKg, toDisplayWeight, weightStepDisplay,
 } from '../../lib/format'
 import { buzz } from '../../lib/haptics'
+import { setWords } from '../../lib/liftText'
 import { Celebration, type CelebrationData } from '../../ui/Celebration'
 import { Stepper } from '../../ui/controls'
 import { GoalHit, TargetIcon, type GoalHitData } from '../../ui/GoalHit'
 import { Icon } from '../../ui/Icon'
 import { BlockHit, preloadBlock, type BlockHitData } from '../../ui/mine/Block'
 import { OreIcon } from '../../ui/mine/OreIcon'
+import { LiftHistory } from '../../ui/LiftHistory'
 import { MinutesSlider } from '../../ui/MinutesSlider'
 import { PlateRow } from '../../ui/PlateRow'
 import { Sheet } from '../../ui/Sheet'
+import { Spark } from '../../ui/Spark'
 import { BigStepper } from './BigStepper'
 import { ExercisePicker } from './ExercisePicker'
 import { RestCard, type RestState } from './RestCard'
@@ -68,7 +72,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [rest, setRest] = useState<RestState | null>(null)
   /** Übung, bei der über das Ziel hinaus noch ein Satz gemacht wird */
   const [extraFor, setExtraFor] = useState<string | null>(null)
-  const [panel, setPanel] = useState<'menu' | 'sets' | 'list' | 'swap' | 'add' | 'end' | null>(null)
+  const [panel, setPanel] = useState<'menu' | 'sets' | 'list' | 'swap' | 'add' | 'end' | 'past' | null>(null)
   const [block, setBlock] = useState<BlockHitData | null>(null)
   const [party, setParty] = useState<CelebrationData | null>(null)
   const [goalHit, setGoalHit] = useState<GoalHitData | null>(null)
@@ -89,6 +93,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const nextId = next >= 0 ? workout.exerciseIds[next] : null
   const finished = !!ex && doneHere >= goal && extraFor !== ex.id
   const lastTime = history ? lastSessionSets(history, wid) : []
+  /** Verlauf ohne das laufende Training: der Vergleich, den es zu schlagen gilt */
+  const past = history ? lifts(history.filter((x) => x.workoutId !== wid))[0] : undefined
   const step = ex ? stepInKg(ex.stepKg, s.weightUnit) : 0
 
   /** Vorgabe und Vorschlag für Satz `k` der gezeigten Übung */
@@ -415,6 +421,13 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
             </div>
           )}
 
+          {past && (
+            <button type="button" className="tr-next tr-past" onClick={() => setPanel('past')}>
+              <span><small>Dein Verlauf</small><strong>Bestes: {setWords(past.best.set, s)}</strong></span>
+              {past.points.length > 1 && <Spark points={past.points} />}<Icon name="next" />
+            </button>
+          )}
+
           {nextId && (
             <button type="button" className="tr-next" onClick={() => setPanel('list')}>
               <span><small>Danach</small><strong>{getExercise(nextId).name}</strong></span><Icon name="next" />
@@ -486,6 +499,11 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         <button className="btn-ghost" onClick={() => setPanel('swap')}>Andere Übung nehmen</button>
         {count > 1 && !finished && <button className="btn-ghost" onClick={drop}>Heute weglassen</button>}
         <button className="btn-ghost" onClick={() => setPanel('add')}>Übung hinzufügen</button>
+        <button className="btn-primary" onClick={() => setPanel(null)}>Weitertrainieren</button>
+      </Sheet>
+
+      <Sheet open={panel === 'past' && !!past} title={ex?.name ?? ''} onClose={() => setPanel(null)}>
+        {ex && past && <LiftHistory key={ex.id} lift={past} name={ex.name} settings={s} />}
         <button className="btn-primary" onClick={() => setPanel(null)}>Weitertrainieren</button>
       </Sheet>
 

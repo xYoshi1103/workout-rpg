@@ -3,8 +3,6 @@ import 'fake-indexeddb/auto'
 import { getExercise, setCustomExercises } from '../config/exercises'
 import { createDb } from '../db/db'
 import { deleteCustomExercise, getTemplate, resetTemplate, saveCustomExercise, saveTemplate } from '../db/library'
-import type { SetRecord } from '../db/types'
-import { exerciseSeries, exerciseSummary, metricFor } from './charts'
 import { addUnique, draftToExercise, emptyDraft, makeExerciseId, moveItem, removeAt, replaceAt, validateDraft } from './library'
 
 describe('Übungsliste bearbeiten', () => {
@@ -99,33 +97,5 @@ describe('Eigene Übungen und Pläne in der Datenbank', () => {
     expect(await d.customExercises.count()).toBe(0)
     expect(await d.templates.count()).toBe(0)
     d.close()
-  })
-})
-
-const set = (workoutId: number, p: Partial<SetRecord> = {}): SetRecord => ({
-  workoutId, exerciseId: 'bankdruecken', loggedAt: workoutId * 1000, warmup: false, weightKg: 100, reps: 5, ...p,
-})
-
-describe('Diagramm-Daten', () => {
-  it('Messgröße je Übung', () => {
-    expect(metricFor('bankdruecken')).toBe('oneRm')
-    expect(metricFor('klimmzuege')).toBe('reps')
-    expect(metricFor('plank')).toBe('reps')
-    expect(metricFor('lauf')).toBe('distance')
-  })
-  it('pro Einheit der beste Wert, Aufwärmsätze zählen nicht', () => {
-    const s = exerciseSeries(
-      [set(1, { weightKg: 60, reps: 10 }), set(1, { weightKg: 100, reps: 5, prs: ['weight'] }), set(1, { warmup: true, weightKg: 500 }), set(2, { weightKg: 105, reps: 5 })],
-      'oneRm',
-    )
-    expect(s).toHaveLength(2)
-    expect(s[0]).toMatchObject({ workoutId: 1, pr: true })
-    expect(s[0].value).toBeCloseTo(100 * (1 + 5 / 30))
-    expect(s[1].value).toBeGreaterThan(s[0].value)
-  })
-  it('Zusammenfassung', () => {
-    const sum = exerciseSummary([set(1), set(1, { prs: ['weight'] }), set(2, { weightKg: 110 })])
-    expect(sum).toMatchObject({ sessions: 2, sets: 3, bestWeight: 110, prs: 1 })
-    expect(sum.volumeKg).toBe(100 * 5 + 100 * 5 + 110 * 5)
   })
 })

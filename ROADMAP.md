@@ -202,7 +202,7 @@ Datenbank-Version 11 mit `photos`. Fotos kommen nur auf Wunsch in die Sicherung.
 
 ### Fotos ohne Hintergrund
 
-Umschalter „Original“ / „Nur Körper“ auf `/fotos`. Gerechnet wird auf dem Gerät mit MediaPipe (`lib/cutout.ts`, `lib/guided.ts`), gespeichert wird nur der Umriss, das Original bleibt unverändert. Paket und Modell (etwa 20 MB) lädt die App erst beim ersten Gebrauch, danach geht es ohne Netz.
+Knopf „Hintergrund entfernen“ direkt auf dem Bild, auf `/fotos` und gleich nach der Aufnahme. Gerechnet wird auf dem Gerät mit MediaPipe (`lib/cutout.ts`, `lib/guided.ts`), gespeichert wird nur der Umriss, das Original bleibt unverändert. Paket und Modell (etwa 20 MB) lädt die App erst beim ersten Gebrauch, danach geht es ohne Netz.
 MediaPipe schickt von sich aus Messwerte an Google. Die Content-Security-Policy in `index.html` sperrt das: Die App darf nur mit der eigenen Adresse sprechen. Diese Regel nicht entfernen.
 
 Ansichten: Vorne, Seite, Hinten, Beine, jeweils mit Umriss für Mann und Frau. Alle sind freiwillig, nach einem Foto schlägt die App höchstens eine weitere vor (`nextPose`).
@@ -212,3 +212,7 @@ Ansichten: Vorne, Seite, Hinten, Beine, jeweils mit Umriss für Mann und Frau. A
 `/plan` zeigt alle Pläne, `/plan/:id` einen davon. Vier mit festem Ablauf stehen in `config/program.ts` (PROGRAMS): 10-Wochen-Programm (unverändert), Ganzkörper (8 Wochen, 3-mal) und Ober- und Unterkörper (8 Wochen, 4-mal), die beiden neuen mit leichter Woche 5. Es läuft immer nur einer, ein angefangener lässt sich später fortsetzen (`pausedRun`). Fehlt die Kennung `id`, ist es das 10-Wochen-Programm.
 
 `10w-plus` ist die angepasste Version des 10-Wochen-Programms: weniger Sätze für den Oberkörper, Kniebeugen und Kreuzheben zuerst, 2,5 bis 3 Minuten Pause bei schweren Übungen, leichte Woche 5, Beintag ab Woche 6. In der App heißt es einfach „10-Wochen-Programm“. Das Original (`10w`) ist aus der Auswahl (`retired`), die Daten müssen aber bleiben: Laufende Durchgänge und frühere Trainings beziehen sich darauf.
+
+### Verlauf und Rekorde
+
+`/uebung/:id` zeigt den Verlauf einer Übung mit dem wirklich bewegten Gewicht (`ui/LiftHistory.tsx`), im Training öffnet er sich als Fenster. `/rekorde` ist die Bestenliste mit Steigerung und nächstem Rekord. Rekord heißt hier: mehr Gewicht als je zuvor, oder gleich viel mit mehr Wiederholungen (`game/lifts.ts`).

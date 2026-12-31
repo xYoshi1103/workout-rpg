@@ -6,6 +6,7 @@ import { useProfile, useSettings } from './db/settings'
 import { activeWorld } from './game/worlds'
 import { CameraPage } from './pages/Camera'
 import { ExercisesPage } from './pages/Exercises'
+import { LiftPage } from './pages/Lift'
 import { MinePage } from './pages/Mine'
 import { Onboarding } from './pages/Onboarding'
 import { PhotosPage } from './pages/Photos'
@@ -13,6 +14,7 @@ import { PlansPage } from './pages/Plans'
 import { PlanPage } from './pages/Plan'
 import { PlanNewPage } from './pages/PlanNew'
 import { ProgressPage } from './pages/Progress'
+import { RecordsPage } from './pages/Records'
 import { SettingsPage } from './pages/Settings'
 import { TodayPage } from './pages/Today'
 import { Summary } from './pages/workout/Summary'
@@ -74,6 +76,8 @@ export default function App() {
             <Route path="/plan/:id" element={<PlanPage />} />
             <Route path="/mine" element={<MinePage settings={settings} />} />
             <Route path="/fortschritt" element={<ProgressPage settings={settings} />} />
+            <Route path="/rekorde" element={<RecordsPage settings={settings} />} />
+            <Route path="/uebung/:id" element={<LiftPage settings={settings} />} />
             <Route path="/fotos" element={<PhotosPage settings={settings} />} />
             <Route path="/fotos/kamera" element={<CameraPage settings={settings} />} />
             <Route path="/einstellungen" element={<SettingsPage settings={settings} />} />

@@ -35,3 +35,28 @@ export function useCutouts(photos: PhotoRecord[], on: boolean): { busy: boolean;
   }, [on, ids, round])
   return { busy: on && !!ids && !failed, failed: on && !!ids && failed, retry: () => setRound((r) => r + 1) }
 }
+
+/** Sucht den Umriss für ein Foto, das noch nicht gespeichert ist */
+export function useMask(photo: Blob | null, on: boolean): { mask: Blob | null | undefined; busy: boolean; failed: boolean } {
+  const [found, setFound] = useState<{ photo: Blob; mask?: Blob | null } | null>(null)
+  const mine = found?.photo === photo ? found : null
+  const open = on && !!photo && !mine
+  useEffect(() => {
+    if (!open || !photo) return
+    let stop = false
+    void (async () => {
+      let cutter: Cutter | undefined
+      try {
+        cutter = await (await import('../lib/cutout')).openCutter()
+        const mask = stop ? undefined : await cutter.mask(photo)
+        if (!stop) setFound({ photo, mask })
+      } catch {
+        if (!stop) setFound({ photo })
+      } finally {
+        cutter?.close()
+      }
+    })()
+    return () => { stop = true }
+  }, [open, photo])
+  return { mask: mine?.mask, busy: open, failed: on && !!mine && mine.mask === undefined }
+}

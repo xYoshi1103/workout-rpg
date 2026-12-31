@@ -8,44 +8,33 @@ import { useProgram } from '../db/program'
 import type { Settings } from '../db/types'
 import { lifts, type Lift } from '../game/lifts'
 import { dateOfDay } from '../lib/date'
-import { fmt, formatDistance, formatWeight } from '../lib/format'
-import { ExerciseDetail } from '../ui/ExerciseDetail'
+import { setWords, valueText } from '../lib/liftText'
 import { Icon } from '../ui/Icon'
 import { PhotoImage } from '../ui/PhotoImage'
-
-function Spark({ points }: { points: number[] }) {
-  const list = points.slice(-12)
-  const lo = Math.min(...list), hi = Math.max(...list)
-  const at = list.map((v, k) => [list.length > 1 ? (k / (list.length - 1)) * 88 + 4 : 48, hi > lo ? 30 - ((v - lo) / (hi - lo)) * 26 : 17])
-  return (
-    <svg viewBox="0 0 96 34" aria-hidden="true">
-      <polyline points={at.map((p) => p.join(' ')).join(' ')} fill="none" stroke="var(--cyan)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={at[at.length - 1][0]} cy={at[at.length - 1][1]} r="4" fill="var(--cyan)" />
-    </svg>
-  )
-}
+import { Spark } from '../ui/Spark'
 
 export function ProgressPage({ settings: s }: { settings: Settings }) {
   const nav = useNavigate()
   const program = useProgram()
   const sets = useLiveQuery(() => db.sets.toArray(), [])
   const photos = usePhotos()
-  const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
   if (!sets || !photos || program === undefined) return null
 
   const from = program ? dateOfDay(program.start.day).setHours(0, 0, 0, 0) : 0
   const since = lifts(sets, from)
   const known = new Set(since.map((x) => x.id))
-  const older = program ? lifts(sets).filter((x) => !known.has(x.id)) : []
-  const text = (l: Lift, v: number) => l.unit === 'kg' ? formatWeight(v, s.weightUnit) : l.unit === 'km' ? formatDistance(v, s.distanceUnit) : `${fmt(v)} ${l.unit === 'reps' ? 'Wdh.' : l.unit === 'sec' ? 's' : 'min'}`
+  const ever = lifts(sets)
+  const older = program ? ever.filter((x) => !known.has(x.id)) : []
   const row = (l: Lift) => (
-    <button key={l.id} type="button" className="lift" onClick={() => setOpen(l.id)}>
+    <button key={l.id} type="button" className="lift" onClick={() => nav(`/uebung/${l.id}`)}>
       <strong lang="de">{getExercise(l.id).name}</strong>
       <Spark points={l.points} />
-      <b className="num">{text(l, l.now)}{l.gain > 0 ? <em>+{text(l, l.gain)}</em> : l.points.length === 1 ? <small>erstes Mal</small> : null}</b>
+      <b className="num">{valueText(l.unit, l.now, s)}{l.gain > 0 ? <em>+{valueText(l.unit, l.gain, s)}</em> : l.points.length === 1 ? <small>erstes Mal</small> : null}</b>
     </button>
   )
+
+  const records = ever.flatMap((l) => l.days.filter((d) => d.record)).sort((a, b) => b.at - a.at)
 
   const poses = photos.filter((p) => p.pose === (photos.find((x) => x.pose === 'front') ?? photos[0])?.pose)
   const first = poses[0], last = poses[poses.length - 1]
@@ -65,13 +54,20 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
         <span><strong>Vorher und nachher</strong><small>{photoText}</small></span>
       </button>
 
+      {ever.length > 0 && (
+        <button type="button" className="rec-link" onClick={() => nav('/rekorde')}>
+          <b className="num">{records.length || ever.length}</b>
+          <span><strong>{records.length ? (records.length === 1 ? 'Rekord' : 'Rekorde') : ever.length === 1 ? 'Bestwert' : 'Bestwerte'}</strong><small>{records.length ? `Zuletzt ${getExercise(records[0].set.exerciseId).name}: ${setWords(records[0].set, s)}` : 'Sieh, was für deinen ersten Rekord reicht'}</small></span>
+          <Icon name="next" />
+        </button>
+      )}
+
       <h2>{program ? 'Seit Programmstart' : 'Deine Übungen'}</h2>
       {since.length === 0 && <p className="muted" style={{ margin: 0 }}>Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>}
       <div className="lifts">{since.map(row)}</div>
       {older.length > 0 && (all
         ? <><h2>Davor</h2><div className="lifts">{older.map(row)}</div></>
         : <button className="btn-ghost" onClick={() => setAll(true)}>{older.length === 1 ? 'Eine frühere Übung' : `${older.length} frühere Übungen`} zeigen</button>)}
-      {open && <ExerciseDetail key={open} ex={getExercise(open)} s={s} onClose={() => setOpen(null)} />}
     </div>
   )
 }

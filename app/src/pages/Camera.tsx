@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { addPhoto, usePhotos } from '../db/photos'
 import { useProgram } from '../db/program'
 import type { Pose, Settings } from '../db/types'
+import { fmt } from '../lib/format'
 import { buzz } from '../lib/haptics'
 import { mineSound, warm } from '../lib/mineSound'
 import { POSES, POSE_LABEL, fileToPhoto, outlineUrl, toPhoto } from '../lib/photo'
+import { BackgroundToggle } from '../ui/BackgroundToggle'
 import { Icon } from '../ui/Icon'
 import { PhotoImage, useBlobUrl } from '../ui/PhotoImage'
+import { useMask } from '../ui/useCutouts'
 
 const TIMERS = [0, 3, 10] as const
-interface Prefs { timer: number; ghost: number; facing: 'user' | 'environment' }
+const MAX_ZOOM = 3
+interface Prefs { timer: number; ghost: number; facing: 'user' | 'environment'; zoom: number }
 const KEY = 'kamera'
-const DEFAULTS: Prefs = { timer: 10, ghost: 40, facing: 'user' }
+const DEFAULTS: Prefs = { timer: 10, ghost: 40, facing: 'user', zoom: 1 }
 const readPrefs = (): Prefs => {
   try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>) } } catch { return DEFAULTS }
 }
@@ -35,12 +39,28 @@ export function CameraPage({ settings: s }: { settings: Settings }) {
   const video = useRef<HTMLVideoElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const shotUrl = useBlobUrl(shot ?? undefined)
+  const cut = useMask(shot, !!s.bodyOnly)
+  const maskUrl = useBlobUrl(s.bodyOnly ? cut.mask ?? undefined : undefined)
+  /** Finger auf dem Bild und ihr Abstand zu Beginn. Vergrößert wird nur das Kamerabild, die Vorlage bleibt gleich. */
+  const fingers = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ gap: number; zoom: number } | null>(null)
   const back = () => nav(`/fotos?ansicht=${pose}`, { replace: true })
   const change = (p: Partial<Prefs>) => {
     const next = { ...prefs, ...p }
     setPrefs(next)
     try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* gesperrter Speicher: gilt nur bis zum Schließen */ }
   }
+
+  const setZoom = (z: number) => change({ zoom: Math.round(Math.min(MAX_ZOOM, Math.max(1, z)) * 20) / 20 })
+  const gap = () => { const [a, b] = [...fingers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
+  const onFinger = (e: PointerEvent) => {
+    if (shot || (e.type === 'pointermove' && !fingers.current.has(e.pointerId))) return
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (fingers.current.size !== 2) return
+    if (e.type === 'pointerdown' || !pinch.current) pinch.current = { gap: Math.max(1, gap()), zoom: prefs.zoom }
+    else setZoom((pinch.current.zoom * gap()) / pinch.current.gap)
+  }
+  const offFinger = (e: PointerEvent) => { fingers.current.delete(e.pointerId); pinch.current = null }
 
   // Kamera an, solange die Seite offen und kein Foto zu prüfen ist
   const reviewing = !!shot
@@ -95,7 +115,7 @@ export function CameraPage({ settings: s }: { settings: Settings }) {
     setFlash((n) => n + 1)
     mineSound(s.sound, 'goal', { volume: 0.7 })
     buzz(s.haptics, [40, 30, 90])
-    try { setShot(await toPhoto(v, v.videoWidth, v.videoHeight)) } catch (e) { setError((e as Error).message) }
+    try { setShot(await toPhoto(v, v.videoWidth, v.videoHeight, prefs.zoom)) } catch (e) { setError((e as Error).message) }
   }
   const press = () => {
     if (left !== null) return setLeft(null)
@@ -124,7 +144,7 @@ export function CameraPage({ settings: s }: { settings: Settings }) {
     if (!shot || saving) return
     setSaving(true)
     try {
-      await addPhoto({ pose, takenAt: Date.now(), ...(week && { week }), image: shot })
+      await addPhoto({ pose, takenAt: Date.now(), ...(week && { week }), image: shot, ...(cut.mask !== undefined && { mask: cut.mask }) })
       back()
     } catch {
       setSaving(false)
@@ -142,14 +162,26 @@ export function CameraPage({ settings: s }: { settings: Settings }) {
       <header className="cam-top">
         <button type="button" className="sec" onClick={back}>Abbrechen</button>
         <strong>{POSE_LABEL[pose]}</strong>
-        {shot ? <span className="cam-gap" /> : <button type="button" className="sec icon-sec" aria-label={mirror ? 'Zur Kamera hinten wechseln' : 'Zur Kamera vorne wechseln'} onClick={() => { setLeft(null); change({ facing: mirror ? 'environment' : 'user' }) }}><Icon name="flip" /></button>}
+        {shot ? <span className="cam-gap" /> : <button type="button" className="sec icon-sec" aria-label={mirror ? 'Zur Kamera hinten wechseln' : 'Zur Kamera vorne wechseln'} onClick={() => { setLeft(null); change({ facing: mirror ? 'environment' : 'user', zoom: 1 }) }}><Icon name="flip" /></button>}
       </header>
 
-      <div className="cam-frame">
-        {shot ? shotUrl && <img className="photo" src={shotUrl} alt="Dein neues Foto" /> : (
+      <div className="cam-frame" onPointerDown={onFinger} onPointerMove={onFinger} onPointerUp={offFinger} onPointerCancel={offFinger}>
+        {shot ? shotUrl && (
           <>
-            <video ref={video} className={mirror ? 'mirror' : ''} playsInline muted autoPlay />
+            <img className={`photo ${maskUrl ? 'cut' : ''}`} style={maskUrl ? { maskImage: `url(${maskUrl})`, WebkitMaskImage: `url(${maskUrl})` } : undefined} src={shotUrl} alt="Dein neues Foto" />
+            <BackgroundToggle on={!!s.bodyOnly} busy={cut.busy} />
+          </>
+        ) : (
+          <>
+            <video ref={video} style={{ transform: `scale(${mirror ? -prefs.zoom : prefs.zoom}, ${prefs.zoom})` }} playsInline muted autoPlay />
             {!error && <div className="cam-guide" style={{ opacity: prefs.ghost / 100 }} aria-hidden="true">{guide}</div>}
+            {live && (
+              <div className="cam-zoom" role="group" aria-label="Kamera vergrößern">
+                <button type="button" aria-label="Kleiner" disabled={prefs.zoom <= 1} onClick={() => setZoom(prefs.zoom - 0.1)}>−</button>
+                <b className="num" aria-live="polite">{fmt(prefs.zoom)}×</b>
+                <button type="button" aria-label="Größer" disabled={prefs.zoom >= MAX_ZOOM} onClick={() => setZoom(prefs.zoom + 0.1)}>+</button>
+              </div>
+            )}
             {!live && !error && <p className="cam-msg">Kamera startet …</p>}
           </>
         )}
@@ -161,7 +193,10 @@ export function CameraPage({ settings: s }: { settings: Settings }) {
       <footer className="cam-bot">
         {shot ? (
           <>
-            <p>Gefällt es dir? Es bleibt nur auf diesem Handy.</p>
+            <p role="status">{cut.busy ? 'Der Körper wird ausgeschnitten. Beim ersten Mal lädt die App dafür etwa 20 MB.'
+              : cut.failed ? 'Das Ausschneiden hat nicht geklappt. Beim ersten Mal brauchst du dafür Internet. Das Foto kannst du trotzdem behalten.'
+              : s.bodyOnly && cut.mask === null ? 'Hier war kein Körper zu erkennen. Du siehst deshalb das Original.'
+              : 'Gefällt es dir? Es bleibt nur auf diesem Handy.'}</p>
             <div className="two-btns">
               <button type="button" className="btn-ghost" onClick={() => { setShot(null); setError(null) }}>Nochmal</button>
               <button type="button" className="btn-primary" disabled={saving} onClick={() => void keep()}>Behalten</button>

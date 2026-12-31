@@ -4,15 +4,15 @@ import type { Figure, PhotoRecord, Pose } from '../db/types'
 export const PHOTO_RATIO = 3 / 4
 const MAX_HEIGHT = 1920
 
-/** Größter Ausschnitt im Hochformat 3:4 aus der Mitte */
-export function centerCrop(w: number, h: number): { x: number; y: number; w: number; h: number } {
-  const cw = Math.min(w, h * PHOTO_RATIO), ch = cw / PHOTO_RATIO
+/** Größter Ausschnitt im Hochformat 3:4 aus der Mitte, mit `zoom` entsprechend kleiner */
+export function centerCrop(w: number, h: number, zoom = 1): { x: number; y: number; w: number; h: number } {
+  const cw = Math.min(w, h * PHOTO_RATIO) / zoom, ch = cw / PHOTO_RATIO
   return { x: (w - cw) / 2, y: (h - ch) / 2, w: cw, h: ch }
 }
 
 /** Schneidet aus Kamerabild oder Datei das Foto. Neu gespeichert, also ohne Standort und andere Angaben aus der Datei. */
-export async function toPhoto(src: CanvasImageSource, w: number, h: number): Promise<Blob> {
-  const c = centerCrop(w, h)
+export async function toPhoto(src: CanvasImageSource, w: number, h: number, zoom = 1): Promise<Blob> {
+  const c = centerCrop(w, h, zoom)
   const canvas = document.createElement('canvas')
   canvas.height = Math.min(MAX_HEIGHT, Math.round(c.h))
   canvas.width = Math.round(canvas.height * PHOTO_RATIO)
