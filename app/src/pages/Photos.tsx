@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useBody } from '../db/body'
 import { deletePhoto, usePhotos } from '../db/photos'
@@ -9,12 +9,10 @@ import { dayNumber } from '../lib/date'
 import { POSES, POSE_LABEL, nextPose, outlineUrl, savePhoto } from '../lib/photo'
 import { BackgroundToggle } from '../ui/BackgroundToggle'
 import { Icon } from '../ui/Icon'
+import { PhotoCompare, photoDay as dayText, photoLabel as label } from '../ui/PhotoCompare'
 import { PhotoImage } from '../ui/PhotoImage'
 import { Sheet } from '../ui/Sheet'
 import { useCutouts } from '../ui/useCutouts'
-
-const dayText = (p: PhotoRecord) => new Date(p.takenAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
-const label = (p: PhotoRecord) => (p.week ? `Woche ${p.week}` : dayText(p))
 
 /** Vorschlag nach einem neuen Foto */
 const MORE: Record<Pose, string> = {
@@ -22,41 +20,6 @@ const MORE: Record<Pose, string> = {
   side: 'Wenn du magst: auch von der Seite',
   back: 'Wenn du magst: auch von hinten',
   legs: 'Wenn du magst: auch die Beine',
-}
-
-/** Zwei Fotos übereinander. Der Regler zieht das linke über das rechte. */
-function Compare({ left, right, cut }: { left: PhotoRecord; right: PhotoRecord; cut: boolean }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [x, setX] = useState(50)
-  const move = (clientX: number) => {
-    const r = box.current!.getBoundingClientRect()
-    setX(Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100)))
-  }
-  return (
-    <div
-      ref={box}
-      className="cmp"
-      style={{ '--x': `${x}%` } as CSSProperties}
-      role="slider"
-      tabIndex={0}
-      aria-label={`Vergleich: links ${label(left)}, rechts ${label(right)}`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(x)}
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e.clientX) }}
-      onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e.clientX) }}
-      onKeyDown={(e) => {
-        const d = e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0
-        if (d) { e.preventDefault(); setX((v) => Math.min(100, Math.max(0, v + d))) }
-      }}
-    >
-      <div className="cmp-clip right"><PhotoImage photo={right} cut={cut} alt={`${label(right)}, ${dayText(right)}`} /></div>
-      <div className="cmp-clip"><PhotoImage photo={left} cut={cut} alt={`${label(left)}, ${dayText(left)}`} /></div>
-      <span className="cmp-grip" aria-hidden="true" />
-      <span className="cmp-tag left">{label(left)}{left.week && <small>{dayText(left)}</small>}</span>
-      <span className="cmp-tag right">{label(right)}{right.week && <small>{dayText(right)}</small>}</span>
-    </div>
-  )
 }
 
 export function PhotosPage({ settings: s }: { settings: Settings }) {
@@ -99,7 +62,7 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
       </div>
 
       <div className="cmp-wrap">
-      {list.length > 1 && left && right ? <Compare key={pose} left={left} right={right} cut={cut} />
+      {list.length > 1 && left && right ? <PhotoCompare key={pose} left={left} right={right} cut={cut} />
         : list.length === 1 ? (
           <div className="cmp single"><PhotoImage photo={list[0]} cut={cut} alt={`${label(list[0])}, ${dayText(list[0])}`} /><span className="cmp-tag left">{label(list[0])}{list[0].week && <small>{dayText(list[0])}</small>}</span></div>
         ) : (

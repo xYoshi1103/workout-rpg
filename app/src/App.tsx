@@ -15,6 +15,7 @@ import { PlansPage } from './pages/Plans'
 import { PlanPage } from './pages/Plan'
 import { PlanNewPage } from './pages/PlanNew'
 import { ProgressPage } from './pages/Progress'
+import { RecapPage } from './pages/Recap'
 import { RecordsPage } from './pages/Records'
 import { SettingsPage } from './pages/Settings'
 import { TodayPage } from './pages/Today'
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="/fortschritt" element={<ProgressPage settings={settings} />} />
             <Route path="/rekorde" element={<RecordsPage settings={settings} />} />
             <Route path="/uebung/:id" element={<LiftPage settings={settings} />} />
+            <Route path="/rueckblick/:run/:art" element={<RecapPage settings={settings} />} />
             <Route path="/koerper" element={<BodyPage settings={settings} />} />
             <Route path="/fotos" element={<PhotosPage settings={settings} />} />
             <Route path="/fotos/kamera" element={<CameraPage settings={settings} />} />

@@ -105,6 +105,8 @@ export interface Profile {
   deloadSnoozeDay?: number
   /** Sicherungs-Hinweis auf der Startseite ist bis zu diesem Tag ausgeblendet */
   backupSnoozeDay?: number
+  /** Schon angesehene Rückblicke auf Pläne ('<Durchgang>:half' oder ':full') */
+  recapSeen?: string[]
   /** Letzte Entscheidung je Übung, wenn es nicht weiterging */
   coach?: Record<string, CoachChoice>
   /** Leichte Wochen (Tageszahlen, inklusive). Ihre Einheiten zählen nicht für Vorschläge. */

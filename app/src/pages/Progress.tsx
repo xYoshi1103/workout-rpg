@@ -6,9 +6,11 @@ import { useBody } from '../db/body'
 import { db } from '../db/db'
 import { usePhotos } from '../db/photos'
 import { useProgram } from '../db/program'
+import { recapPath, useRecaps } from '../db/recap'
 import type { Settings } from '../db/types'
 import { bodyPoints, trend } from '../game/body'
 import { lifts, type Lift } from '../game/lifts'
+import { programOf } from '../game/program'
 import { bodyText } from '../lib/bodyText'
 import { dateOfDay } from '../lib/date'
 import { setWords, valueText } from '../lib/liftText'
@@ -22,6 +24,7 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
   const sets = useLiveQuery(() => db.sets.toArray(), [])
   const photos = usePhotos()
   const body = useBody()
+  const recap = useRecaps()?.[0]
   const [all, setAll] = useState(false)
   if (!sets || !photos || !body || program === undefined) return null
 
@@ -59,6 +62,13 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
         </span>
         <span><strong>Vorher und nachher</strong><small>{photoText}</small></span>
       </button>
+
+      {recap && (
+        <button type="button" className="rec-link recap-link" onClick={() => nav(recapPath(recap))}>
+          <span><strong>{recap.kind === 'full' ? 'Dein Rückblick' : 'Rückblick zur Halbzeit'}</strong><small>{programOf(recap.id).name}, {recap.kind === 'full' ? `alle ${programOf(recap.id).weeks} Wochen` : `Woche 1 bis ${Math.floor(programOf(recap.id).weeks / 2)}`}</small></span>
+          <Icon name="next" />
+        </button>
+      )}
 
       <button type="button" className="rec-link body-link" onClick={() => nav('/koerper')}>
         <span><strong>Gewicht und Bauch</strong><small className="num">{curve.length

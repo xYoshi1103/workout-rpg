@@ -7,6 +7,7 @@ import { ORE_BY_ID } from '../../config/mine'
 import { db } from '../../db/db'
 import { useStock } from '../../db/mine'
 import { useProgram } from '../../db/program'
+import { recapPath, useRecaps } from '../../db/recap'
 import type { PrType, SetRecord, Settings, WorkoutRecord } from '../../db/types'
 import { useToday } from '../../db/workouts'
 import { bodyMap } from '../../game/bodyMap'
@@ -22,6 +23,7 @@ import { TargetIcon } from '../../ui/GoalHit'
 import { OreIcon, oreImage } from '../../ui/mine/OreIcon'
 import { useSale } from '../../ui/mine/useSale'
 import type { ShareContent } from '../../ui/shareImage'
+import { Icon } from '../../ui/Icon'
 import { ShareSheet } from '../../ui/ShareSheet'
 
 const PR_LABEL: Record<PrType, string> = { weight: 'Gewicht', oneRm: 'geschätztes Maximum', reps: 'Wiederholungen', distance: 'Distanz', pace: 'Pace' }
@@ -44,6 +46,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
   const today = useToday()
   const stock = useStock(today)
   const program = useProgram()
+  const recaps = useRecaps()
   const { sell, show } = useSale(s, today)
   const data = useLiveQuery(async () => {
     const w = await db.workouts.get(id)
@@ -63,6 +66,8 @@ export function Summary({ settings: s }: { settings: Settings }) {
   const recordRows = [...new Set(records.map((r) => r.exerciseId))].map((e) => ({ e, types: [...new Set(records.filter((r) => r.exerciseId === e).flatMap((r) => r.prs!))] }))
   const lifted = compareLoad(now.volume)?.text
   const lines = haul && stock ? saleLines(haul.ores, stock.mult, stock.furnace).reverse() : []
+  /** Mit diesem Training wurde die Halbzeit oder der ganze Plan geschafft */
+  const recap = recaps?.find((r) => r.run === w.program?.run && r.at === w.endedAt)
   const upNext = program?.next && `${whenText(program.nextDay, today)} geht es mit ${program.next.session} weiter.`
 
   const openShare = () => {
@@ -95,6 +100,11 @@ export function Summary({ settings: s }: { settings: Settings }) {
         <p className="muted">{[slot && `Woche ${slot.week}, Training ${slots.filter((x) => x.week === slot.week && x.index <= slot.index).length} von ${slots.filter((x) => x.week === slot.week).length}.`, upNext].filter(Boolean).join(' ')}</p>
       </header>
 
+      {recap && (
+        <button type="button" className="coach-card" onClick={() => nav(recapPath(recap))}>
+          <span><strong>{recap.kind === 'full' ? 'Du hast den ganzen Plan geschafft!' : 'Halbzeit!'}</strong><small>Dein Rückblick ist da. Schau, was du bewegt hast.</small></span><Icon name="next" />
+        </button>
+      )}
       {haul && stock && (
         <motion.section className="card store full" aria-label="Deine Ausbeute" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
           <div className="card-row"><strong>Deine Ausbeute</strong><span className="store-value num">{formatMoney(haul.soldFor ?? lines.reduce((a, l) => a + l.value, 0))}</span></div>

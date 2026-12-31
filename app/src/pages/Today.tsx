@@ -8,12 +8,14 @@ import { BLOCK } from '../config/mine'
 import { backupDue } from '../db/backup'
 import { db } from '../db/db'
 import { useStock } from '../db/mine'
+import { recapPath, useRecaps } from '../db/recap'
 import { startProgramWorkout, useProgram } from '../db/program'
 import type { Profile, Settings } from '../db/types'
 import { useActiveWorkout, useToday, useWorkoutCount } from '../db/workouts'
 import { bodyMap } from '../game/bodyMap'
 import { formatMoney, fullMoney } from '../game/money'
 import { exercisesOf, programOf, sessionMinutes, shortSession, slotsOf, withSwaps } from '../game/program'
+import { recapKey } from '../game/recap'
 import { dayNumber, weekStart } from '../lib/date'
 import { whenText } from '../lib/when'
 import { BodyPicture } from '../ui/BodyPicture'
@@ -33,6 +35,7 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
   const stock = useStock(today)
   const { sell, show } = useSale(s, today)
   const count = useWorkoutCount()
+  const recaps = useRecaps()?.filter((r) => r.run === program?.start.run)
   const monday = weekStart(today)
   const trained = useLiveQuery(async () => {
     const days = (await db.workouts.toArray()).filter((w) => w.counted).map((w) => dayNumber(w.startedAt))
@@ -71,6 +74,11 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
   const blockLeft = BLOCK.hits - (stock?.mine.blockHits ?? 0)
   const info = list.length ? `${ids.length} Übungen, ${sets} Sätze, etwa ${sessionMinutes(list)} Minuten` : active ? `${ids.length} ${ids.length === 1 ? 'Übung' : 'Übungen'}` : ''
 
+  /** Zur Halbzeit einmal anbieten, höchstens zwei Wochen lang */
+  const half = recaps?.find((r) => r.kind === 'half')
+  const showHalf = !!half && !active && !!next && !profile.recapSeen?.includes(recapKey(half)) && today - dayNumber(half.at) <= 14
+  const finale = recaps?.find((r) => r.kind === 'full')
+
   const main = active || due ? (
     <>
       {active && <span className="today-live">Läuft gerade</span>}
@@ -89,7 +97,7 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
     <>
       <h1 className="mid">Alle {program.plan.weeks} Wochen geschafft!</h1>
       <p>{program.slots.length} Trainings, von der ersten bis zur letzten Woche.{hasPhotos > 0 && ' Wenn du magst, mach jetzt dein Nachher-Foto.'}</p>
-      <button className="btn-primary" onClick={() => nav(hasPhotos ? '/fotos' : '/fortschritt')}>{hasPhotos ? 'Zum Vergleich' : 'Zeig mir meinen Fortschritt'}</button>
+      <button className="btn-primary" onClick={() => nav(finale ? recapPath(finale) : '/fortschritt')}>{finale ? 'Dein Rückblick' : 'Zeig mir meinen Fortschritt'}</button>
       <div className="today-alt"><button className="sec" onClick={() => nav('/plan')}>Nächsten Plan aussuchen</button></div>
     </>
   ) : (
@@ -133,6 +141,11 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
 
       <motion.section className="today-lo" {...rise(1)} aria-label="Heute">
         {main}
+        {showHalf && (
+          <button type="button" className="coach-card today-recap" onClick={() => nav(recapPath(half))}>
+            <span><strong>Halbzeit! Dein Rückblick ist da</strong><small>{half.kind === 'half' && `${Math.floor(program!.plan.weeks / 2)} Wochen in einer Minute`}</small></span><Icon name="next" />
+          </button>
+        )}
         {stock && (
           <div className="today-mine">
             <button className="today-mine-open" onClick={() => nav('/mine')} aria-label={`Zur Mine, dein Geld: ${formatMoney(stock.mine.money)}`}>

@@ -224,3 +224,7 @@ Kommt eine Übung drei Trainings lang nicht voran, steht vor dem ersten Satz ein
 ### Gewicht und Bauchumfang
 
 `/koerper` zeigt freiwillige Messungen als ruhige Kurve (`game/body.ts`, `ui/BodyChart.tsx`): Die Linie ist der geglättete Trend, die Punkte sind die Messungen. Ein Eintrag je Tag, Tabelle `body` (DB v12), gespeichert in kg und cm. Kein Ziel, keine Erinnerung, keine Bewertung. Nur zwei Fälle werden erklärt, die die Waage allein nicht zeigt (`bodyNote`). Die Fotoseite zeigt die Veränderung zwischen beiden Fotos.
+
+### Rückblick
+
+`/rueckblick/:run/halbzeit` und `/ende` (`game/recap.ts`, `pages/Recap.tsx`): Seite für Seite zum Weitertippen. Seiten ohne Daten entfallen. Angeboten nach dem entscheidenden Training, auf „Heute“ (Halbzeit einmal, höchstens zwei Wochen lang) und immer unter „Fortschritt“. Gesehen steht im Profil (`recapSeen`). Bei den Steigerungen zählen Grundübungen dreifach, Bauchübungen kaum. Das Bild (`ui/recapImage.ts`) zeigt die Figur; eigene Fotos kommen nur per Schalter dazu, und der ist jedes Mal aus. Beide Bilder zum Teilen nutzen `ui/shareCanvas.ts`.
