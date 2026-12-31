@@ -55,7 +55,7 @@ export const POSES = ['front', 'side', 'back', 'legs'] as const
 
 /** Umriss für die Kamera, passend zur gewählten Figur */
 export const outlineUrl = (figure: Figure | undefined, pose: Pose) =>
-  `${import.meta.env.BASE_URL}koerper/${figure ?? 'm'}-${pose}.${pose === 'side' ? 'svg' : 'webp'}`
+  `${import.meta.env.BASE_URL}koerper/${figure ?? 'm'}-${pose}.webp`
 
 /** Vorschlag für ein weiteres Foto: nur wenn heute schon eins entstanden ist. Pflicht ist keine Ansicht. */
 export function nextPose(photos: Pick<PhotoRecord, 'pose' | 'takenAt'>[], now = Date.now()): Pose | undefined {
