@@ -35,7 +35,7 @@ export interface Settings {
   /** Eigenes Stangengewicht je Übung ('kg:bankdruecken'), fehlt = das übliche */
   barWeights?: Record<string, number>
   /** Laufender Plan mit festem Ablauf: Durchgang, Tag der ersten Einheit und welcher (fehlt = 10-Wochen-Programm) */
-  program?: { run: number; day: number; id?: string }
+  program?: { run: number; day: number; id?: string; swaps?: Record<string, string> }
   /** Fotos ohne Hintergrund zeigen */
   bodyOnly?: boolean
 }
@@ -65,6 +65,14 @@ export interface PhotoRecord {
   mask?: Blob | null
 }
 
+/** Deine Entscheidung, als eine Übung nicht weiterging */
+export interface CoachChoice {
+  /** less: leichter neu aufbauen, rest: länger pausieren, swap: getauscht, keep: weiter wie bisher */
+  kind: 'less' | 'rest' | 'swap' | 'keep'
+  /** Ab hier wird neu verglichen */
+  at: number
+}
+
 /** Spielstand. Wird von Einstellungen NIE angefasst. */
 export interface Profile {
   id: 'main'
@@ -89,6 +97,8 @@ export interface Profile {
   deloadSnoozeDay?: number
   /** Sicherungs-Hinweis auf der Startseite ist bis zu diesem Tag ausgeblendet */
   backupSnoozeDay?: number
+  /** Letzte Entscheidung je Übung, wenn es nicht weiterging */
+  coach?: Record<string, CoachChoice>
   /** Leichte Wochen (Tageszahlen, inklusive). Ihre Einheiten zählen nicht für Vorschläge. */
   deloads?: Array<{ from: number; to: number; run?: number }>
   /** Höchstes je erreichtes Level (bleibt nach Prestige) */

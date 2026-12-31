@@ -3,11 +3,12 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { WEEKDAYS_SHORT } from '../config/defaults'
 import { getExercise } from '../config/exercises'
 import { PROGRAMS, PROGRAM_WARMUP, type Program } from '../config/program'
+import { setPlanSwap } from '../db/coach'
 import { db } from '../db/db'
 import { startProgram, startProgramWorkout, stopProgram, useProgram } from '../db/program'
 import type { SetPlan } from '../db/types'
 import { useActiveWorkout, useToday } from '../db/workouts'
-import { blockOf, daysIn, exercisesOf, planText, sessionMinutes, setsText, shortSession, slotsOf } from '../game/program'
+import { blockOf, daysIn, exercisesOf, planText, sessionMinutes, setsText, shortSession, slotsOf, withSwaps } from '../game/program'
 import { dateOfDay, weekStart, weekdayOf } from '../lib/date'
 import { formatClock } from '../lib/format'
 import { Icon } from '../ui/Icon'
@@ -42,7 +43,8 @@ function PlanView({ plan }: { plan: Program }) {
   const slot = SLOTS[picked ?? program?.next?.index ?? 0]
   const slots = SLOTS.filter((x) => x.week === slot.week)
   const block = blockOf(plan, slot.week)
-  const list = exercisesOf(plan, slot.week, slot.session)
+  const original = exercisesOf(plan, slot.week, slot.session)
+  const list = withSwaps(original, program?.start.swaps)
   const dayOf = new Map([...(program?.days ?? [])].map(([d, x]) => [x.index, d]))
   const date = (index: number) => program?.finished.get(index) ?? dayOf.get(index)
   const shown = date(slot.index)
@@ -73,7 +75,7 @@ function PlanView({ plan }: { plan: Program }) {
           return (
             <button key={x.index} type="button" aria-pressed={x.index === slot.index} className={ok ? 'done' : ''} onClick={() => setPicked(x.index)}>
               <b>{slots.length > 2 ? shortSession(x.session) : x.session}</b>
-              <small>{ok && <Icon name="check" size={13} />}{d == null ? `Tag ${k + 1}` : d === today ? 'heute' : `${WEEKDAYS_SHORT[weekdayOf(d)]} ${dateOfDay(d).getDate()}.${dateOfDay(d).getMonth() + 1}.`}</small>
+              <small>{ok && <Icon name="check" size={13} />}{d == null ? `Tag ${k + 1}` : d === today ? 'heute' : `${ok && slots.length > 4 ? '' : `${WEEKDAYS_SHORT[weekdayOf(d)]} `}${dateOfDay(d).getDate()}.${dateOfDay(d).getMonth() + 1}.`}</small>
             </button>
           )
         })}
@@ -81,12 +83,13 @@ function PlanView({ plan }: { plan: Program }) {
 
       <section className="plan-exs" aria-label={`Übungen für ${slot.session}`}>
         <div className="card-row"><h2>{slot.session}</h2><span className="muted num">{list.reduce((a, x) => a + x.sets.length, 0)} Sätze, {sessionMinutes(list)} Minuten</span></div>
-        {list.map((x) => (
+        {list.map((x, i) => (
           <details key={`${slot.week}-${slot.session}-${x.id}`} className="plan-ex">
-            <summary><span><strong lang="de">{getExercise(x.id).name}</strong><small className="num">{setsText(x.sets)}</small></span><Icon name="next" size={20} /></summary>
+            <summary><span><strong lang="de">{getExercise(x.id).name}</strong><small className="num">{setsText(x.sets)}</small>{x.id !== original[i].id && <small>statt {getExercise(original[i].id).name}</small>}</span><Icon name="next" size={20} /></summary>
             <ol>
               {x.sets.map((p, k) => <li key={k} className="num"><span>Satz {k + 1}</span><b>{repsText(p)}</b><span>{restText(p.rest)} Pause</span></li>)}
             </ol>
+            {x.id !== original[i].id && <button type="button" className="btn-ghost small plan-back" onClick={() => void setPlanSwap(original[i].id)}>Wieder {getExercise(original[i].id).name}</button>}
           </details>
         ))}
         <p className="muted">Vorher: {PROGRAM_WARMUP}. Tippe auf eine Übung, um jeden Satz und die Pausen zu sehen.</p>

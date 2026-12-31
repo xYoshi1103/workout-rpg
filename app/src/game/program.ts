@@ -60,6 +60,13 @@ export interface PlannedExercise {
 export const exercisesOf = (p: Program, week: number, session: string): PlannedExercise[] =>
   (blockOf(p, week).sessions[session] ?? []).map(([id, sets]) => ({ id, sets: parseSets(sets) }))
 
+/** Ersetzt getauschte Übungen. Steht die neue schon in der Einheit, bleibt die alte. */
+export const withSwaps = (list: PlannedExercise[], swaps: Record<string, string> = {}): PlannedExercise[] =>
+  list.map((x) => {
+    const to = swaps[x.id]
+    return to && !list.some((o) => o.id === to) ? { ...x, id: to } : x
+  })
+
 /** Geschätzte Dauer in Minuten mit Aufwärmen, auf 5 gerundet */
 export const sessionMinutes = (list: readonly PlannedExercise[]) =>
   Math.round((5 + list.reduce((a, x) => a + x.sets.reduce((b, s) => b + SECONDS_PER_SET + s.rest, 0), 0) / 60) / 5) * 5
@@ -73,6 +80,8 @@ export interface ProgramStart {
   run: number
   /** Tageszahl der ersten Einheit */
   day: number
+  /** Für diesen Durchgang ersetzte Übungen: alte → neue */
+  swaps?: Record<string, string>
 }
 export interface DoneSlot {
   slot: number
@@ -144,7 +153,8 @@ export const inBudget = (pastDays: readonly number[], today: number) =>
 
 type Done = Pick<SetRecord, 'weightKg' | 'reps'>
 export interface SetAdvice extends Done {
-  kind: 'more-weight' | 'more-reps' | 'hold' | 'less-weight' | 'start'
+  /** lighter-now: der vorige Satz heute war zu schwer */
+  kind: 'more-weight' | 'more-reps' | 'hold' | 'less-weight' | 'lighter-now' | 'start'
 }
 
 /** Gewicht, das bei diesen Wiederholungen etwa geht, auf Schritte abgerundet */
@@ -158,16 +168,40 @@ function weightFor(from: Done, reps: number, stepKg: number, bodyKg: number): nu
  * Was ist im nächsten Satz dran?
  * `last` = derselbe Satz vom letzten Mal, `before` = der vorige Satz heute, `startKg` = ohne jede Erfahrung.
  * Oben im Bereich angekommen: mehr Gewicht. Sonst eine Wiederholung mehr.
+ * War der vorige Satz heute deutlich zu schwer, wird der nächste leichter.
  */
 export function adviseSet(p: SetPlan, x: AdviceInput): SetAdvice {
-  const a = advise(p, x)
-  const { last, before } = x
+  const a = x.ease ? easier(p, x) : advise(p, x)
+  const { last, before, beforePlan = p, stepKg, bodyKg = 0 } = x
   // Heute lief es schon besser als gedacht: nicht wieder leichter werden
   if (!p.kind && last && before && before.reps >= p.lo && before.weightKg > a.weightKg) return { weightKg: before.weightKg, reps: before.reps >= p.hi ? p.lo : before.reps, kind: 'more-weight' }
+  const counted = (k: SetPlan['kind']) => !k || k === 'side'
+  if (last && before && counted(p.kind) && counted(beforePlan.kind) && stepKg > 0 && before.weightKg > 0 && before.reps < beforePlan.lo - 1) {
+    const kg = weightFor(before, p.lo, stepKg, bodyKg)
+    if (kg < a.weightKg) return { weightKg: kg, reps: p.lo, kind: 'lighter-now' }
+  }
   return a
 }
 
-interface AdviceInput { last?: Done; before?: Done; startKg: number; stepKg: number; bodyKg?: number }
+/** Neu aufbauen: ein Zehntel weniger als zuletzt, dafür oben im Bereich */
+function easier(p: SetPlan, x: AdviceInput): SetAdvice {
+  const a = advise(p, x), { last, stepKg } = x
+  if (!last || last.weightKg <= stepKg || stepKg <= 0 || p.kind === 'time' || p.kind === 'free') return a
+  const from = a.kind === 'more-weight' ? last.weightKg : a.weightKg
+  return { weightKg: Math.max(stepKg, Math.floor((from * 0.9) / stepKg + 1e-6) * stepKg), reps: p.hi, kind: 'less-weight' }
+}
+
+interface AdviceInput {
+  last?: Done
+  before?: Done
+  /** Vorgabe des vorigen Satzes, fehlt = dieselbe */
+  beforePlan?: SetPlan
+  startKg: number
+  stepKg: number
+  bodyKg?: number
+  /** Du hast dich entschieden, leichter neu aufzubauen */
+  ease?: boolean
+}
 function advise(p: SetPlan, x: AdviceInput): SetAdvice {
   const { last, before, startKg, stepKg, bodyKg = 0 } = x
   if (p.kind === 'time') return { weightKg: 0, reps: Math.max(p.hi, last?.reps ?? 0), kind: last ? 'hold' : 'start' }

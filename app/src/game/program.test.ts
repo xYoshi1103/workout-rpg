@@ -4,7 +4,7 @@ import { MUSCLES, TRAINS } from '../config/muscles'
 import { CHOICES, PROGRAMS } from '../config/program'
 import type { WorkoutRecord } from '../db/types'
 import { muscleSets } from './setplan'
-import { adviseSet, daysIn, exercisesOf, fullWeeks, inBudget, parseSets, planText, programOf, schedule, setsText, slotsOf } from './program'
+import { adviseSet, daysIn, exercisesOf, fullWeeks, inBudget, parseSets, planText, programOf, schedule, setsText, slotsOf, withSwaps } from './program'
 
 const P = programOf()
 const SLOTS = slotsOf(P)
@@ -138,7 +138,27 @@ describe('Vorschlag je Satz', () => {
     // Heute lief es schon besser: beim höheren Gewicht bleiben
     expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, before: { weightKg: 52.5, reps: 9 } })).toMatchObject({ weightKg: 52.5, reps: 9 })
     expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, before: { weightKg: 52.5, reps: 11 } })).toMatchObject({ weightKg: 52.5, reps: 8 })
-    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, before: { weightKg: 52.5, reps: 6 } })).toMatchObject({ weightKg: 50, reps: 9 })
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, before: { weightKg: 52.5, reps: 7 } })).toMatchObject({ weightKg: 50, reps: 9 })
+  })
+  it('voriger Satz heute deutlich zu schwer: der nächste wird leichter', () => {
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, before: { weightKg: 52.5, reps: 6 } })).toEqual({ weightKg: 47.5, reps: 8, kind: 'lighter-now' })
+    // Gemessen an der Vorgabe des vorigen Satzes, nicht an der des nächsten
+    const [a, b] = parseSets('12-15@90 6-8@90')
+    const heavy = { ...kit, last: { weightKg: 60, reps: 7 }, beforePlan: a }
+    expect(adviseSet(b, { ...heavy, before: { weightKg: 50, reps: 13 } })).toMatchObject({ weightKg: 60, reps: 8 })
+    expect(adviseSet(b, { ...heavy, before: { weightKg: 50, reps: 8 } })).toMatchObject({ weightKg: 52.5, reps: 6, kind: 'lighter-now' })
+  })
+  it('neu aufbauen: ein Zehntel leichter, aber nie auf null', () => {
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, ease: true })).toEqual({ weightKg: 45, reps: 10, kind: 'less-weight' })
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 10 }, ease: true }).weightKg).toBe(45)
+    expect(adviseSet(range, { startKg: 6, stepKg: 1, last: { weightKg: 2, reps: 8 }, ease: true }).weightKg).toBe(1)
+    expect(adviseSet(max, { startKg: 0, stepKg: 2.5, bodyKg: 70, last: { weightKg: 0, reps: 7 }, ease: true })).toMatchObject({ weightKg: 0, reps: 8 })
+  })
+  it('getauschte Übungen gelten für den Durchgang', () => {
+    const list = [{ id: 'bankdruecken', sets: [] }, { id: 'dips', sets: [] }]
+    expect(withSwaps(list, { bankdruecken: 'brustpresse' }).map((x) => x.id)).toEqual(['brustpresse', 'dips'])
+    expect(withSwaps(list, { bankdruecken: 'dips' }).map((x) => x.id)).toEqual(['bankdruecken', 'dips'])
+    expect(withSwaps(list)).toEqual(list)
   })
   it('anderer Bereich als letztes Mal: Gewicht umgerechnet', () => {
     const a = adviseSet(range, { ...kit, last: { weightKg: 50, reps: 18 } })

@@ -755,6 +755,16 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .tr-hint { margin: -6px 0 0; font-size: 15px; color: var(--muted); }
 .tr-warm { display: grid; gap: 2px; padding: 12px 16px; border-radius: 18px; font-size: 15px; background: color-mix(in srgb, var(--cyan) 11%, transparent); }
 .tr-warm span { color: var(--muted); }
+.plan-ex .plan-back { margin: 0 0 14px; }
+.coach-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px 12px 16px; text-align: left; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--lime) 11%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lime) 30%, transparent); }
+.coach-card strong { font-weight: 600; }
+.coach-card small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--muted); }
+.coach-lead { margin: 0; }
+.coach-idea { display: grid; gap: 4px; width: 100%; padding: 14px 16px 15px; text-align: left; border: 0; border-radius: 18px; background: rgba(255, 255, 255, 0.06); }
+.coach-idea strong { font: 600 18px var(--font-head); }
+.coach-idea span { font-size: 15px; line-height: 1.4; color: var(--muted); }
+.coach-idea em { justify-self: start; margin-bottom: 3px; font-style: normal; font-size: 13px; font-weight: 600; color: var(--lime); }
+.coach-idea.best { background: color-mix(in srgb, var(--lime) 10%, var(--card)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lime) 60%, transparent); }
 .tr-sets { display: grid; }
 .tr-set {
   width: 100%; min-height: 66px; padding: 0; display: flex; align-items: center; gap: 8px; text-align: left;

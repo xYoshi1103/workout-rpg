@@ -13,7 +13,7 @@ import type { Profile, Settings } from '../db/types'
 import { useActiveWorkout, useToday, useWorkoutCount } from '../db/workouts'
 import { bodyMap } from '../game/bodyMap'
 import { formatMoney, fullMoney } from '../game/money'
-import { exercisesOf, programOf, sessionMinutes, shortSession, slotsOf } from '../game/program'
+import { exercisesOf, programOf, sessionMinutes, shortSession, slotsOf, withSwaps } from '../game/program'
 import { dayNumber, weekStart } from '../lib/date'
 import { whenText } from '../lib/when'
 import { BodyPicture } from '../ui/BodyPicture'
@@ -47,7 +47,7 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
   /** Das laufende Training kann noch aus einem früheren Plan stammen */
   const plan = active?.program ? programOf(active.program.id) : program?.plan ?? programOf()
   const slot = active?.program ? slotsOf(plan)[active.program.slot] : active ? null : due ? next : null
-  const list = slot ? exercisesOf(plan, slot.week, slot.session) : []
+  const list = slot ? withSwaps(exercisesOf(plan, slot.week, slot.session), program?.start.swaps) : []
   const ids = active ? active.exerciseIds : list.map((x) => x.id)
   const figure = bodyMap(ids, (id) => list.find((x) => x.id === id)?.sets.length ?? 1)
   const sets = list.reduce((a, x) => a + x.sets.length, 0)

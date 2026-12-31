@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Program } from '../config/program'
-import { doneSlots, exercisesOf, programOf, schedule, slotsOf, type ProgramStart, type Schedule, type Slot } from '../game/program'
+import { doneSlots, exercisesOf, programOf, schedule, slotsOf, withSwaps, type ProgramStart, type Schedule, type Slot } from '../game/program'
 import { dayNumber } from '../lib/date'
 import type { AppDB } from './db'
 import { db as appDb } from './db'
@@ -60,7 +60,7 @@ export async function pausedRun(db: AppDB, id: string, except?: number): Promise
 }
 
 export async function startProgramWorkout(db: AppDB, start: ProgramStart, slot: Slot, at = Date.now()): Promise<number> {
-  const list = exercisesOf(programOf(start.id), slot.week, slot.session)
+  const list = withSwaps(exercisesOf(programOf(start.id), slot.week, slot.session), start.swaps)
   return createWorkout(db, slot.session, list.map((x) => x.id), at, {
     setGoals: Object.fromEntries(list.map((x) => [x.id, x.sets.length])),
     plan: Object.fromEntries(list.map((x) => [x.id, x.sets])),

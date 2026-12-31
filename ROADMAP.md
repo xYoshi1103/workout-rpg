@@ -216,3 +216,7 @@ Ansichten: Vorne, Seite, Hinten, Beine, jeweils mit Umriss für Mann und Frau. A
 ### Verlauf und Rekorde
 
 `/uebung/:id` zeigt den Verlauf einer Übung mit dem wirklich bewegten Gewicht (`ui/LiftHistory.tsx`), im Training öffnet er sich als Fenster. `/rekorde` ist die Bestenliste mit Steigerung und nächstem Rekord. Rekord heißt hier: mehr Gewicht als je zuvor, oder gleich viel mit mehr Wiederholungen (`game/lifts.ts`).
+
+### Trainer
+
+Kommt eine Übung drei Trainings lang nicht voran, steht vor dem ersten Satz eine Karte mit drei Vorschlägen: leichter neu aufbauen, eine Minute länger pausieren, ähnliche Übung (`game/coach.ts`, `pages/workout/CoachSheet.tsx`). Leichte Wochen und Pausen über drei Wochen zählen nicht. Die Entscheidung liegt im Profil (`coach`), danach wird neu gezählt. Ein Tausch gilt für den Rest des Durchgangs (`settings.program.swaps`) und lässt sich im Plan zurücknehmen. War ein Satz heute deutlich zu schwer, wird der nächste leichter vorgeschlagen (`adviseSet`, `lighter-now`).

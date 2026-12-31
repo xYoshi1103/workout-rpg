@@ -6,13 +6,16 @@ import { getExercise, type Exercise } from '../../config/exercises'
 import { BLOCK, MINE, ORES } from '../../config/mine'
 import { SETPLAN } from '../../config/muscles'
 import { PROGRAM_WARMUP } from '../../config/program'
+import { chooseCoach, swapForPlan, useLightWorkouts } from '../../db/coach'
 import { useStock } from '../../db/mine'
+import { useProfile } from '../../db/settings'
 import type { SetRecord, Settings, WorkoutRecord } from '../../db/types'
 import {
   addExerciseToWorkout, deleteSet, discardWorkout, dropExercise, finishWorkout, lastSessionSets, logSet, reorderWorkout, setGoalOf, setWorkoutGoal,
   swapExerciseInWorkout, useExerciseHistory, useToday, useWorkoutSets,
 } from '../../db/workouts'
 import { bestRecords } from '../../game/celebrate'
+import { COACH, findStall, isLight } from '../../game/coach'
 import { lifts } from '../../game/lifts'
 import { addBags, blockReward, blocksWorth, cardioFactor, haulOf, isWarden, materialIndex, mineFactor, saleLines, wardenFalls } from '../../game/mine'
 import { formatMoney } from '../../game/money'
@@ -39,6 +42,7 @@ import { PlateRow } from '../../ui/PlateRow'
 import { Sheet } from '../../ui/Sheet'
 import { Spark } from '../../ui/Spark'
 import { BigStepper } from './BigStepper'
+import { CoachSheet } from './CoachSheet'
 import { ExercisePicker } from './ExercisePicker'
 import { RestCard, type RestState } from './RestCard'
 
@@ -72,7 +76,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const [rest, setRest] = useState<RestState | null>(null)
   /** Übung, bei der über das Ziel hinaus noch ein Satz gemacht wird */
   const [extraFor, setExtraFor] = useState<string | null>(null)
-  const [panel, setPanel] = useState<'menu' | 'sets' | 'list' | 'swap' | 'add' | 'end' | 'past' | null>(null)
+  const [panel, setPanel] = useState<'menu' | 'sets' | 'list' | 'swap' | 'add' | 'end' | 'past' | 'coach' | 'coach-swap' | null>(null)
   const [block, setBlock] = useState<BlockHitData | null>(null)
   const [party, setParty] = useState<CelebrationData | null>(null)
   const [goalHit, setGoalHit] = useState<GoalHitData | null>(null)
@@ -97,12 +101,23 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   const past = history ? lifts(history.filter((x) => x.workoutId !== wid))[0] : undefined
   const step = ex ? stepInKg(ex.stepKg, s.weightUnit) : 0
 
+  const profile = useProfile()
+  const light = useLightWorkouts()
+  const coach = exId ? profile?.coach?.[exId] : undefined
+  /** Neuaufbau gewählt und seitdem noch nicht trainiert */
+  const easing = coach?.kind === 'less' && !!lastTime.length && lastTime[0].loggedAt < coach.at
+  const restOf = (e: Exercise, k: number) => planFor(workout, e, k, s).rest + (profile?.coach?.[e.id]?.kind === 'rest' ? COACH.extraRest : 0)
+
   /** Vorgabe und Vorschlag für Satz `k` der gezeigten Übung */
-  const adviceFor = (e: Exercise, k: number) => {
-    const plan = planFor(workout, e, k, s)
-    return { plan, last: lastTime[k], ...adviseSet(plan, { last: lastTime[k], before: doneRows[Math.min(k, doneHere) - 1], startKg: e.startKg, stepKg: step, bodyKg: e.bodyKg }) }
+  const adviceFor = (e: Exercise, k: number, ease = easing) => {
+    const plan = { ...planFor(workout, e, k, s), rest: restOf(e, k) }
+    const b = Math.min(k, doneHere) - 1
+    return { plan, last: lastTime[k], ...adviseSet(plan, { last: lastTime[k], before: doneRows[b], beforePlan: b >= 0 ? planFor(workout, e, b, s) : undefined, startKg: e.startKg, stepKg: step, bodyKg: e.bodyKg, ease }) }
   }
-  const now = ex && !isRun && history ? adviceFor(ex, doneHere) : null
+  // Nur vor dem ersten Satz und nie in einer leichten Woche
+  const stall = ex && exId && history && profile && light && !exSets.length && !isLight(workout)
+    ? findStall(exId, history.filter((x) => x.workoutId !== wid), { since: coach?.at, light, now: Date.now() }) : null
+  const now = ex && !isRun && history && profile ? adviceFor(ex, doneHere) : null
   const key = `${exId}:${doneHere}`
   const value = dial?.key === key ? dial : { key, weightKg: now?.weightKg ?? 0, reps: now?.reps ?? 0 }
   const run = (() => {
@@ -128,7 +143,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     if (k > 0) setIdx(k)
     const last = sets[sets.length - 1]
     if (isEndurance(last) || rest) return
-    const sec = planFor(workout, getExercise(last.exerciseId), doneSets(last.exerciseId) - 1, s).rest
+    const sec = restOf(getExercise(last.exerciseId), doneSets(last.exerciseId) - 1)
     if (last.loggedAt + sec * 1000 > Date.now()) setRest({ endsAt: last.loggedAt + sec * 1000, total: sec })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sets])
@@ -161,6 +176,8 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
   }
   const hint = finished ? 'Alle Sätze geschafft. Stark!'
     : !now ? null
+    : doneHere === 0 && easing && now.kind === 'less-weight' ? 'Neuaufbau: heute etwas leichter, dafür sauber und mit mehr Wiederholungen.'
+    : doneHere === 0 && coach?.kind === 'rest' ? 'Hier pausierst du jetzt eine Minute länger.'
     : now.plan.kind === 'time' ? 'Ruhig atmen und die Spannung halten.'
     : now.plan.kind === 'free' ? 'So viele, wie sauber gehen.'
     : doneHere === 0 ? 'Erster Satz: Hör auf, bevor nichts mehr geht.'
@@ -350,6 +367,12 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
           </div>
           {hint && <p className="tr-hint">{hint}</p>}
 
+          {stall && (
+            <button type="button" className="coach-card" onClick={() => setPanel('coach')}>
+              <span><strong>Geht es hier nicht weiter?</strong><small>Seit {stall.sessions} Trainings kein besserer Satz. Das kannst du probieren.</small></span><Icon name="next" />
+            </button>
+          )}
+
           {(sets.length === 0 || warmSteps.length > 0) && !isRun && (
             <div className="tr-warm">
               <strong>Aufwärmen</strong>
@@ -406,7 +429,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
                   <section key={k} className="tr-now" aria-label={`Satz ${k + 1}, jetzt dran`}>
                     <div className="tr-now-head">
                       <b>{k + 1}</b>
-                      <span className="tr-goal num">{planText(a.plan)}{!a.plan.kind || a.plan.kind === 'max' ? ' Wdh.' : ''}<small>{[note, a.last && a.kind === 'more-weight' ? 'heute mehr Gewicht' : a.kind === 'less-weight' ? 'heute etwas leichter' : null].filter(Boolean).join(', ') || (k === 0 ? 'Zum ersten Mal: such dir ein passendes Gewicht' : '')}</small></span>
+                      <span className="tr-goal num">{planText(a.plan)}{!a.plan.kind || a.plan.kind === 'max' ? ' Wdh.' : ''}<small>{[note, a.last && a.kind === 'more-weight' ? 'heute mehr Gewicht' : a.kind === 'less-weight' ? 'heute etwas leichter' : a.kind === 'lighter-now' ? 'leichter, der letzte Satz war zu schwer' : null].filter(Boolean).join(', ') || (k === 0 ? 'Zum ersten Mal: such dir ein passendes Gewicht' : '')}</small></span>
                     </div>
                     <div className="dial-cols">
                       {hasWeight && (
@@ -482,13 +505,16 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
         }}
       />
       <ExercisePicker
-        open={panel === 'swap'}
+        open={panel === 'swap' || panel === 'coach-swap'}
         similarTo={exId}
         title={`${ex?.name ?? 'Übung'} ersetzen durch`}
         taken={workout.exerciseIds}
         onClose={() => setPanel(null)}
         onPick={(id) => {
-          if (exId) void swapExerciseInWorkout(wid, exId, id)
+          if (exId && panel === 'coach-swap') {
+            void chooseCoach(exId, 'swap')
+            void swapForPlan(workout, exId, id)
+          } else if (exId) void swapExerciseInWorkout(wid, exId, id)
           setPanel(null)
         }}
       />
@@ -496,11 +522,20 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
       <Sheet open={panel === 'menu' && !!ex} title={ex?.name ?? ''} onClose={() => setPanel(null)}>
         {ex && !isRun && <Stepper label="Sätze heute" value={goal} step={1} min={1} max={SETPLAN.handMax} format={String} onChange={(n) => void setWorkoutGoal(wid, ex.id, n)} />}
         {nextId && !finished && <button className="btn-ghost" onClick={doLater}>Gerät besetzt, später machen</button>}
+        {ex && coach?.kind === 'rest' && <button className="btn-ghost" onClick={() => { void chooseCoach(ex.id, 'keep'); setPanel(null) }}>Wieder normale Pausen</button>}
         <button className="btn-ghost" onClick={() => setPanel('swap')}>Andere Übung nehmen</button>
         {count > 1 && !finished && <button className="btn-ghost" onClick={drop}>Heute weglassen</button>}
         <button className="btn-ghost" onClick={() => setPanel('add')}>Übung hinzufügen</button>
         <button className="btn-primary" onClick={() => setPanel(null)}>Weitertrainieren</button>
       </Sheet>
+
+      {ex && stall && (
+        <CoachSheet
+          open={panel === 'coach'} stall={stall} exercise={ex} workout={workout} settings={s}
+          lighter={adviceFor(ex, 0, true)} usual={lastTime[0]?.weightKg ?? 0}
+          onOther={() => setPanel('coach-swap')} onClose={() => setPanel(null)}
+        />
+      )}
 
       <Sheet open={panel === 'past' && !!past} title={ex?.name ?? ''} onClose={() => setPanel(null)}>
         {ex && past && <LiftHistory key={ex.id} lift={past} name={ex.name} settings={s} />}
