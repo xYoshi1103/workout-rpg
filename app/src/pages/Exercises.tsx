@@ -49,7 +49,7 @@ function Plans({ settings: s }: { settings: Settings }) {
     <>
       <button className="btn-primary" style={{ minHeight: 56 }} onClick={() => nav('/plan-neu')}>Neuen Plan erstellen</button>
       <p className="muted" style={{ margin: 0 }}>
-        Tippe eine Übung an, um Sätze zu ändern oder sie zu tauschen. Das gilt ab dem nächsten freien Training. Dein 10-Wochen-Programm bleibt, wie es ist.
+        Tippe eine Übung an, um Sätze zu ändern oder sie zu tauschen. Das gilt ab dem nächsten freien Training. Pläne mit festem Ablauf bleiben, wie sie sind.
       </p>
       {plans.map((p) => (
         <section key={p.session} className="card plan-card" aria-label={p.session}>

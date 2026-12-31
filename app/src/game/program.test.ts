@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { EXERCISE_BY_ID } from '../config/exercises'
-import { TRAINS } from '../config/muscles'
-import { PROGRAM } from '../config/program'
+import { MUSCLES, TRAINS } from '../config/muscles'
+import { PROGRAMS } from '../config/program'
 import type { WorkoutRecord } from '../db/types'
-import { SLOTS, adviseSet, daysIn, exercisesOf, fullWeeks, inBudget, parseSets, planText, schedule } from './program'
+import { muscleSets } from './setplan'
+import { adviseSet, daysIn, exercisesOf, fullWeeks, inBudget, parseSets, planText, programOf, schedule, slotsOf } from './program'
+
+const P = programOf()
+const SLOTS = slotsOf(P)
 
 describe('Programm', () => {
   it('alle Übungen gibt es, mit Muskeln und lesbaren Sätzen', () => {
-    for (const b of PROGRAM) for (const list of Object.values(b.sessions)) {
+    for (const p of PROGRAMS) for (const b of p.blocks) for (const list of Object.values(b.sessions)) {
       expect(new Set(list.map(([id]) => id)).size).toBe(list.length)
       for (const [id, sets] of list) {
         expect(EXERCISE_BY_ID[id], id).toBeDefined()
@@ -22,12 +26,44 @@ describe('Programm', () => {
   })
   it('46 Einheiten: vier in Woche 1 bis 4, fünf ab Woche 5, Woche 6 beginnt mit Beinen', () => {
     expect(SLOTS).toHaveLength(4 * 4 + 6 * 5)
-    expect(daysIn(4)).toBe(4)
-    expect(daysIn(5)).toBe(5)
+    expect(daysIn(P, 4)).toBe(4)
+    expect(daysIn(P, 5)).toBe(5)
     expect(SLOTS.filter((s) => s.week === 1).map((s) => s.session)).toEqual(['Push', 'Pull', 'Push', 'Pull'])
     expect(SLOTS.filter((s) => s.week === 5).map((s) => s.session)).toEqual(['Push', 'Pull', 'Beine', 'Push', 'Pull'])
     expect(SLOTS.find((s) => s.week === 6)?.session).toBe('Beine')
-    for (const s of SLOTS) expect(exercisesOf(s.week, s.session).length).toBeGreaterThan(5)
+    for (const s of SLOTS) expect(exercisesOf(P, s.week, s.session).length).toBeGreaterThan(5)
+  })
+  it('jeder Plan deckt alle Wochen ab und bleibt bei höchstens fünf Tagen, nie vier am Stück', () => {
+    for (const p of PROGRAMS) {
+      const slots = slotsOf(p), days = slots.map((x) => x.offset)
+      for (let w = 1; w <= p.weeks; w++) {
+        expect(p.blocks.filter((b) => w >= b.weeks[0] && w <= b.weeks[1]), `${p.id} ${w}`).toHaveLength(1)
+        expect(daysIn(p, w)).toBeLessThanOrEqual(5)
+      }
+      for (const d of days) expect([d + 1, d + 2, d + 3].every((x) => days.includes(x))).toBe(false)
+      for (const x of slots) expect(exercisesOf(p, x.week, x.session).length, `${p.id} ${x.session}`).toBeGreaterThan(5)
+    }
+  })
+  it('Ganzkörper wechselt A und B, Ober- und Unterkörper beginnt jede Woche vorn, Woche 5 ist leichter', () => {
+    const full = programOf('ganzkoerper'), half = programOf('ober-unter')
+    expect(slotsOf(full).slice(0, 6).map((x) => x.session.slice(-1)).join('')).toBe('ABABAB')
+    expect(slotsOf(half).filter((x) => x.week === 6).map((x) => x.session)).toEqual(['Oben A', 'Unten A', 'Oben B', 'Unten B'])
+    const sets = (w: number) => exercisesOf(half, w, 'Unten A').reduce((a, x) => a + x.sets.length, 0)
+    expect(sets(5)).toBeLessThan(sets(4))
+  })
+  it('die neuen Pläne geben jedem Muskel genug und keinem zu viel', () => {
+    for (const id of ['ganzkoerper', 'ober-unter']) {
+      const p = programOf(id)
+      for (const [from, to] of [[1, 4], [6, 8]]) {
+        const items = slotsOf(p).filter((x) => x.week >= from && x.week <= to).flatMap((x) => exercisesOf(p, x.week, x.session))
+        const got = new Map<string, number>()
+        for (const x of items) for (const [m, n] of muscleSets([{ id: x.id, sets: x.sets.length }])) got.set(m, (got.get(m) ?? 0) + n / (to - from + 1))
+        for (const m of MUSCLES) {
+          expect(got.get(m.id) ?? 0, `${id} ${m.id}`).toBeGreaterThanOrEqual(m.weekly * 0.7)
+          expect(got.get(m.id) ?? 0, `${id} ${m.id}`).toBeLessThanOrEqual(20)
+        }
+      }
+    }
   })
   it('Schreibweise', () => {
     expect(parseSets('10-12@90 max12@90 8-10s@60 30t@60 frei@60').map(planText)).toEqual(['10–12', 'max. 12', '8–10 je Seite', '30 s', 'frei'])

@@ -17,7 +17,7 @@ import { addBags, blockReward, blocksWorth, cardioFactor, haulOf, isWarden, mate
 import { formatMoney } from '../../game/money'
 import { gained, meetsGoal, trail } from '../../game/nextGoal'
 import { pendingHaul, type PendingGroup } from '../../game/pendingHaul'
-import { SLOTS, adviseSet, planFor, planText } from '../../game/program'
+import { adviseSet, planFor, planText, programOf, slotsOf } from '../../game/program'
 import { isOpen as openCardio, minutesOf, nextOpen, postpone } from '../../game/setplan'
 import { isEndurance, paceSecPerKm } from '../../game/strength'
 import { alreadyWarm, warmupPlan } from '../../game/warmup'
@@ -159,7 +159,7 @@ export function ActiveWorkout({ workout, settings: s }: { workout: WorkoutRecord
     : now.plan.kind === 'free' ? 'So viele, wie sauber gehen.'
     : doneHere === 0 ? 'Erster Satz: Hör auf, bevor nichts mehr geht.'
     : 'Ab jetzt bis an deine Grenze. Schnell hoch, langsam runter.'
-  const title = workout.program ? `${workout.session}, Woche ${SLOTS[workout.program.slot].week}` : workout.session
+  const title = workout.program ? `${workout.session}, Woche ${slotsOf(programOf(workout.program.id))[workout.program.slot].week}` : workout.session
 
   /** Aufwärmen steht nur vor dem ersten Satz da und wird nicht mitgezählt */
   const trained = sets.filter((x) => !x.warmup).map((x) => x.exerciseId)

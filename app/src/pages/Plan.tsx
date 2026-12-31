@@ -1,38 +1,49 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { WEEKDAYS_SHORT } from '../config/defaults'
 import { getExercise } from '../config/exercises'
-import { PROGRAM_WARMUP, PROGRAM_WEEKS } from '../config/program'
+import { PROGRAMS, PROGRAM_WARMUP, type Program } from '../config/program'
 import { db } from '../db/db'
-import { startProgram, startProgramWorkout, useProgram } from '../db/program'
+import { startProgram, startProgramWorkout, stopProgram, useProgram } from '../db/program'
 import type { SetPlan } from '../db/types'
 import { useActiveWorkout, useToday } from '../db/workouts'
-import { SLOTS, blockOf, daysIn, exercisesOf, planText, sessionMinutes } from '../game/program'
+import { blockOf, daysIn, exercisesOf, planText, sessionMinutes, shortSession, slotsOf } from '../game/program'
 import { dateOfDay, weekStart, weekdayOf } from '../lib/date'
 import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
+import { StartSheet } from '../ui/StartSheet'
 
 const restText = (sets: readonly SetPlan[]) => {
   const r = sets.map((x) => x.rest), lo = Math.min(...r), hi = Math.max(...r)
   return `${lo === hi ? lo : `${lo}–${hi}`} s Pause`
 }
 
+/** Ein Plan mit festem Ablauf: ansehen, starten, durchblättern */
 export function PlanPage() {
+  const { id } = useParams()
+  const plan = PROGRAMS.find((p) => p.id === id)
+  return plan ? <PlanView key={plan.id} plan={plan} /> : <Navigate to="/plan" replace />
+}
+
+function PlanView({ plan }: { plan: Program }) {
   const nav = useNavigate()
   const today = useToday()
-  const program = useProgram()
+  const running = useProgram()
+  /** Nur gesetzt, wenn genau dieser Plan läuft */
+  const program = running && running.plan.id !== plan.id ? null : running
   const active = useActiveWorkout()
   const [picked, setPicked] = useState<number | null>(null)
-  const [restart, setRestart] = useState(false)
+  const [sheet, setSheet] = useState<'start' | 'restart' | 'stop' | null>(null)
   // Nach einem Neustart wieder zur ersten Einheit
   const run = program?.start.run
   useEffect(() => setPicked(null), [run])
   if (program === undefined || active === undefined) return null
 
+  const SLOTS = slotsOf(plan)
   const slot = SLOTS[picked ?? program?.next?.index ?? 0]
   const slots = SLOTS.filter((x) => x.week === slot.week)
-  const block = blockOf(slot.week)
-  const list = exercisesOf(slot.week, slot.session)
+  const block = blockOf(plan, slot.week)
+  const list = exercisesOf(plan, slot.week, slot.session)
   const dayOf = new Map([...(program?.days ?? [])].map(([d, x]) => [x.index, d]))
   const date = (index: number) => program?.finished.get(index) ?? dayOf.get(index)
   const shown = date(slot.index)
@@ -42,13 +53,16 @@ export function PlanPage() {
 
   return (
     <div className="app">
-      <header className="page-top">
-        <h1>Dein Plan</h1>
-        <p className="muted">Woche {block.weeks[0]} bis {block.weeks[1]}: {daysIn(slot.week)} Trainings, {7 - daysIn(slot.week)} Tage frei</p>
+      <header className="tr-top">
+        <button type="button" className="icon-plain" aria-label="Zurück zu allen Plänen" onClick={() => nav('/plan')}><Icon name="back" /></button>
+        <h2>{plan.name}</h2>
+        <span className="icon-plain" aria-hidden="true" />
       </header>
+      {!program && <p className="muted plan-about">{plan.about} {plan.hint}.</p>}
+      <p className="muted plan-about">{block.weeks[0] === block.weeks[1] ? `Woche ${block.weeks[0]}` : `Woche ${block.weeks[0]} bis ${block.weeks[1]}`}: {daysIn(plan, slot.week)} Trainings, {7 - daysIn(plan, slot.week)} Tage frei{block.light ? '. Weniger Sätze, damit du dich erholst.' : ''}</p>
 
-      <div className="wk-pick" role="group" aria-label="Woche">
-        {Array.from({ length: PROGRAM_WEEKS }, (_, k) => k + 1).map((w) => (
+      <div className={`wk-pick ${plan.weeks === 8 ? 'four' : ''}`} role="group" aria-label="Woche">
+        {Array.from({ length: plan.weeks }, (_, k) => k + 1).map((w) => (
           <button key={w} type="button" aria-label={`Woche ${w}${weekDone(w) ? ', geschafft' : ''}`} aria-pressed={w === slot.week} className={weekDone(w) ? 'done' : ''} onClick={() => setPicked(SLOTS.find((x) => x.week === w && !program?.finished.has(x.index))?.index ?? SLOTS.find((x) => x.week === w)!.index)}>{w}</button>
         ))}
       </div>
@@ -59,7 +73,7 @@ export function PlanPage() {
           const ok = program?.finished.has(x.index)
           return (
             <button key={x.index} type="button" aria-pressed={x.index === slot.index} className={ok ? 'done' : ''} onClick={() => setPicked(x.index)}>
-              <b>{x.session}</b>
+              <b>{slots.length > 2 ? shortSession(x.session) : x.session}</b>
               <small>{ok && <Icon name="check" size={13} />}{d == null ? `Tag ${k + 1}` : d === today ? 'heute' : `${WEEKDAYS_SHORT[weekdayOf(d)]} ${dateOfDay(d).getDate()}.${dateOfDay(d).getMonth() + 1}.`}</small>
             </button>
           )
@@ -83,24 +97,31 @@ export function PlanPage() {
       </section>
 
       {!program ? (
-        <button className="btn-primary" onClick={() => void startProgram(today)}>Programm heute starten</button>
+        <button className="btn-primary" onClick={() => setSheet('start')}>Diesen Plan starten</button>
       ) : !done && !active && shown !== undefined && (
         <button className={slot.index === program.next?.index && shown === today ? 'btn-primary' : 'btn-ghost'} onClick={() => void startProgramWorkout(db, program.start, slot).then(() => nav('/workout'))}>
           {shown === today ? 'Training starten' : `${slot.session} schon heute machen`}
         </button>
       )}
 
-      <nav className="rows" aria-label="Mehr zum Training">
-        <button onClick={() => nav('/workout')}><span><strong>{active ? 'Laufendes Training' : 'Freies Training'}</strong><small>{active ? active.session : 'Eigener Plan, Cardio oder einfach drauflos'}</small></span><Icon name="next" /></button>
-        <button onClick={() => nav('/uebungen')}><span><strong>Übungen und eigene Pläne</strong><small>Ansehen, ändern, neu anlegen</small></span><Icon name="next" /></button>
-        {program && <button onClick={() => setRestart(true)}><span><strong>Programm neu starten</strong><small>Zurück zu Woche 1</small></span><Icon name="next" /></button>}
-      </nav>
+      {program && (
+        <nav className="rows" aria-label="Plan ändern">
+          <button onClick={() => setSheet('restart')}><span><strong>Neu starten</strong><small>Zurück zu Woche 1</small></span><Icon name="next" /></button>
+          <button onClick={() => setSheet('stop')}><span><strong>Plan beenden</strong><small>Du kannst ihn später fortsetzen</small></span><Icon name="next" /></button>
+        </nav>
+      )}
 
-      <Sheet open={restart} title="Von vorn beginnen?" onClose={() => setRestart(false)}>
-        <p className="muted" style={{ margin: 0 }}>Das Programm springt auf Woche 1. Deine Trainings, Rekorde, Fotos und dein Geld bleiben, und die App schlägt dir weiter deine Gewichte vor.</p>
-        <button className="btn-primary" onClick={() => { void startProgram(today); setRestart(false) }}>Heute neu starten</button>
-        {weekdayOf(today) !== 0 && <button className="btn-ghost" onClick={() => { void startProgram(monday); setRestart(false) }}>Am Montag neu starten</button>}
-        <button className="btn-ghost" onClick={() => setRestart(false)}>Weitermachen wie bisher</button>
+      <StartSheet open={sheet === 'start'} plan={plan} onClose={() => setSheet(null)} />
+      <Sheet open={sheet === 'restart'} title="Von vorn beginnen?" onClose={() => setSheet(null)}>
+        <p className="muted" style={{ margin: 0 }}>Der Plan springt auf Woche 1. Deine Trainings, Rekorde, Fotos und dein Geld bleiben, und die App schlägt dir weiter deine Gewichte vor.</p>
+        <button className="btn-primary" onClick={() => { void startProgram(plan.id, today); setSheet(null) }}>Heute neu starten</button>
+        {weekdayOf(today) !== 0 && <button className="btn-ghost" onClick={() => { void startProgram(plan.id, monday); setSheet(null) }}>Am Montag neu starten</button>}
+        <button className="btn-ghost" onClick={() => setSheet(null)}>Weitermachen wie bisher</button>
+      </Sheet>
+      <Sheet open={sheet === 'stop'} title="Plan beenden?" onClose={() => setSheet(null)}>
+        <p className="muted" style={{ margin: 0 }}>Alles, was du trainiert hast, bleibt. Willst du später weitermachen, öffnest du den Plan einfach wieder.</p>
+        <button className="btn-primary" onClick={() => { void stopProgram(); setSheet(null); nav('/plan') }}>Plan beenden</button>
+        <button className="btn-ghost" onClick={() => setSheet(null)}>Weitermachen wie bisher</button>
       </Sheet>
     </div>
   )

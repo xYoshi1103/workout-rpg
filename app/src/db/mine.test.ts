@@ -5,10 +5,12 @@ import { dayNumber } from '../lib/date'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
 import { buyUpgrade, digDeeper, endTest, loadStock, openMine, retireExtras, retireRuns, sellAll, testMoney, testOre } from './mine'
-import { loadProgram, startProgramWorkout } from './program'
+import { loadProgram, pausedRun, startProgramWorkout } from './program'
 import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeWorkout } from './progress'
-import { SLOTS } from '../game/program'
+import { programOf, slotsOf } from '../game/program'
 import { DEFAULT_SETTINGS } from './settings-defaults'
+
+const SLOTS = slotsOf(programOf())
 
 let n = 0
 const T0 = new Date(2026, 5, 8, 10).getTime() // Montag
@@ -258,6 +260,21 @@ describe('10-Wochen-Programm', () => {
     const extra = await session(d, T0 + SLOTS[8].offset * DAY + 7200000)
     expect(await d.hauls.get(extra)).toBeUndefined()
     expect((await loadStock(d, D0 + 20)).weeks).toBe(2)
+    // Anderer Plan: beginnt vorn, volle Wochen zählen weiter, der alte lässt sich fortsetzen
+    const D1 = D0 + 28
+    await d.settings.update('main', { program: { run: 8, day: D1, id: 'ganzkoerper' } })
+    for (const k of [0, 2, 4]) {
+      const id = await session(d, T0 + (28 + k) * DAY)
+      expect((await d.workouts.get(id))!.program).toEqual({ run: 8, slot: k / 2, id: 'ganzkoerper' })
+      expect(await d.hauls.get(id)).toBeDefined()
+    }
+    expect((await loadStock(d, D1 + 5)).weeks).toBe(3)
+    // Am selben Tag gewechselt: das nächste Training kommt frühestens morgen
+    await d.settings.update('main', { program: { run: 9, day: D1 + 4, id: 'ober-unter' } })
+    expect((await loadProgram(d, D1 + 4))!.nextDay).toBe(D1 + 5)
+    expect(await pausedRun(d, '10w', 8)).toEqual({ run: 7, done: 10 })
+    expect(await pausedRun(d, 'ganzkoerper', 8)).toBeNull()
+    expect(await pausedRun(d, 'ober-unter')).toBeNull()
   })
   it('ein ausgelassener Tag schiebt alles nach hinten', async () => {
     const d = await fresh()

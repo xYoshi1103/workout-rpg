@@ -1,4 +1,4 @@
-import { LEGS_FROM_WEEK, MAX_PER_WEEK, PROGRAM, PROGRAM_WEEKS, SECONDS_PER_SET, WEEK_PATTERN, type ProgramSession } from '../config/program'
+import { MAX_PER_WEEK, PROGRAMS, SECONDS_PER_SET, type Program } from '../config/program'
 import { REP_RANGES } from '../config/balance'
 import type { Exercise } from '../config/exercises'
 import type { SetPlan, SetRecord, Settings, WorkoutRecord } from '../db/types'
@@ -21,36 +21,44 @@ export interface Slot {
   /** Nummer im Programm, ab 0 */
   index: number
   week: number
-  session: ProgramSession
+  session: string
   /** Geplanter Tag ab Programmstart, ab 0 */
   offset: number
 }
 
-/** Alle Einheiten des Programms in Reihenfolge. Ab Woche 5 laufen Push, Pull und Beine fortlaufend weiter. */
-export const SLOTS: readonly Slot[] = (() => {
+/** Plan zu einer Kennung. Ohne Kennung ist es das 10-Wochen-Programm. */
+export const programOf = (id?: string): Program => PROGRAMS.find((p) => p.id === id) ?? PROGRAMS[0]
+
+export const blockOf = (p: Program, week: number) => p.blocks.find((b) => week >= b.weeks[0] && week <= b.weeks[1]) ?? p.blocks[p.blocks.length - 1]
+
+const cache = new Map<string, readonly Slot[]>()
+/** Alle Einheiten eines Plans in Reihenfolge. Bei `rolling` laufen sie fortlaufend weiter, sonst beginnt jede Woche vorn. */
+export function slotsOf(p: Program): readonly Slot[] {
+  const known = cache.get(p.id)
+  if (known) return known
   const out: Slot[] = []
-  let five = 0
-  for (let week = 1; week <= PROGRAM_WEEKS; week++) {
-    const legs = week >= LEGS_FROM_WEEK
-    let four = 0
-    ;(legs ? WEEK_PATTERN.five : WEEK_PATTERN.four).forEach((on, day) => {
-      if (!on) return
-      const session: ProgramSession = legs ? (['Push', 'Pull', 'Beine'] as const)[five++ % 3] : (['Push', 'Pull'] as const)[four++ % 2]
-      out.push({ index: out.length, week, session, offset: (week - 1) * 7 + day })
+  let roll = 0
+  for (let week = 1; week <= p.weeks; week++) {
+    const b = blockOf(p, week), names = Object.keys(b.sessions)
+    let inWeek = 0
+    b.days.forEach((on, day) => {
+      if (on) out.push({ index: out.length, week, session: names[(b.rolling ? roll++ : inWeek++) % names.length], offset: (week - 1) * 7 + day })
     })
   }
+  cache.set(p.id, out)
   return out
-})()
+}
+export const daysIn = (p: Program, week: number) => slotsOf(p).filter((s) => s.week === week).length
 
-export const blockOf = (week: number) => PROGRAM.find((b) => week >= b.weeks[0] && week <= b.weeks[1]) ?? PROGRAM[PROGRAM.length - 1]
-export const daysIn = (week: number) => SLOTS.filter((s) => s.week === week).length
+/** Kurzer Name für schmale Stellen */
+export const shortSession = (name: string) => name.replace('Ganzkörper', 'Ganz')
 
 export interface PlannedExercise {
   id: string
   sets: SetPlan[]
 }
-export const exercisesOf = (week: number, session: ProgramSession): PlannedExercise[] =>
-  (blockOf(week).sessions[session] ?? []).map(([id, sets]) => ({ id, sets: parseSets(sets) }))
+export const exercisesOf = (p: Program, week: number, session: string): PlannedExercise[] =>
+  (blockOf(p, week).sessions[session] ?? []).map(([id, sets]) => ({ id, sets: parseSets(sets) }))
 
 /** Geschätzte Dauer in Minuten mit Aufwärmen, auf 5 gerundet */
 export const sessionMinutes = (list: readonly PlannedExercise[]) =>
@@ -59,6 +67,8 @@ export const sessionMinutes = (list: readonly PlannedExercise[]) =>
 /* ---------- Ablauf ---------- */
 
 export interface ProgramStart {
+  /** Welcher Plan, fehlt = 10-Wochen-Programm */
+  id?: string
   /** Kennung dieses Durchgangs (Zeitpunkt des Starts) */
   run: number
   /** Tageszahl der ersten Einheit */
@@ -92,7 +102,8 @@ export interface Schedule {
  */
 export function schedule(start: ProgramStart, done: readonly DoneSlot[], today: number): Schedule {
   const have = new Map(done.map((d) => [d.slot, d.day]))
-  const open = SLOTS.filter((s) => !have.has(s.index))
+  const all = slotsOf(programOf(start.id))
+  const open = all.filter((s) => !have.has(s.index))
   const last = done.reduce<DoneSlot | null>((a, d) => (!a || d.day >= a.day ? d : a), null)
   const days = new Map<number, Slot>()
   let day = -Infinity
@@ -100,7 +111,7 @@ export function schedule(start: ProgramStart, done: readonly DoneSlot[], today: 
   for (const s of open) {
     const gap: number = prev ? Math.max(1, s.offset - prev.offset) : 0
     if (prev) day += gap
-    else day = last ? last.day + Math.max(1, s.offset - SLOTS[last.slot].offset) : start.day + s.offset - SLOTS[0].offset
+    else day = last ? last.day + Math.max(1, s.offset - all[last.slot].offset) : start.day + s.offset - all[0].offset
     day = Math.max(day, today)
     // Heute schon trainiert: die nächste Einheit ist frühestens morgen dran
     if (last && day <= last.day) day = last.day + 1
@@ -112,14 +123,17 @@ export function schedule(start: ProgramStart, done: readonly DoneSlot[], today: 
 
 /** Volle Programmwochen über alle Durchgänge */
 export function fullWeeks(workouts: readonly WorkoutRecord[]): number {
-  const seen = new Map<string, Set<number>>()
+  const seen = new Map<string, { slots: Set<number>; need: number }>()
   for (const w of workouts) {
-    const slot = w.program && SLOTS[w.program.slot]
-    if (!w.program || !slot || !w.counted) continue
+    if (!w.program || !w.counted) continue
+    const p = programOf(w.program.id), slot = slotsOf(p)[w.program.slot]
+    if (!slot) continue
     const key = `${w.program.run}:${slot.week}`
-    seen.set(key, (seen.get(key) ?? new Set()).add(w.program.slot))
+    const e = seen.get(key) ?? { slots: new Set<number>(), need: daysIn(p, slot.week) }
+    e.slots.add(w.program.slot)
+    seen.set(key, e)
   }
-  return [...seen].filter(([key, slots]) => slots.size >= daysIn(Number(key.split(':')[1]))).length
+  return [...seen.values()].filter((e) => e.slots.size >= e.need).length
 }
 
 /** Bringt eine Programm-Einheit heute volles Erz? Höchstens eine am Tag und so viele in sieben Tagen, wie das Programm vorsieht. */

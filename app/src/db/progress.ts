@@ -1,11 +1,10 @@
 import { getExercise } from '../config/exercises'
 import { mineFactor } from '../game/mine'
 import { detectPRs, type PersonalRecord } from '../game/pr'
-import { inBudget } from '../game/program'
+import { daysIn, inBudget, programOf, slotsOf } from '../game/program'
 import { planOn, sessionBudget, workoutCounts } from '../game/worth'
 import { dayNumber, weekStart } from '../lib/date'
 import { BASE_DAYS_PER_WEEK } from '../config/balance'
-import { daysIn, SLOTS } from '../game/program'
 import type { AppDB } from './db'
 import { dropHaul, settleMine } from './mine'
 import { DEFAULT_SETTINGS } from './settings-defaults'
@@ -18,9 +17,10 @@ async function workoutFactors(db: AppDB, startedAt: number, program?: WorkoutRec
   const today = dayNumber(startedAt)
   const past = (await db.workouts.where('startedAt').below(startedAt).sortBy('startedAt')).filter((w) => w.counted)
   const pastDays = past.map((w) => dayNumber(w.startedAt))
-  const slot = program && SLOTS[program.slot]
+  const plan = programOf(program?.id)
+  const slot = program && slotsOf(plan)[program.slot]
   if (slot) {
-    const share = 1 / daysIn(slot.week)
+    const share = 1 / daysIn(plan, slot.week)
     return { share, xpFactor: inBudget(pastDays, today) ? share * BASE_DAYS_PER_WEEK : 0 }
   }
   const days = planOn(await db.planHistory.orderBy('day').toArray(), today).length || DEFAULT_SETTINGS.trainingDays.length

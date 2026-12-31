@@ -5,26 +5,35 @@ import type { Settings } from '../db/types'
 import { useDraftSettings } from '../ui/useDraftSettings'
 import { FeelSection, FigureSection, UnitsSection, type SectionProps } from '../ui/SettingsSections'
 import { useToday } from '../db/workouts'
+import { PROGRAMS } from '../config/program'
+import { programOf } from '../game/program'
 import { weekStart, weekdayOf } from '../lib/date'
 import { Choice, Section } from '../ui/controls'
 
 function ProgramStep({ s, set }: SectionProps) {
   const today = useToday()
   const monday = weekStart(today) + 7
-  const value = !s.program ? 'none' : s.program.day === today ? 'today' : 'monday'
+  const p = s.program
+  const pick = (id: string, day: number) => set({ program: { run: Date.now(), day, id } })
   return (
-    <Section title="10-Wochen-Programm" hint="Erst vier, dann fünf Trainings pro Woche: Push, Pull und Beine. Verpasst du einen Tag, rutscht alles einfach nach hinten.">
-      <Choice
-        label="Wann startest du?"
-        value={value}
-        onChange={(v) => set({ program: v === 'none' ? undefined : { run: Date.now(), day: v === 'today' ? today : monday } })}
-        options={[
-          { value: 'today', label: 'Heute starten' },
-          ...(weekdayOf(today) !== 0 ? [{ value: 'monday', label: 'Am Montag starten' }] : []),
-          { value: 'none', label: 'Noch nicht', hint: 'Du kannst jederzeit starten oder frei trainieren' },
-        ]}
-      />
-    </Section>
+    <>
+      <Section title="Womit möchtest du anfangen?" hint="Du kannst später jederzeit wechseln.">
+        <Choice
+          label="Plan"
+          value={p ? programOf(p.id).id : 'none'}
+          onChange={(v) => (v === 'none' ? set({ program: undefined }) : pick(v, p?.day ?? today))}
+          options={[
+            ...PROGRAMS.map((x) => ({ value: x.id as string, label: x.name, hint: x.hint })),
+            { value: 'none', label: 'Erst mal ohne', hint: 'Frei trainieren oder später aussuchen' },
+          ]}
+        />
+      </Section>
+      {p && weekdayOf(today) !== 0 && (
+        <Section title="Wann geht es los?">
+          <Choice label="Start" cols={2} value={p.day === today ? 'today' : 'monday'} onChange={(v) => pick(programOf(p.id).id, v === 'today' ? today : monday)} options={[{ value: 'today', label: 'Heute' }, { value: 'monday', label: 'Am Montag' }]} />
+        </Section>
+      )}
+    </>
   )
 }
 

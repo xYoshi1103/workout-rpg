@@ -4,7 +4,7 @@ import { Icon, type IconName } from './Icon'
 
 const TABS: ReadonlyArray<{ to: string; label: string; icon: IconName }> = [
   { to: '/', label: 'Heute', icon: 'home' },
-  { to: '/plan', label: 'Plan', icon: 'plan' },
+  { to: '/plan', label: 'Pläne', icon: 'plan' },
   { to: '/mine', label: 'Mine', icon: 'mine' },
   { to: '/fortschritt', label: 'Fortschritt', icon: 'chart' },
 ]

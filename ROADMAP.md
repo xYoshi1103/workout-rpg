@@ -206,3 +206,7 @@ Umschalter „Original“ / „Nur Körper“ auf `/fotos`. Gerechnet wird auf d
 MediaPipe schickt von sich aus Messwerte an Google. Die Content-Security-Policy in `index.html` sperrt das: Die App darf nur mit der eigenen Adresse sprechen. Diese Regel nicht entfernen.
 
 Ansichten: Vorne, Seite, Hinten, Beine, jeweils mit Umriss für Mann und Frau. Alle sind freiwillig, nach einem Foto schlägt die App höchstens eine weitere vor (`nextPose`).
+
+### Planauswahl
+
+`/plan` zeigt alle Pläne, `/plan/:id` einen davon. Drei mit festem Ablauf stehen in `config/program.ts` (PROGRAMS): 10-Wochen-Programm (unverändert), Ganzkörper (8 Wochen, 3-mal) und Ober- und Unterkörper (8 Wochen, 4-mal), die beiden neuen mit leichter Woche 5. Es läuft immer nur einer, ein angefangener lässt sich später fortsetzen (`pausedRun`). Fehlt die Kennung `id`, ist es das 10-Wochen-Programm.

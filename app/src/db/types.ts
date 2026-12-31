@@ -34,8 +34,8 @@ export interface Settings {
   bodyWeightKg?: number
   /** Eigenes Stangengewicht je Übung ('kg:bankdruecken'), fehlt = das übliche */
   barWeights?: Record<string, number>
-  /** Laufendes 10-Wochen-Programm: Kennung des Durchgangs und Tag der ersten Einheit */
-  program?: { run: number; day: number }
+  /** Laufender Plan mit festem Ablauf: Durchgang, Tag der ersten Einheit und welcher (fehlt = 10-Wochen-Programm) */
+  program?: { run: number; day: number; id?: string }
   /** Fotos ohne Hintergrund zeigen */
   bodyOnly?: boolean
 }
@@ -111,10 +111,10 @@ export interface WorkoutRecord {
   exerciseIds: string[]
   /** Geplante Arbeitssätze je Übung, beim Start festgelegt. Ein Ziel, kein Muss. */
   setGoals?: Record<string, number>
-  /** Vorgabe je Satz und Übung (10-Wochen-Programm) */
+  /** Vorgabe je Satz und Übung (nur bei Plänen mit festem Ablauf) */
   plan?: Record<string, SetPlan[]>
-  /** Einheit im 10-Wochen-Programm: Durchgang und Nummer */
-  program?: { run: number; slot: number }
+  /** Einheit eines Plans mit festem Ablauf: Durchgang, Nummer und welcher Plan */
+  program?: { run: number; slot: number; id?: string }
   /** Geplante Minuten je Cardio-Übung */
   cardioMin?: Record<string, number>
   /** Anteil am Wochenplan und XP-Faktoren, beim Start festgelegt (seit DB v3) */

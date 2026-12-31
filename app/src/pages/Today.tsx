@@ -5,17 +5,16 @@ import { useNavigate } from 'react-router-dom'
 import { BACKUP_REMINDER_DAYS } from '../config/balance'
 import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../config/defaults'
 import { BLOCK } from '../config/mine'
-import { PROGRAM_WEEKS } from '../config/program'
 import { backupDue } from '../db/backup'
 import { db } from '../db/db'
 import { useStock } from '../db/mine'
-import { startProgram, startProgramWorkout, useProgram } from '../db/program'
+import { startProgramWorkout, useProgram } from '../db/program'
 import type { Profile, Settings } from '../db/types'
 import { useActiveWorkout, useToday, useWorkoutCount } from '../db/workouts'
 import { bodyMap } from '../game/bodyMap'
 import { formatMoney, fullMoney } from '../game/money'
-import { SLOTS, exercisesOf, sessionMinutes } from '../game/program'
-import { dayNumber, weekStart, weekdayOf } from '../lib/date'
+import { exercisesOf, programOf, sessionMinutes, shortSession, slotsOf } from '../game/program'
+import { dayNumber, weekStart } from '../lib/date'
 import { whenText } from '../lib/when'
 import { BodyPicture } from '../ui/BodyPicture'
 import { downloadBackup } from '../ui/DataSection'
@@ -45,13 +44,15 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
   const next = program?.next ?? null
   const due = !!next && program!.nextDay === today
   const doneToday = !!trained?.has(today)
-  const slot = active?.program ? SLOTS[active.program.slot] : active ? null : due ? next : null
-  const list = slot ? exercisesOf(slot.week, slot.session) : []
+  /** Das laufende Training kann noch aus einem früheren Plan stammen */
+  const plan = active?.program ? programOf(active.program.id) : program?.plan ?? programOf()
+  const slot = active?.program ? slotsOf(plan)[active.program.slot] : active ? null : due ? next : null
+  const list = slot ? exercisesOf(plan, slot.week, slot.session) : []
   const ids = active ? active.exerciseIds : list.map((x) => x.id)
   const figure = bodyMap(ids, (id) => list.find((x) => x.id === id)?.sets.length ?? 1)
   const sets = list.reduce((a, x) => a + x.sets.length, 0)
   const week = program?.week ?? 0
-  const weekDone = (w: number) => SLOTS.every((x) => x.week !== w || program?.finished.has(x.index))
+  const weekDone = (w: number) => !!program && program.slots.every((x) => x.week !== w || program.finished.has(x.index))
 
   const start = async () => {
     if (active) return nav('/workout')
@@ -79,20 +80,17 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
     </>
   ) : !program ? (
     <>
-      <h1 className="mid">Bereit für 10 Wochen?</h1>
-      <p>Erst vier, dann fünf Trainings pro Woche: Push, Pull und Beine. Die App sagt dir bei jedem Satz, was dran ist.</p>
-      <button className="btn-primary" onClick={() => void startProgram(today)}>Heute starten</button>
-      <div className="today-alt">
-        {weekdayOf(today) !== 0 && <button className="sec" onClick={() => void startProgram(monday + 7)}>Am Montag starten</button>}
-        <button className="sec" onClick={() => nav('/workout')}>Ohne Programm trainieren</button>
-      </div>
+      <h1 className="mid">Welcher Plan passt zu dir?</h1>
+      <p>Such dir einen aus. Die App sagt dir dann an jedem Tag und bei jedem Satz, was dran ist.</p>
+      <button className="btn-primary" onClick={() => nav('/plan')}>Pläne ansehen</button>
+      <div className="today-alt"><button className="sec" onClick={() => nav('/workout')}>Ohne Plan trainieren</button></div>
     </>
   ) : !next ? (
     <>
-      <h1 className="mid">Alle 10 Wochen geschafft!</h1>
-      <p>{SLOTS.length} Trainings, von der ersten bis zur letzten Woche.{hasPhotos > 0 && ' Wenn du magst, mach jetzt dein Nachher-Foto.'}</p>
+      <h1 className="mid">Alle {program.plan.weeks} Wochen geschafft!</h1>
+      <p>{program.slots.length} Trainings, von der ersten bis zur letzten Woche.{hasPhotos > 0 && ' Wenn du magst, mach jetzt dein Nachher-Foto.'}</p>
       <button className="btn-primary" onClick={() => nav(hasPhotos ? '/fotos' : '/fortschritt')}>{hasPhotos ? 'Zum Vergleich' : 'Zeig mir meinen Fortschritt'}</button>
-      <div className="today-alt"><button className="sec" onClick={() => nav('/plan')}>Neu starten</button></div>
+      <div className="today-alt"><button className="sec" onClick={() => nav('/plan')}>Nächsten Plan aussuchen</button></div>
     </>
   ) : (
     <>
@@ -105,13 +103,13 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
   return (
     <div className="app today-page">
       <motion.header className="today-top" {...rise(0)}>
-        <h2>{program ? <>Woche {week} <span className="muted">von {PROGRAM_WEEKS}</span></> : 'Heute'}</h2>
+        <h2>{program ? <>Woche {week} <span className="muted">von {program.plan.weeks}</span></> : 'Heute'}</h2>
         <button className="icon-plain" aria-label="Einstellungen" onClick={() => nav('/einstellungen')}><Icon name="gear" /></button>
       </motion.header>
       {program && (
-        <div className="weeks-bar" role="img" aria-label={`Woche ${week} von ${PROGRAM_WEEKS}`}>
-          {Array.from({ length: PROGRAM_WEEKS }, (_, k) => {
-            const all = SLOTS.filter((x) => x.week === k + 1)
+        <div className="weeks-bar" role="img" aria-label={`Woche ${week} von ${program.plan.weeks}`}>
+          {Array.from({ length: program.plan.weeks }, (_, k) => {
+            const all = program.slots.filter((x) => x.week === k + 1)
             const part = all.filter((x) => program.finished.has(x.index)).length / all.length
             return <i key={k} className={k + 1 === week ? 'now' : ''}><b style={{ width: `${part * 100}%` }} /></i>
           })}
@@ -125,7 +123,7 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
           const text = done ? null : plan ? plan.session : 'frei'
           return (
             <span key={name} role="listitem" className={`${d === today ? 'now' : ''} ${done ? 'done' : plan ? 'plan' : 'off'}`} aria-label={`${WEEKDAYS_LONG[k]}: ${done ? 'trainiert' : text}`}>
-              <b>{done ? <Icon name="check" size={18} /> : text}</b>{name}
+              <b>{done ? <Icon name="check" size={18} /> : text && shortSession(text)}</b>{name}
             </span>
           )
         })}

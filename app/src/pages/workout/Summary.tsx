@@ -13,7 +13,7 @@ import { bodyMap } from '../../game/bodyMap'
 import { compareLoad } from '../../game/compare'
 import { saleLines } from '../../game/mine'
 import { formatMoney } from '../../game/money'
-import { SLOTS } from '../../game/program'
+import { programOf, slotsOf } from '../../game/program'
 import { shareFacts } from '../../game/shareCard'
 import { isEndurance, setVolume } from '../../game/strength'
 import { fmt, formatClock, formatDistance, formatVolume, formatWeight } from '../../lib/format'
@@ -56,7 +56,8 @@ export function Summary({ settings: s }: { settings: Settings }) {
 
   const { w, sets, haul, prev } = data
   const now = totals(w, sets)
-  const slot = w.program && SLOTS[w.program.slot]
+  const slots = slotsOf(programOf(w.program?.id))
+  const slot = w.program && slots[w.program.slot]
   const better = [...new Set(sets.filter((x) => x.goal).map((x) => x.exerciseId))]
   const records = sets.filter((x) => x.prs?.length)
   const recordRows = [...new Set(records.map((r) => r.exerciseId))].map((e) => ({ e, types: [...new Set(records.filter((r) => r.exerciseId === e).flatMap((r) => r.prs!))] }))
@@ -91,7 +92,7 @@ export function Summary({ settings: s }: { settings: Settings }) {
     <div className="app">
       <header className="page-top">
         <h1>{w.session} geschafft</h1>
-        <p className="muted">{[slot && `Woche ${slot.week}, Training ${SLOTS.filter((x) => x.week === slot.week && x.index <= slot.index).length} von ${SLOTS.filter((x) => x.week === slot.week).length}.`, upNext].filter(Boolean).join(' ')}</p>
+        <p className="muted">{[slot && `Woche ${slot.week}, Training ${slots.filter((x) => x.week === slot.week && x.index <= slot.index).length} von ${slots.filter((x) => x.week === slot.week).length}.`, upNext].filter(Boolean).join(' ')}</p>
       </header>
 
       {haul && stock && (

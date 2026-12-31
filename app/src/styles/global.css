@@ -730,7 +730,7 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 
 /* Heute */
 .today-top { display: flex; align-items: center; justify-content: space-between; margin: -10px -12px -8px 0; }
-.weeks-bar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.weeks-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
 .weeks-bar i { height: 7px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.13); }
 .weeks-bar i.now { background: rgba(255, 255, 255, 0.3); }
 .weeks-bar b { display: block; height: 100%; background: var(--lime); }
@@ -802,6 +802,20 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .wk-pick button { min-height: 46px; padding: 0; border: 0; border-radius: 13px; font: 600 17px var(--font-head); background: rgba(255, 255, 255, 0.07); color: var(--muted); }
 .wk-pick .done { color: var(--lime); }
 .wk-pick [aria-pressed='true'] { background: var(--lime); color: #131a02; }
+.wk-pick.four { grid-template-columns: repeat(4, 1fr); }
+.plan-about { margin: 0; }
+.plan-now { display: grid; gap: 6px; width: 100%; padding: 18px; border: 0; border-radius: 26px; text-align: left; background: linear-gradient(120deg, var(--hero), var(--card)); box-shadow: var(--edge); }
+.plan-now strong { font: 600 22px/1.2 var(--font-head); }
+.plan-now small { font-size: 14.5px; color: #c9d0ea; }
+.plan-now i { height: 6px; margin-top: 8px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.14); }
+.plan-now i b { display: block; height: 100%; border-radius: 3px; background: var(--lime); }
+.plan-list { display: grid; gap: 10px; }
+.plan-card-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 16px 18px; border: 0; border-radius: 22px; text-align: left; background: var(--card); box-shadow: var(--edge); }
+.plan-card-btn strong { display: block; font: 600 19px/1.25 var(--font-head); }
+.plan-card-btn small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.plan-card-btn svg { flex: none; color: var(--muted); }
+.plan-facts { display: block; margin-top: 10px; font-size: 14px; }
+.day-strip b { white-space: nowrap; }
 .slot-pick { display: flex; gap: 4px; padding: 5px; border-radius: 18px; background: rgba(255, 255, 255, 0.06); }
 .slot-pick button { flex: 1; min-width: 0; min-height: 54px; padding: 0 2px; border: 0; border-radius: 14px; background: none; color: var(--muted); line-height: 1.25; }
 .slot-pick b { display: block; font-weight: 600; font-size: 15px; }

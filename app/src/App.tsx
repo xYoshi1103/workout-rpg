@@ -9,6 +9,7 @@ import { ExercisesPage } from './pages/Exercises'
 import { MinePage } from './pages/Mine'
 import { Onboarding } from './pages/Onboarding'
 import { PhotosPage } from './pages/Photos'
+import { PlansPage } from './pages/Plans'
 import { PlanPage } from './pages/Plan'
 import { PlanNewPage } from './pages/PlanNew'
 import { ProgressPage } from './pages/Progress'
@@ -69,7 +70,8 @@ export default function App() {
           <TabBar />
           <Routes>
             <Route path="/" element={<TodayPage settings={settings} profile={profile} />} />
-            <Route path="/plan" element={<PlanPage />} />
+            <Route path="/plan" element={<PlansPage settings={settings} />} />
+            <Route path="/plan/:id" element={<PlanPage />} />
             <Route path="/mine" element={<MinePage settings={settings} />} />
             <Route path="/fortschritt" element={<ProgressPage settings={settings} />} />
             <Route path="/fotos" element={<PhotosPage settings={settings} />} />
