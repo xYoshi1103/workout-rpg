@@ -51,18 +51,35 @@ describe('Programm', () => {
     const sets = (w: number) => exercisesOf(half, w, 'Unten A').reduce((a, x) => a + x.sets.length, 0)
     expect(sets(5)).toBeLessThan(sets(4))
   })
+  /** Sätze je Muskel in einer Durchschnittswoche */
+  const weekly = (id: string, from: number, to: number) => {
+    const p = programOf(id), got = new Map<string, number>()
+    for (const x of slotsOf(p).filter((y) => y.week >= from && y.week <= to).flatMap((y) => exercisesOf(p, y.week, y.session)))
+      for (const [m, n] of muscleSets([{ id: x.id, sets: x.sets.length }])) got.set(m, (got.get(m) ?? 0) + n / (to - from + 1))
+    return got
+  }
   it('die neuen Pläne geben jedem Muskel genug und keinem zu viel', () => {
-    for (const id of ['ganzkoerper', 'ober-unter']) {
-      const p = programOf(id)
-      for (const [from, to] of [[1, 4], [6, 8]]) {
-        const items = slotsOf(p).filter((x) => x.week >= from && x.week <= to).flatMap((x) => exercisesOf(p, x.week, x.session))
-        const got = new Map<string, number>()
-        for (const x of items) for (const [m, n] of muscleSets([{ id: x.id, sets: x.sets.length }])) got.set(m, (got.get(m) ?? 0) + n / (to - from + 1))
+    for (const [id, last] of [['ganzkoerper', 8], ['ober-unter', 8], ['10w-plus', 10]] as const) {
+      for (const [from, to] of [[1, 4], [6, last]]) {
+        const got = weekly(id, from, to)
         for (const m of MUSCLES) {
-          expect(got.get(m.id) ?? 0, `${id} ${m.id}`).toBeGreaterThanOrEqual(m.weekly * 0.7)
-          expect(got.get(m.id) ?? 0, `${id} ${m.id}`).toBeLessThanOrEqual(20)
+          expect(got.get(m.id) ?? 0, `${id} ab ${from} ${m.id}`).toBeGreaterThanOrEqual(m.weekly * 0.7)
+          expect(got.get(m.id) ?? 0, `${id} ab ${from} ${m.id}`).toBeLessThanOrEqual(20)
         }
       }
+    }
+  })
+  it('die angepasste Version hat weniger Oberkörper und anfangs mehr für die Oberschenkelrückseite', () => {
+    for (const [from, to] of [[1, 4], [6, 10]]) {
+      const old = weekly('10w', from, to), now = weekly('10w-plus', from, to)
+      for (const m of ['brust', 'ruecken', 'schultern', 'bizeps', 'trizeps']) expect(now.get(m)!, `${m} ab ${from}`).toBeLessThan(old.get(m)!)
+    }
+    expect(weekly('10w-plus', 1, 4).get('hams')!).toBeGreaterThan(weekly('10w', 1, 4).get('hams')!)
+    expect(weekly('10w-plus', 1, 4).get('quads')!).toBeGreaterThanOrEqual(weekly('10w', 1, 4).get('quads')!)
+    const plus = programOf('10w-plus')
+    for (const x of slotsOf(plus)) {
+      const list = exercisesOf(plus, x.week, x.session).map((e) => e.id)
+      if (list.includes('kreuzheben')) expect(list[0]).toBe('kreuzheben')
     }
   })
   it('Schreibweise', () => {

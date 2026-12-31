@@ -18,7 +18,7 @@ export interface ProgramBlock {
   /** Weniger Sätze zur Erholung */
   light?: boolean
 }
-export type ProgramId = '10w' | 'ganzkoerper' | 'ober-unter'
+export type ProgramId = '10w' | '10w-plus' | 'ganzkoerper' | 'ober-unter'
 export interface Program {
   id: ProgramId
   name: string
@@ -106,6 +106,33 @@ const FULL_2: ProgramBlock['sessions'] = {
   'Ganzkörper B': [['rdl', MAIN], ['kurzhantel-bank', MID], ['latziehen', MID], ['beinpresse', MID], ['schulterdruecken', TWO], ['trizeps-ueberkopf', TWO], ['wadenheben-sitzend', HIGH], ['knie-anheben', 'max20@60 max20@60']],
 }
 
+/* ---------- 10 Wochen, angepasst ---------- */
+
+const PULL_FIRST = '6-8@180 4-6@180 4-6@180'
+const SQUAT_FIRST = '10-12@150 8-10@150 8-10@150 6-8@150'
+const TWO_MID = '8-10@90 8-10@90'
+const REAR = '12-15@60 12-15@60'
+/** Beine von Anfang an: Kniebeugen und Kreuzheben stehen vorn, solange du frisch bist */
+const PLUS_1: ProgramBlock['sessions'] = {
+  Push: [['kniebeuge', SQUAT_FIRST], ['schraegbank', MAIN], ['kurzhantel-bank', TWO_MID], ['kurzhantel-schulter', TWO_MID], ['seitheben', HIGH], ['trizeps-seil', TWO], ['donkey-wadenheben', CALVES]],
+  Pull: [['kreuzheben', PULL_FIRST], ['klimmzuege', MAX12], ['kurzhantel-rudern', TWO_MID], ['beinbeuger', TWO], ['seitheben-vorgebeugt', REAR], ['langhantel-curls', MID], ['toes-to-bar', FREE]],
+}
+const PLUS_2: ProgramBlock['sessions'] = {
+  Push: [['kniebeuge', SQUAT_FIRST], ['bankdruecken', MAIN], ['kurzhantel-schraegbank', TWO_MID], ['schulterdruecken', TWO_MID], ['seitheben-sitzend', HIGH], ['french-press', TWO], ['wadenheben', CALVES]],
+  Pull: [['kreuzheben', PULL_FIRST], ['klimmzuege-untergriff', MAX12], ['kabelrudern', TWO_MID], ['beinbeuger', TWO], ['seitheben-schraegbank', REAR], ['sz-curls', MID], ['russian-twist', TWIST]],
+}
+const PLUS_LEGS: ProgramList = [['kreuzheben', PULL_FIRST], ['kniebeuge', MAIN], ['beinpresse', TWO_MID], ['ausfallschritte', '8-10s@90 8-10s@90'], ['beinbeuger', MID], ['wadenheben', CALVES], ['donkey-wadenheben', '15-20@60 15-20@60']]
+const PLUS_3: ProgramBlock['sessions'] = {
+  Push: [['schraegbank', MAIN], ['kurzhantel-bank', MID], ['kurzhantel-schulter', MID], ['seitheben', HIGH], ['enges-bankdruecken', TWO_MID], ['trizeps-seil', TWO], ['plank', PLANK]],
+  Pull: [['klimmzuege', MAX12], ['t-hantel-rudern', MID], ['kurzhantel-rudern', TWO_MID], ['seitheben-vorgebeugt', REAR], ['langhantel-curls', MID], ['hammercurls', TWO], ['toes-to-bar', FREE]],
+  Beine: PLUS_LEGS,
+}
+const PLUS_4: ProgramBlock['sessions'] = {
+  Push: [['bankdruecken', MAIN], ['kurzhantel-schraegbank', MID], ['schulterdruecken', MID], ['seitheben-sitzend', HIGH], ['dips', 'max12@90 max12@90'], ['french-press', TWO], ['beine-anheben', FREE]],
+  Pull: [['klimmzuege-untergriff', MAX12], ['rudern', MID], ['kabelrudern', TWO_MID], ['seitheben-schraegbank', REAR], ['sz-curls', MID], ['curls-eingedreht', TWO], ['knie-anheben', 'max20@60 max20@60 max20@60']],
+  Beine: PLUS_LEGS,
+}
+
 /* ---------- Ober- und Unterkörper, vier Tage ---------- */
 
 const CALF = '12-15@60 12-15@60 12-15@60'
@@ -129,6 +156,18 @@ export const PROGRAMS: readonly Program[] = [
     hint: 'Viel Umfang für den Oberkörper, eher für Geübte',
     about: 'Vier Wochen Push und Pull im Wechsel, ab Woche 5 kommt der Beintag dazu.',
     blocks: TEN_WEEKS,
+  },
+  {
+    id: '10w-plus', name: '10 Wochen, angepasst', weeks: 10,
+    hint: 'Mehr Beine am Anfang, längere Pausen',
+    about: 'Wie das 10-Wochen-Programm, aber mit etwas weniger Oberkörper. Woche 5 ist zum Erholen leichter, ab Woche 6 kommt der Beintag dazu.',
+    blocks: [
+      { weeks: [1, 2], days: FOUR_DAYS, sessions: PLUS_1 },
+      { weeks: [3, 4], days: FOUR_DAYS, sessions: PLUS_2 },
+      { weeks: [5, 5], days: FOUR_DAYS, light: true, sessions: lighter(PLUS_2) },
+      { weeks: [6, 8], days: FIVE_DAYS, rolling: true, sessions: PLUS_3 },
+      { weeks: [9, 10], days: FIVE_DAYS, rolling: true, sessions: PLUS_4 },
+    ],
   },
   {
     id: 'ganzkoerper', name: 'Ganzkörper', weeks: 8,

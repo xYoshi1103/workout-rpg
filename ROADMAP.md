@@ -209,4 +209,6 @@ Ansichten: Vorne, Seite, Hinten, Beine, jeweils mit Umriss für Mann und Frau. A
 
 ### Planauswahl
 
-`/plan` zeigt alle Pläne, `/plan/:id` einen davon. Drei mit festem Ablauf stehen in `config/program.ts` (PROGRAMS): 10-Wochen-Programm (unverändert), Ganzkörper (8 Wochen, 3-mal) und Ober- und Unterkörper (8 Wochen, 4-mal), die beiden neuen mit leichter Woche 5. Es läuft immer nur einer, ein angefangener lässt sich später fortsetzen (`pausedRun`). Fehlt die Kennung `id`, ist es das 10-Wochen-Programm.
+`/plan` zeigt alle Pläne, `/plan/:id` einen davon. Vier mit festem Ablauf stehen in `config/program.ts` (PROGRAMS): 10-Wochen-Programm (unverändert), Ganzkörper (8 Wochen, 3-mal) und Ober- und Unterkörper (8 Wochen, 4-mal), die beiden neuen mit leichter Woche 5. Es läuft immer nur einer, ein angefangener lässt sich später fortsetzen (`pausedRun`). Fehlt die Kennung `id`, ist es das 10-Wochen-Programm.
+
+`10w-plus` ist die angepasste Version des 10-Wochen-Programms: weniger Sätze für den Oberkörper, Kniebeugen und Kreuzheben zuerst, 2,5 bis 3 Minuten Pause bei schweren Übungen, leichte Woche 5, Beintag ab Woche 6. Das Original bleibt, wie es ist.
