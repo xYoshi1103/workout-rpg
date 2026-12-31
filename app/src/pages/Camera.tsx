@@ -5,7 +5,7 @@ import { useProgram } from '../db/program'
 import type { Pose, Settings } from '../db/types'
 import { buzz } from '../lib/haptics'
 import { mineSound, warm } from '../lib/mineSound'
-import { POSES, POSE_LABEL, fileToPhoto, toPhoto } from '../lib/photo'
+import { POSES, POSE_LABEL, fileToPhoto, outlineUrl, toPhoto } from '../lib/photo'
 import { Icon } from '../ui/Icon'
 import { PhotoImage, useBlobUrl } from '../ui/PhotoImage'
 
@@ -135,7 +135,7 @@ export function CameraPage({ settings: s }: { settings: Settings }) {
   const mirror = prefs.facing === 'user'
   const guide = old
     ? <PhotoImage photo={old} className={`cam-ghost ${mirror ? 'mirror' : ''}`} />
-    : <img className={`cam-ghost outline ${pose}`} src={`${import.meta.env.BASE_URL}koerper/${s.figure ?? 'm'}-${pose}.webp`} alt="" />
+    : <img className={`cam-ghost outline ${pose}`} src={outlineUrl(s.figure, pose)} alt="" />
 
   return (
     <div className="cam">
@@ -169,7 +169,7 @@ export function CameraPage({ settings: s }: { settings: Settings }) {
           </>
         ) : (
           <>
-            <p>{old ? 'Stell dich so hin wie auf deinem ersten Foto.' : 'Stell dich in den Umriss. So passen später alle Fotos zusammen.'}</p>
+            <p>{old ? 'Stell dich so hin wie auf deinem ersten Foto.' : pose === 'side' ? 'Dreh dich so zur Seite wie der Umriss. So passen später alle Fotos zusammen.' : 'Stell dich in den Umriss. So passen später alle Fotos zusammen.'}</p>
             <label className="cam-slide">
               <span>{old ? 'Altes Foto' : 'Umriss'}</span>
               <input type="range" min={0} max={90} step={5} value={prefs.ghost} onChange={(e) => change({ ghost: Number(e.target.value) })} aria-label={old ? 'Wie deutlich das alte Foto zu sehen ist' : 'Wie deutlich der Umriss zu sehen ist'} aria-valuetext={`${prefs.ghost} Prozent`} />

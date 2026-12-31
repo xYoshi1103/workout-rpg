@@ -51,8 +51,8 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
   const first = poses[0], last = poses[poses.length - 1]
   const newest = photos.reduce((a, p) => Math.max(a, p.takenAt), 0)
   const weeksAgo = Math.floor((Date.now() - newest) / (7 * 86400000))
-  const photoText = !photos.length ? 'Mach heute dein Vorher-Foto. Es bleibt nur auf diesem Handy.'
-    : weeksAgo >= 2 ? `Dein letztes ist ${weeksAgo} Wochen her. Zeit für ein neues Foto.`
+  const photoText = !photos.length ? 'Wenn du magst, mach ein Vorher-Foto. Es bleibt nur auf diesem Handy.'
+    : weeksAgo >= 2 ? `Dein letztes ist ${weeksAgo} Wochen her. Wenn du magst, mach ein neues.`
     : weeksAgo === 1 ? 'Dein letztes Foto ist eine Woche her.' : 'Dein neuestes Foto ist aus dieser Woche.'
 
   return (

@@ -30,6 +30,7 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
   const today = useToday()
   const active = useActiveWorkout()
   const program = useProgram()
+  const hasPhotos = useLiveQuery(() => db.photos.count(), []) ?? 0
   const stock = useStock(today)
   const { sell, show } = useSale(s, today)
   const count = useWorkoutCount()
@@ -89,8 +90,8 @@ export function TodayPage({ settings: s, profile }: { settings: Settings; profil
   ) : !next ? (
     <>
       <h1 className="mid">Alle 10 Wochen geschafft!</h1>
-      <p>{SLOTS.length} Trainings, von der ersten bis zur letzten Woche. Mach jetzt dein Nachher-Foto.</p>
-      <button className="btn-primary" onClick={() => nav('/fotos')}>Zum Vergleich</button>
+      <p>{SLOTS.length} Trainings, von der ersten bis zur letzten Woche.{hasPhotos > 0 && ' Wenn du magst, mach jetzt dein Nachher-Foto.'}</p>
+      <button className="btn-primary" onClick={() => nav(hasPhotos ? '/fotos' : '/fortschritt')}>{hasPhotos ? 'Zum Vergleich' : 'Zeig mir meinen Fortschritt'}</button>
       <div className="today-alt"><button className="sec" onClick={() => nav('/plan')}>Neu starten</button></div>
     </>
   ) : (

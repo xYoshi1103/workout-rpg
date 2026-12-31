@@ -204,3 +204,5 @@ Datenbank-Version 11 mit `photos`. Fotos kommen nur auf Wunsch in die Sicherung.
 
 Umschalter „Original“ / „Nur Körper“ auf `/fotos`. Gerechnet wird auf dem Gerät mit MediaPipe (`lib/cutout.ts`, `lib/guided.ts`), gespeichert wird nur der Umriss, das Original bleibt unverändert. Paket und Modell (etwa 20 MB) lädt die App erst beim ersten Gebrauch, danach geht es ohne Netz.
 MediaPipe schickt von sich aus Messwerte an Google. Die Content-Security-Policy in `index.html` sperrt das: Die App darf nur mit der eigenen Adresse sprechen. Diese Regel nicht entfernen.
+
+Ansichten: Vorne, Seite, Hinten, Beine, jeweils mit Umriss für Mann und Frau. Alle sind freiwillig, nach einem Foto schlägt die App höchstens eine weitere vor (`nextPose`).

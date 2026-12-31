@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { deletePhoto, usePhotos } from '../db/photos'
 import { updateSettings } from '../db/settings'
 import type { PhotoRecord, Pose, Settings } from '../db/types'
-import { POSES, POSE_LABEL, savePhoto } from '../lib/photo'
+import { POSES, POSE_LABEL, nextPose, outlineUrl, savePhoto } from '../lib/photo'
 import { Icon } from '../ui/Icon'
 import { PhotoImage } from '../ui/PhotoImage'
 import { Sheet } from '../ui/Sheet'
@@ -11,6 +11,14 @@ import { useCutouts } from '../ui/useCutouts'
 
 const dayText = (p: PhotoRecord) => new Date(p.takenAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
 const label = (p: PhotoRecord) => (p.week ? `Woche ${p.week}` : dayText(p))
+
+/** Vorschlag nach einem neuen Foto */
+const MORE: Record<Pose, string> = {
+  front: 'Wenn du magst: auch von vorne',
+  side: 'Wenn du magst: auch von der Seite',
+  back: 'Wenn du magst: auch von hinten',
+  legs: 'Wenn du magst: auch die Beine',
+}
 
 /** Zwei Fotos übereinander. Der Regler zieht das linke über das rechte. */
 function Compare({ left, right, cut }: { left: PhotoRecord; right: PhotoRecord; cut: boolean }) {
@@ -41,8 +49,8 @@ function Compare({ left, right, cut }: { left: PhotoRecord; right: PhotoRecord; 
       <div className="cmp-clip right"><PhotoImage photo={right} cut={cut} alt={`${label(right)}, ${dayText(right)}`} /></div>
       <div className="cmp-clip"><PhotoImage photo={left} cut={cut} alt={`${label(left)}, ${dayText(left)}`} /></div>
       <span className="cmp-grip" aria-hidden="true" />
-      <span className="cmp-tag left">{label(left)}<small>{dayText(left)}</small></span>
-      <span className="cmp-tag right">{label(right)}<small>{dayText(right)}</small></span>
+      <span className="cmp-tag left">{label(left)}{left.week && <small>{dayText(left)}</small>}</span>
+      <span className="cmp-tag right">{label(right)}{right.week && <small>{dayText(right)}</small>}</span>
     </div>
   )
 }
@@ -65,6 +73,7 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
   if (!all) return null
   const close = () => { setOpen(null); setSure(false) }
   const camera = () => nav(`/fotos/kamera?ansicht=${pose}`)
+  const more = nextPose(all)
 
   return (
     <div className="app">
@@ -79,11 +88,11 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
 
       {list.length > 1 && left && right ? <Compare key={pose} left={left} right={right} cut={cut} />
         : list.length === 1 ? (
-          <div className="cmp single"><PhotoImage photo={list[0]} cut={cut} alt={`${label(list[0])}, ${dayText(list[0])}`} /><span className="cmp-tag left">{label(list[0])}<small>{dayText(list[0])}</small></span></div>
+          <div className="cmp single"><PhotoImage photo={list[0]} cut={cut} alt={`${label(list[0])}, ${dayText(list[0])}`} /><span className="cmp-tag left">{label(list[0])}{list[0].week && <small>{dayText(list[0])}</small>}</span></div>
         ) : (
           <button type="button" className="cmp empty" onClick={camera}>
-            <img src={`${import.meta.env.BASE_URL}koerper/${s.figure ?? 'm'}-${pose}.webp`} alt="" />
-            <span><strong>Dein erstes Foto</strong><small>Gleicher Ort, gleiches Licht, enge Kleidung. Dann sieht man später am meisten.</small></span>
+            <img src={outlineUrl(s.figure, pose)} alt="" />
+            <span><strong>{pose === 'side' ? 'Oberkörper von der Seite' : 'Dein erstes Foto'}</strong><small>{pose === 'side' ? 'Hier sieht man Haltung, Bauch und Brust am besten.' : 'Gleicher Ort, gleiches Licht, enge Kleidung. Dann sieht man später am meisten.'}</small></span>
           </button>
         )}
       {list.length > 0 && (
@@ -95,7 +104,7 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
       <div role="status">
         {busy && <p className="muted" style={{ margin: 0 }}>Der Körper wird ausgeschnitten. Beim ersten Mal lädt die App dafür einmalig etwa 20 MB.</p>}
         {failed && <p className="muted" style={{ margin: 0 }}>Das Ausschneiden hat nicht geklappt. Beim ersten Mal brauchst du dafür Internet.</p>}
-        {!!s.bodyOnly && !busy && !failed && shown.some((p) => p.mask === null) && <p className="muted" style={{ margin: 0 }}>Auf einem der Fotos war kein Körper zu erkennen. Du siehst deshalb das Original.</p>}
+        {!!s.bodyOnly && !busy && !failed && shown.some((p) => p.mask === null) && <p className="muted" style={{ margin: 0 }}>{shown.length > 1 ? 'Auf einem der Fotos' : 'Auf dem Foto'} war kein Körper zu erkennen. Du siehst deshalb das Original.</p>}
       </div>
       {failed && <button type="button" className="btn-ghost" onClick={retry}>Nochmal versuchen</button>}
       {list.length === 1 && <p className="muted" style={{ margin: 0 }}>In ein paar Wochen machst du das nächste. Dann liegt dieses hier durchsichtig über der Kamera, und du stellst dich genauso hin.</p>}
@@ -108,6 +117,10 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
           </button>
         ))}
       </div>
+      {more && more !== pose && (
+        <button type="button" className="btn-ghost" onClick={() => nav(`/fotos/kamera?ansicht=${more}`)}>{MORE[more]}</button>
+      )}
+      <p className="muted" style={{ margin: 0 }}>Alle Ansichten sind freiwillig. Mach nur die Fotos, die du möchtest.</p>
       <p className="muted" style={{ margin: 0 }}>Deine Fotos bleiben nur auf diesem Handy. Löschst du die App oder ihre Daten, sind sie weg. Sichere sie deshalb ab und zu.</p>
 
       <Sheet open={!!open} title={open ? `${label(open)}, ${dayText(open)}` : ''} onClose={close}>

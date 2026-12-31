@@ -51,7 +51,7 @@ export interface SetPlan {
 }
 
 /** Ansicht eines Körperfotos */
-export type Pose = 'front' | 'back' | 'legs'
+export type Pose = 'front' | 'side' | 'back' | 'legs'
 /** Körperfoto. Liegt nur auf diesem Gerät. */
 export interface PhotoRecord {
   id?: number

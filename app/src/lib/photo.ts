@@ -1,3 +1,5 @@
+import type { Figure, PhotoRecord, Pose } from '../db/types'
+
 /** Alle Fotos haben dasselbe Hochformat, damit sie genau übereinander passen. */
 export const PHOTO_RATIO = 3 / 4
 const MAX_HEIGHT = 1920
@@ -48,5 +50,16 @@ export async function savePhoto(blob: Blob, name: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export const POSE_LABEL = { front: 'Vorne', back: 'Hinten', legs: 'Beine' } as const
-export const POSES = ['front', 'back', 'legs'] as const
+export const POSE_LABEL = { front: 'Vorne', side: 'Seite', back: 'Hinten', legs: 'Beine' } as const
+export const POSES = ['front', 'side', 'back', 'legs'] as const
+
+/** Umriss für die Kamera, passend zur gewählten Figur */
+export const outlineUrl = (figure: Figure | undefined, pose: Pose) =>
+  `${import.meta.env.BASE_URL}koerper/${figure ?? 'm'}-${pose}.${pose === 'side' ? 'svg' : 'webp'}`
+
+/** Vorschlag für ein weiteres Foto: nur wenn heute schon eins entstanden ist. Pflicht ist keine Ansicht. */
+export function nextPose(photos: Pick<PhotoRecord, 'pose' | 'takenAt'>[], now = Date.now()): Pose | undefined {
+  const day = new Date(now).toDateString()
+  const today = photos.filter((p) => new Date(p.takenAt).toDateString() === day)
+  return today.length ? POSES.find((pose) => !today.some((p) => p.pose === pose)) : undefined
+}

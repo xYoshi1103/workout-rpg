@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SetRecord } from '../db/types'
 import { dayNumber } from '../lib/date'
-import { centerCrop } from '../lib/photo'
+import { centerCrop, nextPose } from '../lib/photo'
 import { whenText } from '../lib/when'
 import { lifts } from './lifts'
 
@@ -29,6 +29,13 @@ describe('Kleine Helfer', () => {
     const mo = dayNumber(new Date(2026, 5, 8))
     expect([0, -3, 1, 3].map((d) => whenText(mo + d, mo))).toEqual(['Heute', 'Heute', 'Morgen', 'Am Donnerstag'])
     expect(whenText(mo + 7, mo)).toBe('Am 15. Juni')
+  })
+  it('schlägt nur am Tag eines Fotos weitere Ansichten vor', () => {
+    const now = new Date(2026, 5, 8, 18).getTime()
+    expect(nextPose([], now)).toBeUndefined()
+    expect(nextPose([{ pose: 'front', takenAt: now - 3 * 86400000 }], now)).toBeUndefined()
+    expect(nextPose([{ pose: 'front', takenAt: now }], now)).toBe('side')
+    expect(nextPose((['front', 'side', 'back', 'legs'] as const).map((pose) => ({ pose, takenAt: now })), now)).toBeUndefined()
   })
   it('Fotos werden mittig auf 3:4 geschnitten', () => {
     expect(centerCrop(4000, 3000)).toEqual({ x: 875, y: 0, w: 2250, h: 3000 })
