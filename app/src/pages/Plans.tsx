@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { PROGRAMS, type Program } from '../config/program'
+import { CHOICES, type Program } from '../config/program'
 import { usePlans } from '../db/library'
 import { useProgram } from '../db/program'
 import type { Settings } from '../db/types'
@@ -26,7 +26,7 @@ export function PlansPage({ settings: s }: { settings: Settings }) {
   const active = useActiveWorkout()
   const own = usePlans(s)?.filter((p) => p.own)
   if (program === undefined || active === undefined || !own) return null
-  const others = PROGRAMS.filter((p) => p.id !== program?.plan.id)
+  const others = CHOICES.filter((p) => p.id !== program?.plan.id)
 
   return (
     <div className="app">

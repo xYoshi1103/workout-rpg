@@ -26,6 +26,8 @@ export interface Program {
   /** Für wen, ein Satz */
   hint: string
   about: string
+  /** Nicht mehr in der Auswahl. Bleibt für laufende Durchgänge und frühere Trainings. */
+  retired?: boolean
   blocks: readonly ProgramBlock[]
 }
 
@@ -106,7 +108,7 @@ const FULL_2: ProgramBlock['sessions'] = {
   'Ganzkörper B': [['rdl', MAIN], ['kurzhantel-bank', MID], ['latziehen', MID], ['beinpresse', MID], ['schulterdruecken', TWO], ['trizeps-ueberkopf', TWO], ['wadenheben-sitzend', HIGH], ['knie-anheben', 'max20@60 max20@60']],
 }
 
-/* ---------- 10 Wochen, angepasst ---------- */
+/* ---------- 10-Wochen-Programm, neue Fassung ---------- */
 
 const PULL_FIRST = '6-8@180 4-6@180 4-6@180'
 const SQUAT_FIRST = '10-12@150 8-10@150 8-10@150 6-8@150'
@@ -152,15 +154,15 @@ const HALF_2: ProgramBlock['sessions'] = {
 /** Der erste gilt für alles, was noch keine Kennung gespeichert hat. Kennungen und Reihenfolge der Einheiten nie ändern. */
 export const PROGRAMS: readonly Program[] = [
   {
-    id: '10w', name: '10-Wochen-Programm', weeks: 10,
+    id: '10w', name: '10-Wochen-Programm, alte Fassung', weeks: 10, retired: true,
     hint: 'Viel Umfang für den Oberkörper, eher für Geübte',
     about: 'Vier Wochen Push und Pull im Wechsel, ab Woche 5 kommt der Beintag dazu.',
     blocks: TEN_WEEKS,
   },
   {
-    id: '10w-plus', name: '10 Wochen, angepasst', weeks: 10,
-    hint: 'Mehr Beine am Anfang, längere Pausen',
-    about: 'Wie das 10-Wochen-Programm, aber mit etwas weniger Oberkörper. Woche 5 ist zum Erholen leichter, ab Woche 6 kommt der Beintag dazu.',
+    id: '10w-plus', name: '10-Wochen-Programm', weeks: 10,
+    hint: 'Push, Pull und Beine, wenn du schon etwas Übung hast',
+    about: 'Erst Push und Pull im Wechsel, beide mit Übungen für die Beine. Woche 5 ist zum Erholen leichter, ab Woche 6 kommt ein eigener Beintag dazu.',
     blocks: [
       { weeks: [1, 2], days: FOUR_DAYS, sessions: PLUS_1 },
       { weeks: [3, 4], days: FOUR_DAYS, sessions: PLUS_2 },
@@ -190,6 +192,9 @@ export const PROGRAMS: readonly Program[] = [
     ],
   },
 ]
+
+/** Pläne zur Auswahl */
+export const CHOICES = PROGRAMS.filter((p) => !p.retired)
 
 /** Aufwärmen vor jeder Einheit */
 export const PROGRAM_WARMUP = '5 Minuten Laufband oder Seilspringen'

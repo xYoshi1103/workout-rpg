@@ -106,8 +106,8 @@ function PlanView({ plan }: { plan: Program }) {
 
       {program && (
         <nav className="rows" aria-label="Plan ändern">
-          <button onClick={() => setSheet('restart')}><span><strong>Neu starten</strong><small>Zurück zu Woche 1</small></span><Icon name="next" /></button>
-          <button onClick={() => setSheet('stop')}><span><strong>Plan beenden</strong><small>Du kannst ihn später fortsetzen</small></span><Icon name="next" /></button>
+          {!plan.retired && <button onClick={() => setSheet('restart')}><span><strong>Neu starten</strong><small>Zurück zu Woche 1</small></span><Icon name="next" /></button>}
+          <button onClick={() => setSheet('stop')}><span><strong>Plan beenden</strong><small>{plan.retired ? 'Deine Trainings bleiben' : 'Du kannst ihn später fortsetzen'}</small></span><Icon name="next" /></button>
         </nav>
       )}
 
@@ -119,7 +119,7 @@ function PlanView({ plan }: { plan: Program }) {
         <button className="btn-ghost" onClick={() => setSheet(null)}>Weitermachen wie bisher</button>
       </Sheet>
       <Sheet open={sheet === 'stop'} title="Plan beenden?" onClose={() => setSheet(null)}>
-        <p className="muted" style={{ margin: 0 }}>Alles, was du trainiert hast, bleibt. Willst du später weitermachen, öffnest du den Plan einfach wieder.</p>
+        <p className="muted" style={{ margin: 0 }}>Alles, was du trainiert hast, bleibt.{plan.retired ? ' Diese alte Fassung steht danach nicht mehr zur Auswahl.' : ' Willst du später weitermachen, öffnest du den Plan einfach wieder.'}</p>
         <button className="btn-primary" onClick={() => { void stopProgram(); setSheet(null); nav('/plan') }}>Plan beenden</button>
         <button className="btn-ghost" onClick={() => setSheet(null)}>Weitermachen wie bisher</button>
       </Sheet>

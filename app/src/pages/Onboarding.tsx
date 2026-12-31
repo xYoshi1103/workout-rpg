@@ -5,7 +5,7 @@ import type { Settings } from '../db/types'
 import { useDraftSettings } from '../ui/useDraftSettings'
 import { FeelSection, FigureSection, UnitsSection, type SectionProps } from '../ui/SettingsSections'
 import { useToday } from '../db/workouts'
-import { PROGRAMS } from '../config/program'
+import { CHOICES } from '../config/program'
 import { programOf } from '../game/program'
 import { weekStart, weekdayOf } from '../lib/date'
 import { Choice, Section } from '../ui/controls'
@@ -23,7 +23,7 @@ function ProgramStep({ s, set }: SectionProps) {
           value={p ? programOf(p.id).id : 'none'}
           onChange={(v) => (v === 'none' ? set({ program: undefined }) : pick(v, p?.day ?? today))}
           options={[
-            ...PROGRAMS.map((x) => ({ value: x.id as string, label: x.name, hint: x.hint })),
+            ...CHOICES.map((x) => ({ value: x.id as string, label: x.name, hint: x.hint })),
             { value: 'none', label: 'Erst mal ohne', hint: 'Frei trainieren oder später aussuchen' },
           ]}
         />

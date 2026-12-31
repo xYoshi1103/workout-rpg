@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EXERCISE_BY_ID } from '../config/exercises'
 import { MUSCLES, TRAINS } from '../config/muscles'
-import { PROGRAMS } from '../config/program'
+import { CHOICES, PROGRAMS } from '../config/program'
 import type { WorkoutRecord } from '../db/types'
 import { muscleSets } from './setplan'
 import { adviseSet, daysIn, exercisesOf, fullWeeks, inBudget, parseSets, planText, programOf, schedule, slotsOf } from './program'
@@ -32,6 +32,11 @@ describe('Programm', () => {
     expect(SLOTS.filter((s) => s.week === 5).map((s) => s.session)).toEqual(['Push', 'Pull', 'Beine', 'Push', 'Pull'])
     expect(SLOTS.find((s) => s.week === 6)?.session).toBe('Beine')
     for (const s of SLOTS) expect(exercisesOf(P, s.week, s.session).length).toBeGreaterThan(5)
+  })
+  it('die alte Fassung steht nicht zur Auswahl, gilt aber weiter für Trainings ohne Kennung', () => {
+    expect(CHOICES.map((p) => p.id)).toEqual(['10w-plus', 'ganzkoerper', 'ober-unter'])
+    expect(new Set(CHOICES.map((p) => p.name)).size).toBe(3)
+    expect(programOf().id).toBe('10w')
   })
   it('jeder Plan deckt alle Wochen ab und bleibt bei höchstens fünf Tagen, nie vier am Stück', () => {
     for (const p of PROGRAMS) {

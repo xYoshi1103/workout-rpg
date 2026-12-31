@@ -23,7 +23,7 @@ export function StartSheet({ plan, open, onClose }: { plan: Program; open: boole
   }
   return (
     <Sheet open={open} title={`${plan.name} starten`} onClose={onClose}>
-      {other && <p className="muted" style={{ margin: 0 }}>Es läuft immer nur ein Plan. „{other.name}“ macht dann Pause, und du kannst später dort weitermachen.</p>}
+      {other && <p className="muted" style={{ margin: 0 }}>Es läuft immer nur ein Plan. „{other.name}“ {other.retired ? 'endet damit. Deine Trainings daraus bleiben.' : 'macht dann Pause, und du kannst später dort weitermachen.'}</p>}
       {paused && (
         <button className="btn-primary" onClick={() => void go(() => updateSettings({ program: { run: paused.run, day: today, id: plan.id } }))}>
           Weitermachen bei Training {paused.done + 1} von {slotsOf(plan).length}
