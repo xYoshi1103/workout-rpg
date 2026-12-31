@@ -1,17 +1,19 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { deletePhoto, usePhotos } from '../db/photos'
+import { updateSettings } from '../db/settings'
 import type { PhotoRecord, Pose, Settings } from '../db/types'
 import { POSES, POSE_LABEL, savePhoto } from '../lib/photo'
 import { Icon } from '../ui/Icon'
 import { PhotoImage } from '../ui/PhotoImage'
 import { Sheet } from '../ui/Sheet'
+import { useCutouts } from '../ui/useCutouts'
 
 const dayText = (p: PhotoRecord) => new Date(p.takenAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
 const label = (p: PhotoRecord) => (p.week ? `Woche ${p.week}` : dayText(p))
 
 /** Zwei Fotos übereinander. Der Regler zieht das linke über das rechte. */
-function Compare({ left, right }: { left: PhotoRecord; right: PhotoRecord }) {
+function Compare({ left, right, cut }: { left: PhotoRecord; right: PhotoRecord; cut: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const [x, setX] = useState(50)
   const move = (clientX: number) => {
@@ -36,8 +38,8 @@ function Compare({ left, right }: { left: PhotoRecord; right: PhotoRecord }) {
         if (d) { e.preventDefault(); setX((v) => Math.min(100, Math.max(0, v + d))) }
       }}
     >
-      <PhotoImage photo={right} alt={`${label(right)}, ${dayText(right)}`} />
-      <div className="cmp-clip"><PhotoImage photo={left} alt={`${label(left)}, ${dayText(left)}`} /></div>
+      <div className="cmp-clip right"><PhotoImage photo={right} cut={cut} alt={`${label(right)}, ${dayText(right)}`} /></div>
+      <div className="cmp-clip"><PhotoImage photo={left} cut={cut} alt={`${label(left)}, ${dayText(left)}`} /></div>
       <span className="cmp-grip" aria-hidden="true" />
       <span className="cmp-tag left">{label(left)}<small>{dayText(left)}</small></span>
       <span className="cmp-tag right">{label(right)}<small>{dayText(right)}</small></span>
@@ -53,10 +55,14 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
   const [pick, setPick] = useState<{ left?: number; right?: number }>({})
   const [open, setOpen] = useState<PhotoRecord | null>(null)
   const [sure, setSure] = useState(false)
-  if (!all) return null
-  const list = all.filter((p) => p.pose === pose)
+  const list = (all ?? []).filter((p) => p.pose === pose)
   const left = list.find((p) => p.id === pick.left) ?? list[0]
   const right = list.find((p) => p.id === pick.right) ?? list[list.length - 1]
+  const shown = left && right ? (left === right ? [left] : [left, right]) : []
+  const { busy, failed, retry } = useCutouts(shown, !!s.bodyOnly)
+  /** Erst umschalten, wenn beide Seiten fertig sind */
+  const cut = !!s.bodyOnly && shown.every((p) => p.mask)
+  if (!all) return null
   const close = () => { setOpen(null); setSure(false) }
   const camera = () => nav(`/fotos/kamera?ansicht=${pose}`)
 
@@ -71,15 +77,27 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
         {POSES.map((p) => <button key={p} type="button" aria-pressed={p === pose} onClick={() => { setPick({}); setParams({ ansicht: p }, { replace: true }) }}>{POSE_LABEL[p]}</button>)}
       </div>
 
-      {list.length > 1 && left && right ? <Compare key={pose} left={left} right={right} />
+      {list.length > 1 && left && right ? <Compare key={pose} left={left} right={right} cut={cut} />
         : list.length === 1 ? (
-          <div className="cmp single"><PhotoImage photo={list[0]} alt={`${label(list[0])}, ${dayText(list[0])}`} /><span className="cmp-tag left">{label(list[0])}<small>{dayText(list[0])}</small></span></div>
+          <div className="cmp single"><PhotoImage photo={list[0]} cut={cut} alt={`${label(list[0])}, ${dayText(list[0])}`} /><span className="cmp-tag left">{label(list[0])}<small>{dayText(list[0])}</small></span></div>
         ) : (
           <button type="button" className="cmp empty" onClick={camera}>
             <img src={`${import.meta.env.BASE_URL}koerper/${s.figure ?? 'm'}-${pose}.webp`} alt="" />
             <span><strong>Dein erstes Foto</strong><small>Gleicher Ort, gleiches Licht, enge Kleidung. Dann sieht man später am meisten.</small></span>
           </button>
         )}
+      {list.length > 0 && (
+        <div className="seg" role="group" aria-label="Hintergrund">
+          <button type="button" aria-pressed={!s.bodyOnly} onClick={() => void updateSettings({ bodyOnly: false })}>Original</button>
+          <button type="button" aria-pressed={!!s.bodyOnly} onClick={() => void updateSettings({ bodyOnly: true })}>Nur Körper</button>
+        </div>
+      )}
+      <div role="status">
+        {busy && <p className="muted" style={{ margin: 0 }}>Der Körper wird ausgeschnitten. Beim ersten Mal lädt die App dafür einmalig etwa 20 MB.</p>}
+        {failed && <p className="muted" style={{ margin: 0 }}>Das Ausschneiden hat nicht geklappt. Beim ersten Mal brauchst du dafür Internet.</p>}
+        {!!s.bodyOnly && !busy && !failed && shown.some((p) => p.mask === null) && <p className="muted" style={{ margin: 0 }}>Auf einem der Fotos war kein Körper zu erkennen. Du siehst deshalb das Original.</p>}
+      </div>
+      {failed && <button type="button" className="btn-ghost" onClick={retry}>Nochmal versuchen</button>}
       {list.length === 1 && <p className="muted" style={{ margin: 0 }}>In ein paar Wochen machst du das nächste. Dann liegt dieses hier durchsichtig über der Kamera, und du stellst dich genauso hin.</p>}
 
       <div className="thumbs">

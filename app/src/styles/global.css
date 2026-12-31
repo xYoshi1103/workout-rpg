@@ -847,6 +847,8 @@ img.up-svg { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); -webkit-user-sel
 .cmp.single, .cmp.empty { cursor: default; }
 .cmp .photo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cmp-clip { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--x)) 0 0); }
+div.cmp-clip.right { clip-path: inset(0 0 0 var(--x)); }
+.photo.cut { -webkit-mask-size: cover; mask-size: cover; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .cmp-grip { position: absolute; top: 0; bottom: 0; left: var(--x); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 10px rgba(0, 0, 0, 0.5); }
 .cmp-grip::after { content: '‹ ›'; position: absolute; top: 50%; left: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #10132a; font: 700 21px var(--font-head); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
 .cmp-tag { position: absolute; bottom: 14px; padding: 6px 12px; border-radius: 12px; background: rgba(6, 7, 16, 0.8); font-size: 15px; font-weight: 600; line-height: 1.25; pointer-events: none; }

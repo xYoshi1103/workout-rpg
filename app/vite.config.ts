@@ -27,7 +27,15 @@ export default defineConfig({
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        // Freistellung der Fotos: groß, darum erst beim ersten Gebrauch laden, danach auch ohne Netz da
+        runtimeCaching: [{
+          urlPattern: /\.(tflite|wasm)$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'freistellen', expiration: { maxEntries: 4 }, cacheableResponse: { statuses: [200] } },
+        }],
+      },
     }),
   ],
   test: { environment: 'node', include: ['src/**/*.test.ts'] },

@@ -199,3 +199,8 @@ Raus sind XP, Level, Ränge, Prestige, Karten, Quests, Bosse, Kisten, Schätze, 
 
 Richtwerte aus der Simulation: 1 Mio. nach rund 3 Wochen, 1 Mrd. nach rund 7 Wochen, 1 Trillion nach rund 5 Monaten.
 Datenbank-Version 11 mit `photos`. Fotos kommen nur auf Wunsch in die Sicherung.
+
+### Fotos ohne Hintergrund
+
+Umschalter „Original“ / „Nur Körper“ auf `/fotos`. Gerechnet wird auf dem Gerät mit MediaPipe (`lib/cutout.ts`, `lib/guided.ts`), gespeichert wird nur der Umriss, das Original bleibt unverändert. Paket und Modell (etwa 20 MB) lädt die App erst beim ersten Gebrauch, danach geht es ohne Netz.
+MediaPipe schickt von sich aus Messwerte an Google. Die Content-Security-Policy in `index.html` sperrt das: Die App darf nur mit der eigenen Adresse sprechen. Diese Regel nicht entfernen.

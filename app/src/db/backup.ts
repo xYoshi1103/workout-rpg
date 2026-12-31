@@ -19,12 +19,12 @@ function fromDataUrl(url: string): Blob {
   return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: head.slice(5).split(';')[0] })
 }
 
-/** Körperfotos sind nur dabei, wenn du sie ausdrücklich mitsichern willst. */
+/** Körperfotos sind nur dabei, wenn du sie ausdrücklich mitsichern willst. Den Umriss findet die App danach neu. */
 export async function buildBackup(db: AppDB, now = Date.now(), withPhotos = false): Promise<BackupFile> {
   const tables: Record<string, unknown[]> = {}
   for (const t of db.tables) {
     if (t.name !== 'photos') tables[t.name] = await t.toArray()
-    else if (withPhotos) tables.photos = await Promise.all((await db.photos.toArray()).map(async (p) => ({ ...p, image: await toDataUrl(p.image) })))
+    else if (withPhotos) tables.photos = await Promise.all((await db.photos.toArray()).map(async (p) => ({ ...p, mask: undefined, image: await toDataUrl(p.image) })))
   }
   return { app: 'workout-rpg', schemaVersion: SCHEMA_VERSION, exportedAt: now, tables }
 }

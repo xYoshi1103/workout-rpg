@@ -13,13 +13,18 @@ export function useBlobUrl(blob: Blob | undefined): string | undefined {
 }
 
 /** Bei jeder Datenbank-Änderung kommt derselbe Blob als neues Objekt: am Foto festhalten, damit nichts flackert. */
-function useSteady(photo: PhotoRecord): Blob {
+function useSteady(photo: PhotoRecord): PhotoRecord {
   const [kept, setKept] = useState(photo)
-  if (kept.id !== photo.id) setKept(photo)
-  return kept.id === photo.id ? kept.image : photo.image
+  const same = kept.id === photo.id && !kept.mask === !photo.mask
+  if (!same) setKept(photo)
+  return same ? kept : photo
 }
 
-export function PhotoImage({ photo, className = '', alt = '' }: { photo: PhotoRecord; className?: string; alt?: string }) {
-  const url = useBlobUrl(useSteady(photo))
-  return url ? <img className={`photo ${className}`} src={url} alt={alt} draggable={false} /> : null
+/** `cut`: nur den Körper zeigen, wenn der Umriss schon gefunden ist */
+export function PhotoImage({ photo, className = '', alt = '', cut = false }: { photo: PhotoRecord; className?: string; alt?: string; cut?: boolean }) {
+  const p = useSteady(photo)
+  const url = useBlobUrl(p.image)
+  const mask = useBlobUrl(cut ? p.mask ?? undefined : undefined)
+  const style = mask ? { maskImage: `url(${mask})`, WebkitMaskImage: `url(${mask})` } : undefined
+  return url ? <img className={`photo ${mask ? 'cut' : ''} ${className}`} style={style} src={url} alt={alt} draggable={false} /> : null
 }

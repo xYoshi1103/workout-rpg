@@ -36,6 +36,8 @@ export interface Settings {
   barWeights?: Record<string, number>
   /** Laufendes 10-Wochen-Programm: Kennung des Durchgangs und Tag der ersten Einheit */
   program?: { run: number; day: number }
+  /** Fotos ohne Hintergrund zeigen */
+  bodyOnly?: boolean
 }
 
 /** Vorgabe für einen Satz. `kind` fehlt bei einem normalen Bereich. */
@@ -57,7 +59,10 @@ export interface PhotoRecord {
   takenAt: number
   /** Programmwoche bei der Aufnahme */
   week?: number
+  /** Immer das ganze, unveränderte Foto */
   image: Blob
+  /** Umriss des Körpers für „Nur Körper“. Fehlt = noch nicht gesucht, null = kein Körper gefunden. */
+  mask?: Blob | null
 }
 
 /** Spielstand. Wird von Einstellungen NIE angefasst. */
