@@ -1,9 +1,9 @@
 /**
  * Kristallzahlen: Die Ziffern liegen als neutral gerenderte 3D-Bilder in public/kristall und werden hier
- * in die Farbe des Rangs getaucht. Die Metallfassung (dunkel in der Maske) bleibt Metall.
+ * in die Farbe des Rekords getaucht. Die Metallfassung (dunkel in der Maske) bleibt Metall.
  */
 
-/** Helle, mittlere und dunkle Farbe je Rang (Reihenfolge wie RANKS) */
+/** Helle, mittlere und dunkle Farbe */
 export type Tone = readonly [hi: string, mid: string, lo: string]
 export const RANK_TONES: readonly Tone[] = [
   ['#dfe5fb', '#7d86aa', '#333a57'],
@@ -41,7 +41,6 @@ export function loadImage(path: string): Promise<HTMLImageElement> {
   }
   return p
 }
-export const badgePath = (rank: number) => `raenge/${rank}`
 
 const FILES: Record<string, string> = { ',': 'c', ':': 'd', '.': 'p' }
 /** Das Komma ist im Bild höher gerendert, damit unten nichts abgeschnitten ist */

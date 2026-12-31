@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: 'Workout RPG',
         short_name: 'Workout RPG',
-        description: 'Workout-Tracker mit RPG-Gamification',
+        description: '10-Wochen-Programm mit eigener Mine',
         lang: 'de',
         display: 'standalone',
         orientation: 'portrait',

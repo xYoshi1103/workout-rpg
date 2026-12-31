@@ -1,4 +1,4 @@
-import { alpha, badgePath, clamp, crystalNumber, glowOf, loadImage, shatter, sheet, type Tone } from './crystal'
+import { alpha, clamp, crystalNumber, glowOf, shatter, sheet, type Tone } from './crystal'
 
 export interface ShowOptions {
   /** Alte und neue Zahl als Text („26“, „62,5“, „5:30“) */
@@ -6,10 +6,6 @@ export interface ShowOptions {
   to: string
   fromTone: Tone
   tone: Tone
-  /** Ring mit einem Stück je Level bis zum nächsten Rang */
-  ring?: { steps: number; filled: number }
-  /** Neuer Rang: Die Medaille kommt aus den Splittern, die Zahl steht darunter */
-  badge?: number
   /** Einheit unter der Zahl */
   unit?: string
   /** Farben der Funken (gewähltes Konfetti) */
@@ -27,7 +23,6 @@ const CRACKS = 0.45
 export const HIT = 1
 /** Danach steht das Bild still, das spart Akku */
 const REST = 14
-const RING = 157
 const TAU = Math.PI * 2
 
 const out3 = (t: number) => 1 - (1 - t) ** 3
@@ -45,17 +40,14 @@ export function playCrystalShow(cv: HTMLCanvasElement, o: ShowOptions, onError: 
   }
 
   const run = async () => {
-    const [oldNum, newNum, medal] = await Promise.all([
-      crystalNumber(o.from, o.fromTone), crystalNumber(o.to, o.tone), o.badge === undefined ? null : loadImage(badgePath(o.badge)),
-    ])
+    const [oldNum, newNum] = await Promise.all([crystalNumber(o.from, o.fromTone), crystalNumber(o.to, o.tone)])
     if (stopped) return
     const g = cv.getContext('2d')!
     const [hi, mid, lo] = o.tone
     const density = Math.min(2.5, window.devicePixelRatio || 1)
 
     // Alles in Einheiten eines 360 breiten Handys, Nullpunkt ist die Mitte des Bruchs
-    const top = o.badge === undefined ? (o.ring ? 172 : 128) : 168
-    const bottom = o.badge === undefined ? (o.ring ? 172 : 150) : 246
+    const top = 128, bottom = 150
     let W = 0, H = 0, unit = 1, X = 0, Y = 0
     let bg = sheet(1, 1)
     const layout = () => {
@@ -91,12 +83,10 @@ export function playCrystalShow(cv: HTMLCanvasElement, o: ShowOptions, onError: 
       const s = Math.min(h / c.height, w / c.width)
       return { w: c.width * s, h: c.height * s }
     }
-    const maxW = o.ring ? 236 : 292
-    const a = fit(oldNum, 205, maxW), n = fit(newNum, o.badge === undefined ? 205 : 84, maxW)
-    const numY = o.badge === undefined ? 0 : 199
-    const oldGlow = glowOf(oldNum, 14), newGlow = glowOf(newNum, 14), medalGlow = medal && glowOf(medal, 12)
+    const a = fit(oldNum, 205, 292), n = fit(newNum, 205, 292)
+    const oldGlow = glowOf(oldNum, 14), newGlow = glowOf(newNum, 14)
     const shards = o.still ? [] : shatter(oldNum, a.w, a.h, a.w > a.h ? 46 : 36, density)
-    const shineNum = sheet(newNum.width, newNum.height), shineMedal = medal && sheet(medal.naturalWidth, medal.naturalHeight)
+    const shineNum = sheet(newNum.width, newNum.height)
     const cracks = sheet(a.w * density, a.h * density)
     const dust = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), v: 6 + Math.random() * 16, s: 0.5 + Math.random() * 1.3, p: Math.random() * 6 }))
     const sparks: { x: number; y: number; vx: number; vy: number; t: number; max: number; s: number; c: string }[] = []
@@ -142,40 +132,6 @@ export function playCrystalShow(cv: HTMLCanvasElement, o: ShowOptions, onError: 
       picture(gl.canvas, x, y, gl.canvas.width * k, gl.canvas.height * k, 1, clamp(opacity))
       g.globalCompositeOperation = 'source-over'
     }
-    const arc = (from: number, to: number, width: number, color: string | CanvasGradient) => {
-      g.strokeStyle = color
-      g.lineWidth = width
-      g.beginPath()
-      g.arc(0, 0, RING, from, to)
-      g.stroke()
-    }
-    const drawRing = (t: number, since: number) => {
-      const { steps, filled } = o.ring!
-      g.lineCap = 'round'
-      const fill = g.createLinearGradient(-RING, -RING, RING, RING)
-      fill.addColorStop(0, '#fff')
-      fill.addColorStop(0.35, hi)
-      fill.addColorStop(1, mid)
-      for (let i = 0; i < steps; i++) {
-        const start = -Math.PI / 2 + (i / steps) * TAU + 0.035, end = -Math.PI / 2 + ((i + 1) / steps) * TAU - 0.035
-        arc(start, end, 11, 'rgba(0,0,0,0.4)')
-        arc(start, end, 8, 'rgba(255,255,255,0.12)')
-        const fresh = i === filled - 1
-        const k = i < filled - 1 ? clamp(t / 0.4) : fresh ? out3(clamp((since - 0.55) / 0.5)) : 0
-        if (k <= 0) continue
-        const to = start + (end - start) * k, power = fresh ? clamp(1.6 - (since - 0.55)) : 0
-        // Schein aus breiten, durchsichtigen Strichen statt Schatten: läuft auch auf dem Handy flüssig
-        g.globalCompositeOperation = 'lighter'
-        for (const [w, v] of [[34, 0.05], [24, 0.09], [15, 0.16]]) arc(start, to, w + power * 12, alpha(mid, v * (1 + power)))
-        g.globalCompositeOperation = 'source-over'
-        arc(start, to, 8, fill)
-        g.strokeStyle = 'rgba(255,255,255,0.6)'
-        g.lineWidth = 1.4
-        g.beginPath()
-        g.arc(0, 0, RING + 1.6, start, to)
-        g.stroke()
-      }
-    }
     const drawCracks = (k: number) => {
       const c = cracks.getContext('2d')!
       c.setTransform(density, 0, 0, density, 0, 0)
@@ -218,7 +174,6 @@ export function playCrystalShow(cv: HTMLCanvasElement, o: ShowOptions, onError: 
         g.drawImage(softRays.canvas, -345, -345, 690, 690)
         g.restore()
       }
-      if (o.ring) drawRing(t, since)
 
       if (!broken) {
         const k = out3(clamp(t / 0.35))
@@ -256,24 +211,11 @@ export function playCrystalShow(cv: HTMLCanvasElement, o: ShowOptions, onError: 
         }
         const sweep = (delay: number, every: number, time: number) => (o.still || since < delay ? -1 : ((since - delay) % every) / time)
         const inside = (v: number) => v > 0 && v < 1
-        if (medal && shineMedal && medalGlow) {
-          const s = 0.3 + 0.7 * size
-          halo(medalGlow, medal.naturalWidth, 0, float, 330, s, seen * (0.55 + clamp(1 - since) * 0.45))
-          picture(medal, 0, float, 330, 330, s, seen)
-          const sw = sweep(0.55, 5, 0.95)
-          if (inside(sw)) picture(shine(medal, shineMedal, sw), 0, float, 330, 330, 1, 0.8)
-          const z = clamp((since - 0.35) / 0.45)
-          if (z > 0) {
-            halo(newGlow, newNum.width, 0, numY, n.w, 1, z * 0.7)
-            picture(newNum, 0, numY, n.w, n.h, 2 - back(z), clamp(z * 2))
-          }
-        } else {
-          const s = 0.45 + 0.55 * size
-          halo(newGlow, newNum.width, 0, float, n.w, s, seen * (0.55 + clamp(1 - since) * 0.45))
-          picture(newNum, 0, float, n.w, n.h, s, seen)
-          const sw = sweep(0.5, 4.5, 0.9)
-          if (inside(sw)) picture(shine(newNum, shineNum, sw), 0, float, n.w, n.h, 1, 0.85)
-        }
+        const s = 0.45 + 0.55 * size
+        halo(newGlow, newNum.width, 0, float, n.w, s, seen * (0.55 + clamp(1 - since) * 0.45))
+        picture(newNum, 0, float, n.w, n.h, s, seen)
+        const sw = sweep(0.5, 4.5, 0.9)
+        if (inside(sw)) picture(shine(newNum, shineNum, sw), 0, float, n.w, n.h, 1, 0.85)
         if (o.unit) {
           g.globalAlpha = clamp((since - 0.4) / 0.4)
           g.fillStyle = hi

@@ -8,7 +8,7 @@ import { SaleShow } from './SaleShow'
 
 /** Verkaufen von überall: `sell()` starten und `show` irgendwo in die Seite setzen. */
 export function useSale(settings: Settings, today: number) {
-  const [sale, setSale] = useState<{ sale: Sale; treasure?: string } | null>(null)
+  const [sale, setSale] = useState<Sale | null>(null)
   const busy = useRef(false)
   const sell = async () => {
     if (busy.current) return
@@ -16,15 +16,15 @@ export function useSale(settings: Settings, today: number) {
     try {
       warmSounds(settings.sound) // im Tipp starten, sonst sperrt der Browser den Ton
       const r = await sellAll(db, today)
-      if (r) setSale({ sale: r })
+      if (r) setSale(r)
     } finally {
       busy.current = false
     }
   }
   const show = (
     <AnimatePresence>
-      {sale && <SaleShow key="sale" sale={sale.sale} treasure={sale.treasure} settings={settings} onClose={() => setSale(null)} />}
+      {sale && <SaleShow key="sale" sale={sale} settings={settings} onClose={() => setSale(null)} />}
     </AnimatePresence>
   )
-  return { sell, show, play: (s: Sale, treasure?: string) => setSale({ sale: s, treasure }) }
+  return { sell, show }
 }

@@ -1,27 +1,24 @@
 import { motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import type { Settings } from '../db/types'
-import { useProfile, useRewardState } from '../db/settings'
-import { levelFromXp, rankForLevel } from '../game/level'
-import { levelShow } from '../game/levelShow'
-import { activeEffect, rankRewards } from '../game/rewards'
 import { prRarity, type PersonalRecord } from '../game/pr'
 import { buzz } from '../lib/haptics'
 import { mineSound, warm } from '../lib/mineSound'
 import { recordText } from '../lib/records'
-import { RANK_TONES, RECORD_TONE, type Tone } from './crystal'
+import { RECORD_TONE, type Tone } from './crystal'
 import { playCrystalShow, type ShowOptions } from './crystalShow'
 import { TargetIcon } from './GoalHit'
-import { RankBadge } from './RankBadge'
 
 export interface CelebrationData {
-  /** Fehlt bei einem reinen Level-Up */
-  record?: { exercise: string; prs: PersonalRecord[]; timed?: boolean }
-  xpBefore: number
-  xpAfter: number
+  exercise: string
+  prs: PersonalRecord[]
+  timed?: boolean
   /** Dabei auch das Ziel vom letzten Mal geschafft */
   goal?: boolean
 }
+
+/** Farben der Funken */
+const SPARKS = ['#c6ff3d', '#22d3ee', '#a78bfa', '#ff8a3d', '#ffd84d']
 
 interface MomentProps {
   settings: Settings
@@ -31,26 +28,23 @@ interface MomentProps {
   tone: Tone
   /** Kurze Zahl für den Fall, dass die Bilder nicht laden */
   plain: string
-  show: Pick<ShowOptions, 'from' | 'to' | 'fromTone' | 'ring' | 'badge' | 'unit'>
-  tune: 'record' | 'level' | 'rank'
+  show: Pick<ShowOptions, 'from' | 'to' | 'fromTone' | 'unit'>
   onClose: () => void
   children: React.ReactNode
 }
 
 /** Gemeinsame Bühne: Die alte Zahl zerspringt, die neue kommt aus den Splittern. */
-function CrystalMoment({ settings: s, label, eyebrow, title, tone, plain, show, tune, onClose, children }: MomentProps) {
+function CrystalMoment({ settings: s, label, eyebrow, title, tone, plain, show, onClose, children }: MomentProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const text = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
-  const profile = useProfile()
-  const sparks = activeEffect(profile?.effect, useRewardState(profile)).colors
   const reduce = s.reduceMotion
 
   useEffect(() => {
-    warm(s.sound, [...(reduce ? [] : ['riser', 'shatter'] as const), tune === 'rank' ? 'open2' : tune])
+    warm(s.sound, [...(reduce ? [] : ['riser', 'shatter'] as const), 'record'])
     return playCrystalShow(canvas.current!, {
-      ...show, tone, sparks, still: reduce,
+      ...show, tone, sparks: SPARKS, still: reduce,
       space: () => text.current!.offsetTop,
       onStart: () => {
         setReady(true)
@@ -58,8 +52,7 @@ function CrystalMoment({ settings: s, label, eyebrow, title, tone, plain, show, 
       },
       onHit: () => {
         if (!reduce) mineSound(s.sound, 'shatter', { rate: 1.1, volume: 0.6 })
-        if (tune === 'rank') mineSound(s.sound, 'open2', { volume: 0.8 })
-        else mineSound(s.sound, tune, { volume: 0.9 })
+        mineSound(s.sound, 'record', { volume: 0.9 })
         buzz(s.haptics, reduce ? 60 : [60, 40, 140])
       },
     }, () => { setReady(true); setFailed(true) })
@@ -90,15 +83,16 @@ function CrystalMoment({ settings: s, label, eyebrow, title, tone, plain, show, 
   )
 }
 
-function RecordMoment({ data, settings: s, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
-  const { exercise, prs, timed } = data.record!
+/** Rekord-Moment nach einer Übung */
+export function Celebration({ data, settings: s, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
+  const { exercise, prs, timed } = data
   const text = recordText(prs[0], s, timed)
   const rarity = prRarity(prs[0])
   const from = text.format(prs[0].previous), to = text.format(prs[0].value)
   const tone = RECORD_TONE[rarity]
   return (
     <CrystalMoment
-      settings={s} tune="record" tone={tone} plain={`${to} ${text.unit}`}
+      settings={s} tone={tone} plain={`${to} ${text.unit}`}
       label={`Neuer Rekord: ${exercise}, ${text.label} ${to} ${text.unit}`}
       eyebrow={`Neuer Rekord · ${rarity}`} title={exercise}
       show={{ from, to, fromTone: tone, unit: text.unit }}
@@ -116,48 +110,4 @@ function RecordMoment({ data, settings: s, onClose }: { data: CelebrationData; s
       )}
     </CrystalMoment>
   )
-}
-
-function LevelMoment({ data, settings: s, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
-  const profile = useProfile()
-  const before = levelFromXp(data.xpBefore).level
-  const after = levelFromXp(data.xpAfter).level
-  const show = levelShow(before, after)
-  const rank = rankForLevel(after)
-  // Nach einem Prestige ist alles schon freigeschaltet
-  const news = show.rankUp && !profile?.prestige ? rankRewards(rank.index) : []
-  return (
-    <CrystalMoment
-      settings={s} tune={show.rankUp ? 'rank' : 'level'} tone={RANK_TONES[rank.index]} plain={String(after)}
-      label={show.rankUp ? `Neuer Rang: ${rank.title}, Level ${after}` : `Level-Up: Level ${after}`}
-      eyebrow={show.rankUp ? 'Neuer Rang' : 'Level-Up'} title={rank.title}
-      show={{
-        from: String(before), to: String(after), fromTone: RANK_TONES[show.fromRank],
-        ...(show.rankUp ? { badge: rank.index } : { ring: { steps: show.steps, filled: show.filled } }),
-      }}
-      onClose={onClose}
-    >
-      {show.rankUp ? (
-        <>
-          <p>{rank.blurb}</p>
-          {news.length > 0 && <div className="crystal-extra"><span>Neu: {news.join(', ')}</span></div>}
-        </>
-      ) : (
-        <div className="crystal-next">
-          <span>
-            {show.left === 0 ? 'Höchstes Level erreicht. Prestige wartet.' : <>Noch <b>{show.left} Level</b> bis {show.next ? show.next.title : 'Prestige'}</>}
-          </span>
-          {show.next && <RankBadge rank={show.next.rank} size={48} />}
-        </div>
-      )}
-    </CrystalMoment>
-  )
-}
-
-/** Rekord- und Level-Up-Moment. Kommt beides zusammen, folgt das Level-Up auf den Rekord. */
-export function Celebration({ data, settings, onClose }: { data: CelebrationData; settings: Settings; onClose: () => void }) {
-  const levelUp = levelFromXp(data.xpAfter).level > levelFromXp(data.xpBefore).level
-  const [recordDone, setRecordDone] = useState(!data.record?.prs.length)
-  if (!recordDone) return <RecordMoment data={data} settings={settings} onClose={() => (levelUp ? setRecordDone(true) : onClose())} />
-  return <LevelMoment data={data} settings={settings} onClose={onClose} />
 }

@@ -7,7 +7,7 @@ const memory = () => {
 }
 const group: PendingGroup = {
   workoutId: 7, exerciseId: 'bankdruecken', since: 1000,
-  sets: [{ setId: 1, hits: 1, ores: { kohle: 5 }, vein: false, prs: [], bigMoment: false, xp: 10, xpBefore: 0, xpAfter: 10 }],
+  sets: [{ setId: 1, hits: 1, ores: { kohle: 5 }, vein: false, prs: [], bigMoment: false }],
 }
 
 describe('offene Ausbeute', () => {

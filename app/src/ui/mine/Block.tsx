@@ -126,35 +126,16 @@ export function BlockCard({ tier, hits, broken, reduce }: { tier: number; hits: 
         <canvas ref={ref} />
       </button>
       <HealthBar hits={hits} />
-      <p className="muted">Noch <b>{left}</b> {left === 1 ? 'Satz' : 'Sätze'} bis er zerbricht. Dann gibt es eine Extra-Ladung Erz{warden ? <> und eine <b>Silberkiste mit Schatz</b></> : ''}.</p>
+      <p className="muted">Noch <b>{left}</b> {left === 1 ? 'Satz' : 'Sätze'} bis er zerbricht. Dann gibt es eine {warden ? <><b>fünffache Ladung</b> Erz</> : 'Extra-Ladung Erz'}.</p>
       {!warden && <p className="muted block-until">{until === 1 ? 'Danach kommt ein Wächterblock' : `Wächterblock in ${until} Blöcken`}</p>}
     </section>
   )
 }
 
-/** Kleiner Block, der beim Training immer zu sehen ist. Jeder Satz (`strike`) lässt ihn lautlos weiter reißen, das Erz kommt erst nach der Übung. */
-export function BlockStrip({ tier, hits, paused, pick, strike, warden }: { tier: number; hits: number; paused: boolean; pick: number; strike: number; warden: boolean }) {
-  const left = BLOCK.hits - hits
-  const stage = blockStage(hits)
-  /** Der nächste Riss wächst mit jedem Satz ein Stück */
-  const crack = stage < 3 ? (hits / BLOCK.hits) * 4 - stage : 0
-  const skin = look(tier, warden)
-  // Bilder vorab laden, damit der erste Schlag nicht hinterherhinkt
-  useEffect(() => {
-    for (const src of [0, 1, 2, 3].map((n) => stageImg(skin.key, n)).concat(shardImg(skin.key, 0), shardImg(skin.key, 1), pickImg(pick))) new Image().src = src
-  }, [skin.key, pick])
-  return (
-    <div className="block-strip" style={{ '--glow': skin.glow } as CSSProperties}>
-      <span className="strip-block">
-        <img key={`b${strike}`} className={strike ? 'struck' : ''} src={stageImg(skin.key, stage)} alt="" />
-        {crack > 0 && <img key={`c${strike}`} className={`strip-crack ${strike ? 'struck' : ''}`} style={{ opacity: crack }} src={stageImg(skin.key, stage + 1)} alt="" />}
-      </span>
-      <div>
-        <span>{paused ? 'Riesenblock pausiert: mehr als dein Wochenplan' : <>{warden ? 'Wächterblock' : 'Riesenblock'}: {left > 0 ? <>noch <b>{left}</b> {left === 1 ? 'Satz' : 'Sätze'}</> : <b>bricht nach dieser Übung</b>}</>}</span>
-        <HealthBar hits={hits} />
-      </div>
-    </div>
-  )
+/** Bilder vorab laden, damit der erste Schlag nach der Übung nicht hinterherhinkt */
+export function preloadBlock(tier: number, warden: boolean, pick: number) {
+  const { key } = look(tier, warden)
+  for (const src of [0, 1, 2, 3].map((n) => stageImg(key, n)).concat(shardImg(key, 0), shardImg(key, 1), pickImg(pick))) new Image().src = src
 }
 
 /** Millisekunden vom Start bis zum Aufschlag, passt zu block-swing im CSS */

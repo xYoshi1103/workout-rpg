@@ -1,34 +1,6 @@
 import { getExercise } from '../config/exercises'
 import type { SetRecord } from '../db/types'
-import { weekStart } from '../lib/date'
-import type { HistoryWorkout } from './quests'
 import { epley1RM, paceSecPerKm, setVolume } from './strength'
-
-export interface WeekPoint {
-  /** Tageszahl des Montags */
-  weekStart: number
-  volumeKg: number
-  km: number
-  workouts: number
-}
-
-/** Die letzten `weeks` Wochen (älteste zuerst, laufende Woche zuletzt). Nur gezählte Workouts. */
-export function weeklySeries(history: readonly HistoryWorkout[], today: number, weeks: number): WeekPoint[] {
-  const current = weekStart(today)
-  const out: WeekPoint[] = Array.from({ length: weeks }, (_, i) => ({
-    weekStart: current - 7 * (weeks - 1 - i), volumeKg: 0, km: 0, workouts: 0,
-  }))
-  const byStart = new Map(out.map((p) => [p.weekStart, p]))
-  for (const w of history) {
-    if (!w.counted) continue
-    const p = byStart.get(weekStart(w.day))
-    if (!p) continue
-    p.volumeKg += w.volumeKg
-    p.km += w.km
-    p.workouts += 1
-  }
-  return out
-}
 
 export type ExerciseMetric = 'oneRm' | 'reps' | 'distance' | 'minutes'
 

@@ -25,8 +25,6 @@ export const MINE = {
   restShare: 0.06,
   /** So viele Ruhetage sammeln sich höchstens an */
   maxRestDays: 3,
-  /** Chance auf eine Minenkiste nach einem Plan-Workout */
-  chestChance: 0.08,
   /** Wahrscheinlichkeiten: aktuelle Schicht, eine darüber, zwei darüber */
   layerWeights: [0.6, 0.28, 0.12],
   /** Obergrenze, damit die Zahl darstellbar bleibt */
@@ -42,8 +40,10 @@ export const BLOCK = {
   hits: 24,
   /** Zugabe beim Bruch: so viel Anteil an dem Erz, das diese Sätze selbst gebracht haben */
   share: 0.2,
-  /** Jeder so vielte Block ist ein Wächter und bringt eine Silberkiste */
+  /** Jeder so vielte Block ist ein Wächter ... */
   wardenEvery: 10,
+  /** ... und bringt so viele Ladungen auf einmal */
+  wardenLoad: 5,
 } as const
 
 /**
@@ -61,7 +61,6 @@ export const SMELT = {
   coalShare: 0.4,
 } as const
 
-
 export interface Ore {
   id: string
   name: string
@@ -69,8 +68,6 @@ export interface Ore {
   product?: string
   /** Verkaufspreis je Stück vor allen Boni */
   price: number
-  /** Nötiges Level für diese Schicht */
-  level: number
   /** Baukosten des Stollens bis hierher */
   cost: number
   /** hell, Grundton, dunkel, Leuchten */
@@ -78,26 +75,26 @@ export interface Ore {
 }
 
 const LAYERS: ReadonlyArray<Omit<Ore, 'price' | 'cost'>> = [
-  { id: 'kohle', name: 'Kohle', level: 1, colors: ['#7d869c', '#363c4d', '#12151f', '#8d9bc4'] },
-  { id: 'kupfer', name: 'Kupfer', product: 'Kupferbarren', level: 2, colors: ['#ffc59a', '#e07a45', '#7c3216', '#ff9a5c'] },
-  { id: 'eisen', name: 'Eisen', product: 'Eisenbarren', level: 4, colors: ['#fff1e2', '#d8b295', '#7d5d49', '#ffe0c4'] },
-  { id: 'gold', name: 'Gold', product: 'Goldbarren', level: 7, colors: ['#fff6b0', '#ffc928', '#a35f00', '#ffd84d'] },
-  { id: 'redstone', name: 'Redstone', product: 'Redstoneblock', level: 10, colors: ['#ff9c9c', '#f01f2e', '#6d0210', '#ff3b3b'] },
-  { id: 'lapis', name: 'Lapislazuli', product: 'Lapisblock', level: 14, colors: ['#9fc0ff', '#2a5cf0', '#0c1f78', '#4a7dff'] },
-  { id: 'smaragd', name: 'Smaragd', product: 'Smaragdblock', level: 18, colors: ['#c4ffd9', '#17d865', '#04602c', '#2dff86'] },
-  { id: 'diamant', name: 'Diamant', product: 'Diamantblock', level: 23, colors: ['#eaffff', '#3fe6ea', '#0c7486', '#5ff5ff'] },
-  { id: 'netherit', name: 'Netherit', product: 'Netheritbarren', level: 28, colors: ['#c9a896', '#5b4a4c', '#1f1719', '#ff7a4d'] },
-  { id: 'sternchenerz', name: 'Sternchenerz', product: 'Sternchenblock', level: 34, colors: ['#fffce0', '#ffe14d', '#c77a00', '#fff38a'] },
-  { id: 'mondquarz', name: 'Mondquarz', product: 'Mondquarzblock', level: 40, colors: ['#ffffff', '#c6cdfb', '#5e68ad', '#dfe4ff'] },
-  { id: 'glutherz', name: 'Glutherz', product: 'Glutherzblock', level: 46, colors: ['#fff0a8', '#ff6a1f', '#7d0f00', '#ff8a3d'] },
-  { id: 'leerenkristall', name: 'Leerenkristall', product: 'Leerenkristallblock', level: 52, colors: ['#e8c4ff', '#8a2be8', '#2a0a5e', '#b45cff'] },
-  { id: 'kometenstahl', name: 'Kometenstahl', product: 'Kometenstahlbarren', level: 59, colors: ['#d8f7ff', '#4c93b8', '#122f4a', '#6fe0ff'] },
-  { id: 'drachenglas', name: 'Drachenglas', product: 'Drachenglasblock', level: 66, colors: ['#ffc4f1', '#e022a8', '#560740', '#ff4fd0'] },
-  { id: 'zeitsplitter', name: 'Zeitsplitter', product: 'Zeitsplitterblock', level: 73, colors: ['#dcfff3', '#1fcfa0', '#07503f', '#4dffcf'] },
-  { id: 'schwarzlicht', name: 'Schwarzlicht', product: 'Schwarzlichtblock', level: 80, colors: ['#b9a2ff', '#3b1a9e', '#07031c', '#7a4dff'] },
-  { id: 'sonnenkern', name: 'Sonnenkern', product: 'Sonnenkernblock', level: 87, colors: ['#ffffff', '#ffd21f', '#d94800', '#ffe14d'] },
-  { id: 'urknallerz', name: 'Urknallerz', product: 'Urknallblock', level: 94, colors: ['#ffffff', '#ff6bd6', '#4b1ad1', '#ff9cf0'] },
-  { id: 'unendlichkeit', name: 'Unendlichkeitserz', product: 'Unendlichkeitsblock', level: 100, colors: ['#ffffff', '#7dfff0', '#6a3cff', '#b9fff6'] },
+  { id: 'kohle', name: 'Kohle', colors: ['#7d869c', '#363c4d', '#12151f', '#8d9bc4'] },
+  { id: 'kupfer', name: 'Kupfer', product: 'Kupferbarren', colors: ['#ffc59a', '#e07a45', '#7c3216', '#ff9a5c'] },
+  { id: 'eisen', name: 'Eisen', product: 'Eisenbarren', colors: ['#fff1e2', '#d8b295', '#7d5d49', '#ffe0c4'] },
+  { id: 'gold', name: 'Gold', product: 'Goldbarren', colors: ['#fff6b0', '#ffc928', '#a35f00', '#ffd84d'] },
+  { id: 'redstone', name: 'Redstone', product: 'Redstoneblock', colors: ['#ff9c9c', '#f01f2e', '#6d0210', '#ff3b3b'] },
+  { id: 'lapis', name: 'Lapislazuli', product: 'Lapisblock', colors: ['#9fc0ff', '#2a5cf0', '#0c1f78', '#4a7dff'] },
+  { id: 'smaragd', name: 'Smaragd', product: 'Smaragdblock', colors: ['#c4ffd9', '#17d865', '#04602c', '#2dff86'] },
+  { id: 'diamant', name: 'Diamant', product: 'Diamantblock', colors: ['#eaffff', '#3fe6ea', '#0c7486', '#5ff5ff'] },
+  { id: 'netherit', name: 'Netherit', product: 'Netheritbarren', colors: ['#c9a896', '#5b4a4c', '#1f1719', '#ff7a4d'] },
+  { id: 'sternchenerz', name: 'Sternchenerz', product: 'Sternchenblock', colors: ['#fffce0', '#ffe14d', '#c77a00', '#fff38a'] },
+  { id: 'mondquarz', name: 'Mondquarz', product: 'Mondquarzblock', colors: ['#ffffff', '#c6cdfb', '#5e68ad', '#dfe4ff'] },
+  { id: 'glutherz', name: 'Glutherz', product: 'Glutherzblock', colors: ['#fff0a8', '#ff6a1f', '#7d0f00', '#ff8a3d'] },
+  { id: 'leerenkristall', name: 'Leerenkristall', product: 'Leerenkristallblock', colors: ['#e8c4ff', '#8a2be8', '#2a0a5e', '#b45cff'] },
+  { id: 'kometenstahl', name: 'Kometenstahl', product: 'Kometenstahlbarren', colors: ['#d8f7ff', '#4c93b8', '#122f4a', '#6fe0ff'] },
+  { id: 'drachenglas', name: 'Drachenglas', product: 'Drachenglasblock', colors: ['#ffc4f1', '#e022a8', '#560740', '#ff4fd0'] },
+  { id: 'zeitsplitter', name: 'Zeitsplitter', product: 'Zeitsplitterblock', colors: ['#dcfff3', '#1fcfa0', '#07503f', '#4dffcf'] },
+  { id: 'schwarzlicht', name: 'Schwarzlicht', product: 'Schwarzlichtblock', colors: ['#b9a2ff', '#3b1a9e', '#07031c', '#7a4dff'] },
+  { id: 'sonnenkern', name: 'Sonnenkern', product: 'Sonnenkernblock', colors: ['#ffffff', '#ffd21f', '#d94800', '#ffe14d'] },
+  { id: 'urknallerz', name: 'Urknallerz', product: 'Urknallblock', colors: ['#ffffff', '#ff6bd6', '#4b1ad1', '#ff9cf0'] },
+  { id: 'unendlichkeit', name: 'Unendlichkeitserz', product: 'Unendlichkeitsblock', colors: ['#ffffff', '#7dfff0', '#6a3cff', '#b9fff6'] },
 ]
 
 const nice = (x: number) => {
@@ -105,13 +102,16 @@ const nice = (x: number) => {
   return Math.round(x / p) * p
 }
 
-/** Preis steigt je Schicht um diesen Faktor, Baukosten entsprechend stärker. */
-export const LAYER_GROWTH = { basePrice: 7, price: 2.3, baseCost: 2500, cost: 12 }
+/** Umbau: Kisten und Kumpel gibt es nicht mehr. So viele letzte Ausbeuten ist jedes Stück wert. */
+export const CREW_REFUND = { chest: { wood: 0.5, silver: 1, gold: 2 }, perStage: 1 } as const
+
+/** Preis steigt je Schicht um diesen Faktor. Die Baukosten steigen stärker, und jede Schicht noch etwas mehr als die davor. */
+export const LAYER_GROWTH = { basePrice: 7, price: 2.3, baseCost: 2500, cost: 14, steeper: 1.2 }
 
 export const ORES: readonly Ore[] = LAYERS.map((l, i) => ({
   ...l,
   price: nice(LAYER_GROWTH.basePrice * LAYER_GROWTH.price ** i),
-  cost: i === 0 ? 0 : nice(LAYER_GROWTH.baseCost * LAYER_GROWTH.cost ** (i - 1)),
+  cost: i === 0 ? 0 : nice(LAYER_GROWTH.baseCost * LAYER_GROWTH.cost ** (i - 1) * LAYER_GROWTH.steeper ** (((i - 1) * (i - 2)) / 2)),
 }))
 export const ORE_BY_ID: Record<string, Ore> = Object.fromEntries(ORES.map((o) => [o.id, o]))
 
@@ -153,8 +153,8 @@ export const UPGRADES: readonly Upgrade[] = [
   { id: 'zauber', label: 'Zaubertisch', kind: 'erz', text: 'Glück für deine Erze', cost: 2e18 },
   { id: 'feuer', label: 'Leuchtfeuer', kind: 'preis', text: 'Lockt reiche Käufer an', cost: 4e22 },
   { id: 'truhe', label: 'Endertruhe', kind: 'preis', text: 'Liefert in jede Welt', cost: 5e27 },
-  { id: 'drache', label: 'Enderdrache', kind: 'erz', text: 'Brennt ganze Adern frei', cost: 5e34 },
-  { id: 'loch', label: 'Schwarzes Loch', kind: 'erz', text: 'Zieht Erz aus dem All', cost: 1e40 },
+  { id: 'drache', label: 'Enderdrache', kind: 'erz', text: 'Brennt ganze Adern frei', cost: 5e33 },
+  { id: 'loch', label: 'Schwarzes Loch', kind: 'erz', text: 'Zieht Erz aus dem All', cost: 1e36 },
 ]
 export const UPGRADE_BY_ID: Record<string, Upgrade> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]))
 
@@ -188,13 +188,6 @@ export const TREASURE_RARITY: Record<TreasureRarity, {
   episch: { label: 'Episch', color: '#a96bff', light: '#e6d6ff', hauls: 0.7, bonus: 0.05, full: false },
   legendaer: { label: 'Legendär', color: '#ffb52e', light: '#fff0c2', hauls: 2, bonus: 0.12, full: true },
   mythisch: { label: 'Mythisch', color: '#ff4d8d', light: '#ffd6e6', hauls: 5, bonus: 0.3, full: true },
-}
-
-/** Chancen je Kiste */
-export const TREASURE_ODDS: Record<'wood' | 'silver' | 'gold', Record<TreasureRarity, number>> = {
-  wood: { selten: 0.8, episch: 0.171, legendaer: 0.027, mythisch: 0.002 },
-  silver: { selten: 0.6, episch: 0.332, legendaer: 0.06, mythisch: 0.008 },
-  gold: { selten: 0, episch: 0.78, legendaer: 0.18, mythisch: 0.04 },
 }
 
 /** Doppelte behaltene Schätze werden zu Sternen: jeder weitere bringt mehr als der vorige. */

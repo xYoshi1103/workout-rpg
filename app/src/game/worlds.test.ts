@@ -14,11 +14,9 @@ describe('Farbwelten', () => {
     expect(contrast('#0b0d1a', c.violet)).toBeGreaterThan(4.5)
     expect(contrast('#f2f4ff', c.key)).toBeGreaterThan(4.5)
   })
-  it('gesperrte Welten fallen auf die erste zurück, Prestige öffnet alle', () => {
-    expect(activeWorld(undefined, 1).id).toBe('neon')
-    expect(activeWorld('glut', 1).id).toBe('glut')
-    expect(activeWorld('nether', 39).id).toBe('neon')
-    expect(activeWorld('nether', 40).id).toBe('nether')
-    expect(activeWorld('nether', 1, 1).id).toBe('nether')
+  it('unbekannte Welten fallen auf die erste zurück, alle anderen sind frei', () => {
+    expect(activeWorld(undefined).id).toBe('neon')
+    expect(activeWorld('gibtsnicht').id).toBe('neon')
+    for (const w of WORLDS) expect(activeWorld(w.id)).toBe(w)
   })
 })

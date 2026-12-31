@@ -1,15 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import 'fake-indexeddb/auto'
-import { DELOAD } from '../config/balance'
 import { getExercise, setCustomExercises } from '../config/exercises'
 import { createDb } from '../db/db'
 import { deleteCustomExercise, getTemplate, resetTemplate, saveCustomExercise, saveTemplate } from '../db/library'
 import type { SetRecord } from '../db/types'
-import { exerciseSeries, exerciseSummary, metricFor, weeklySeries } from './charts'
-import { deloadAdvice } from './deload'
+import { exerciseSeries, exerciseSummary, metricFor } from './charts'
 import { addUnique, draftToExercise, emptyDraft, makeExerciseId, moveItem, removeAt, replaceAt, validateDraft } from './library'
-import type { HistoryWorkout } from './quests'
-import { weekStart } from '../lib/date'
 
 describe('Übungsliste bearbeiten', () => {
   const l = ['a', 'b', 'c']
@@ -131,52 +127,5 @@ describe('Diagramm-Daten', () => {
     const sum = exerciseSummary([set(1), set(1, { prs: ['weight'] }), set(2, { weightKg: 110 })])
     expect(sum).toMatchObject({ sessions: 2, sets: 3, bestWeight: 110, prs: 1 })
     expect(sum.volumeKg).toBe(100 * 5 + 100 * 5 + 110 * 5)
-  })
-  it('Wochenreihe: richtige Wochen, nur gezählte Workouts, laufende Woche zuletzt', () => {
-    const today = 20000
-    const mon = weekStart(today)
-    const h = (day: number, volumeKg: number, counted = true): HistoryWorkout => ({ day, session: 'Push', volumeKg, km: 2, counted })
-    const w = weeklySeries([h(mon, 1000), h(mon + 1, 500), h(mon - 7, 700), h(mon - 70, 9), h(mon, 9999, false)], today, 4)
-    expect(w).toHaveLength(4)
-    expect(w[3]).toMatchObject({ weekStart: mon, volumeKg: 1500, workouts: 2, km: 4 })
-    expect(w[2]).toMatchObject({ volumeKg: 700, workouts: 1 })
-    expect(w[0].workouts).toBe(0)
-  })
-})
-
-describe('Deload-Hinweis', () => {
-  const week = (i: number, volumeKg: number, workouts = 3) => ({ weekStart: i * 7, volumeKg, km: 0, workouts })
-  const steady = Array.from({ length: DELOAD.weeksBeforeHint + 1 }, (_, i) => week(i, 10000))
-
-  it('kein Hinweis bei kurzer Historie', () => {
-    expect(deloadAdvice({ weeks: steady.slice(-3), lifts: {}, today: 100 }).suggest).toBe(false)
-  })
-  it('Hinweis nach langer Dauerbelastung ohne leichte Woche', () => {
-    const r = deloadAdvice({ weeks: steady, lifts: {}, today: 100 })
-    expect(r.suggest).toBe(true)
-    expect(r.reasons[0]).toMatch(/6 Wochen/)
-  })
-  it('kein Hinweis, wenn eine leichte Woche dabei war oder eine Woche ausfiel', () => {
-    const light = steady.map((w, i) => (i === 2 ? { ...w, volumeKg: 4000 } : w))
-    expect(deloadAdvice({ weeks: light, lifts: {}, today: 100 }).suggest).toBe(false)
-    const gap = steady.map((w, i) => (i === 1 ? { ...w, workouts: 0, volumeKg: 0 } : w))
-    expect(deloadAdvice({ weeks: gap, lifts: {}, today: 100 }).suggest).toBe(false)
-  })
-  it('die laufende Woche zählt nicht mit', () => {
-    const r = deloadAdvice({ weeks: [...steady.slice(0, -1), week(9, 0, 0)], lifts: {}, today: 100 })
-    expect(r.suggest).toBe(true)
-  })
-  it('Leistungsdelle bei mindestens zwei Grundübungen', () => {
-    const drop = [100, 100, 100, 90, 90]
-    const lifts = { a: drop, b: drop, c: [100, 100, 100, 100, 100] }
-    const r = deloadAdvice({ weeks: steady.slice(-2), lifts, today: 100 })
-    expect(r.suggest).toBe(true)
-    expect(r.reasons[0]).toMatch(/2 Grundübungen/)
-    expect(deloadAdvice({ weeks: steady.slice(-2), lifts: { a: drop, c: lifts.c }, today: 100 }).suggest).toBe(false)
-    expect(deloadAdvice({ weeks: steady.slice(-2), lifts: { a: [100, 90], b: [100, 90] }, today: 100 }).suggest).toBe(false)
-  })
-  it('"Später" blendet den Hinweis aus', () => {
-    expect(deloadAdvice({ weeks: steady, lifts: {}, today: 100, snoozedUntil: 110 }).suggest).toBe(false)
-    expect(deloadAdvice({ weeks: steady, lifts: {}, today: 111, snoozedUntil: 110 }).suggest).toBe(true)
   })
 })

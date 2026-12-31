@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { MINE, ORES, SMELT, TREASURES, TREASURE_ODDS, UPGRADES, BLOCK, MINE_ZONES } from '../config/mine'
+import { MINE, ORES, SMELT, UPGRADES, BLOCK, MINE_ZONES } from '../config/mine'
 import type { SetRecord } from '../db/types'
-import { START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult, restBag, restDays, rollTreasure, saleLines, seeded, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, hitBlock, withoutBlock, isWarden, wardenFalls, zoneOf } from './mine'
+import { START_LEVELS, bagCount, bagValue, convertLevels, haulOf, jumpMult, materialIndex, maxLevels, mineFactor, heatShare, nextDepth, nextJump, priceMult, restBag, restDays, saleLines, starsOf, treasureBonus, unlockedCount, upgradeCost, upgradeMult, blockReward, blockStage, blocksWorth, hitBlock, withoutBlock, isWarden, wardenFalls, zoneOf } from './mine'
 import { simulateMine } from './mineSim'
 import { formatMoney, fullMoney } from './money'
 
@@ -87,16 +87,20 @@ describe('Verkauf und Ausbau', () => {
       expect(upgradeMult(n.cart)).toBeGreaterThanOrEqual(1.15 ** l)
     }
   })
-  it('neue Schicht braucht Geld und Level', () => {
-    expect(nextDepth(0, 1e9, 1)).toMatchObject({ affordable: true, levelOk: false })
-    expect(nextDepth(0, 0, 9)).toMatchObject({ affordable: false, levelOk: true })
-    expect(nextDepth(ORES.length - 1, 1e99, 100).next).toBeNull()
+  it('neue Schicht kostet nur Geld', () => {
+    expect(nextDepth(0, 1e9)).toMatchObject({ affordable: true })
+    expect(nextDepth(0, 0)).toMatchObject({ affordable: false })
+    expect(nextDepth(ORES.length - 1, 1e99).next).toBeNull()
+  })
+  it('jeder zehnte Block ist ein Wächter und zählt fünffach', () => {
+    expect(blocksWorth(0, 1)).toBe(1)
+    expect(blocksWorth(9, 1)).toBe(BLOCK.wardenLoad)
+    expect(blocksWorth(8, 3)).toBe(2 + BLOCK.wardenLoad)
   })
   it('Preise und Kosten der Schichten steigen', () => {
     for (let i = 1; i < ORES.length; i++) {
       expect(ORES[i].price).toBeGreaterThan(ORES[i - 1].price)
       expect(ORES[i].cost).toBeGreaterThan(ORES[i - 1].cost)
-      expect(ORES[i].level).toBeGreaterThan(ORES[i - 1].level)
     }
   })
 })
@@ -147,13 +151,6 @@ describe('Ruhetage', () => {
 })
 
 describe('Schätze', () => {
-  it('Chancen ergeben zusammen 100 %, bessere Kisten haben bessere Chancen', () => {
-    for (const o of Object.values(TREASURE_ODDS)) expect(Object.values(o).reduce((a, x) => a + x, 0)).toBeCloseTo(1)
-    for (const k of ['legendaer', 'mythisch'] as const) {
-      expect(TREASURE_ODDS.silver[k]).toBeGreaterThan(TREASURE_ODDS.wood[k])
-      expect(TREASURE_ODDS.gold[k]).toBeGreaterThan(TREASURE_ODDS.silver[k])
-    }
-  })
   it('ein legendärer Schatz bringt immer volle 12 %, kleine Funde zählen zusammen', () => {
     expect(treasureBonus([])).toBe(0)
     expect(treasureBonus(['sattel', 'dreizack', 'gibtsnicht'])).toBeCloseTo(0.07)
@@ -163,13 +160,6 @@ describe('Schätze', () => {
     expect(treasureBonus(['elytra', 'elytra'])).toBeCloseTo(1.12 * 1.15 - 1)
     const many = Array.from({ length: 50 }, () => 'dreizack')
     expect((1 + treasureBonus([...many, 'elytra'])) / (1 + treasureBonus(many))).toBeCloseTo(1.12)
-  })
-  it('Goldkisten geben nie nur Seltenes, jede Seltenheit kommt vor', () => {
-    const rnd = seeded(7)
-    const got = Array.from({ length: 2000 }, () => rollTreasure('gold', rnd))
-    expect(got.some((t) => t.rarity === 'selten')).toBe(false)
-    const all = new Set(Array.from({ length: 6000 }, () => rollTreasure('wood', rnd).id))
-    expect(all.size).toBe(TREASURES.length)
   })
 })
 
@@ -183,7 +173,7 @@ describe('Meilensteine der Wirtschaft', () => {
     expect(r[7].earned).toBeLessThan(1e6)
     expect(r[15].earned).toBeGreaterThan(1e6)
   })
-  it('1 Mrd. nach etwa eineinhalb Monaten, 1 Trillion nach etwa 4 Monaten', () => {
+  it('1 Mrd. nach etwa 7 Wochen, 1 Trillion nach etwa 5 Monaten', () => {
     expect(r[19].earned).toBeLessThan(1e9)
     expect(r[39].earned).toBeGreaterThan(1e9)
     expect(r[55].earned).toBeLessThan(1e18)
@@ -192,11 +182,11 @@ describe('Meilensteine der Wirtschaft', () => {
   it('anfangs jede Woche Neues, nach anderthalb Jahren ist noch etwas übrig', () => {
     expect(r[7].open).toBeGreaterThanOrEqual(3)
     expect(r[59].open).toBeGreaterThanOrEqual(6)
-    expect(r[311].open).toBeLessThan(UPGRADES.length)
+    expect(r[311].depth).toBeLessThan(ORES.length - 1)
     expect(r[415].earned).toBeLessThan(1e60)
   })
-  it('fast jedes Workout reicht für einen Ausbau, nie für eine Flut', () => {
-    expect(r.filter((x) => x.bought === 0).length).toBeLessThan(r.length * 0.08)
+  it('anderthalb Jahre lang reicht fast jedes Workout für einen Ausbau, nie für eine Flut', () => {
+    expect(r.slice(0, 300).filter((x) => x.bought === 0).length).toBeLessThan(300 * 0.03)
     expect(Math.max(...r.map((x) => x.bought))).toBeLessThan(30)
   })
 })

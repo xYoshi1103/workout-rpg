@@ -7,7 +7,7 @@ import { createDb } from '../db/db'
 import { loadPlans, resetTemplate, saveTemplate } from '../db/library'
 import { haulOf } from './mine'
 import { alreadyWarm } from './warmup'
-import { computeSetXp, setEquivalents, workoutCounts } from './xp'
+import { workoutCounts } from './worth'
 import { autoSets, generatePlan, muscleFrequency, muscleSets, nextOpen, planMinutes, planName, postpone } from './setplan'
 
 const rest = { compound: 150, isolation: 75, core: 60 }
@@ -114,14 +114,10 @@ describe('Plan-Generator', () => {
   it('Cardio am Gerät ist so viel wert wie ein gleich langer Lauf', () => {
     const bike = { warmup: false, weightKg: 0, reps: 0, durationSec: 1200 }
     const run = { ...bike, distanceKm: 20 / 6 }
-    expect(setEquivalents(bike)).toBe(setEquivalents(run))
     expect(workoutCounts([bike])).toBe(true)
     expect(workoutCounts([{ ...bike, durationSec: 300 }])).toBe(false)
     const ore = (s: object) => haulOf({ share: 0.25, xpFactor: 1 }, [{ id: 1, loggedAt: 1, exerciseId: 'x', warmup: false, ...s }], 1, 0).ores
     expect(ore(bike)).toEqual(ore(run))
-    const past = { ...bike, id: 1, workoutId: 1, exerciseId: 'fahrrad', loggedAt: 1 }
-    const xp = computeSetXp({ set: { ...bike, workoutId: 2, loggedAt: 2 }, bodyKg: 0, history: [past], workoutSets: [], factor: 1, streakMult: 1, comebackMult: 1, hasPr: false, exerciseId: 'fahrrad' })
-    expect(xp.total).toBe(450)
   })
   it('Namen', () => {
     expect(planName(['brust'], true)).toBe('Brust + Cardio')

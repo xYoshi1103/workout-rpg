@@ -7,7 +7,8 @@ export interface ShareInput {
   cardioMin: number
   sets: number
   seconds: number
-  streakDays: number
+  /** Woche im 10-Wochen-Programm */
+  week?: number
 }
 
 export interface ShareFacts {
@@ -35,7 +36,7 @@ export function shareFacts(x: ShareInput, weight: WeightUnit, distance: Distance
     stats: [
       ...(x.sets > 0 ? [{ value: String(x.sets), label: x.sets === 1 ? 'Satz' : 'Sätze' }] : []),
       { value: String(minutes), label: minutes === 1 ? 'Minute' : 'Minuten' },
-      { value: String(x.streakDays), label: x.streakDays === 1 ? 'Tag Streak' : 'Tage Streak' },
+      ...(x.week ? [{ value: String(x.week), label: 'Programmwoche' }] : []),
     ],
   }
 }

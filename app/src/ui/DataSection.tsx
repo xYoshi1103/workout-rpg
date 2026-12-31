@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { backupFileName, buildBackup, parseBackup, resetData, restoreBackup, type BackupFile } from '../db/backup'
 import { db } from '../db/db'
@@ -7,8 +8,8 @@ import { Section } from './controls'
 import { Sheet } from './Sheet'
 
 /** Laedt ein JSON-Backup herunter und merkt sich den Zeitpunkt. */
-export async function downloadBackup(): Promise<void> {
-  const file = await buildBackup(db)
+export async function downloadBackup(withPhotos = false): Promise<void> {
+  const file = await buildBackup(db, Date.now(), withPhotos)
   const blob = new Blob([JSON.stringify(file)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -25,6 +26,7 @@ export function DataSection({ s }: { s: Settings }) {
   const input = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<BackupFile | null>(null)
   const [reset, setReset] = useState<'progress' | 'all' | null>(null)
+  const photos = useLiveQuery(() => db.photos.count(), []) ?? 0
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const last = s.lastBackupAt
@@ -43,14 +45,19 @@ export function DataSection({ s }: { s: Settings }) {
   }
 
   return (
-    <Section title="Daten & Backup" hint="Deine Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig.">
+    <Section title="Deine Daten" hint="Deine Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig.">
       <div className="card">
-        <div className="muted" style={{ marginBottom: 12 }}>Letztes Backup: <strong style={{ color: 'var(--text)' }}>{last}</strong></div>
+        <div className="muted" style={{ marginBottom: 12 }}>Letzte Sicherung: <strong style={{ color: 'var(--text)' }}>{last}</strong></div>
         <div className="choices">
-          <button className="btn-ghost" onClick={() => void downloadBackup().then(() => setMsg({ ok: true, text: 'Backup wurde heruntergeladen.' }))}>
-            Backup exportieren (JSON)
+          <button className="btn-ghost" onClick={() => void downloadBackup().then(() => setMsg({ ok: true, text: 'Sicherung wurde heruntergeladen.' }))}>
+            Sicherung speichern
           </button>
-          <button className="btn-ghost" onClick={() => input.current?.click()}>Backup importieren</button>
+          {photos > 0 && (
+            <button className="btn-ghost" onClick={() => void downloadBackup(true).then(() => setMsg({ ok: true, text: 'Sicherung mit Fotos wurde heruntergeladen.' }))}>
+              Sicherung mit {photos === 1 ? 'deinem Foto' : `deinen ${photos} Fotos`} speichern
+            </button>
+          )}
+          <button className="btn-ghost" onClick={() => input.current?.click()}>Sicherung einspielen</button>
           <input ref={input} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Backup-Datei wählen" onChange={(e) => void onFile(e.target.files?.[0])} />
         </div>
         {msg && <div role="status" style={{ marginTop: 12, color: msg.ok ? 'var(--lime)' : 'var(--pink)' }}>{msg.text}</div>}
@@ -59,7 +66,7 @@ export function DataSection({ s }: { s: Settings }) {
       <div className="card">
         <div style={{ fontWeight: 600, marginBottom: 4 }}>Zurücksetzen</div>
         <div className="muted" style={{ marginBottom: 12, fontSize: 14 }}>
-          Das kann nicht rückgängig gemacht werden. Exportiere vorher ein Backup, wenn du den Stand behalten willst.
+          Das kann nicht rückgängig gemacht werden. Speichere vorher eine Sicherung, wenn du den Stand behalten willst.
         </div>
         <div className="choices">
           <button className="btn-ghost" onClick={() => setReset('progress')}>Fortschritt zurücksetzen</button>
@@ -70,8 +77,8 @@ export function DataSection({ s }: { s: Settings }) {
       <Sheet open={reset !== null} title={reset === 'all' ? 'Wirklich alles löschen?' : 'Fortschritt löschen?'} onClose={() => setReset(null)}>
         <p className="muted" style={{ margin: 0 }}>
           {reset === 'all'
-            ? 'Alle Workouts, Level, XP, Abzeichen, Saisons, eigene Übungen und Einstellungen werden gelöscht. Die App startet danach wieder mit der Einrichtung.'
-            : 'Alle Workouts, Level, XP, Abzeichen und Saisons werden gelöscht. Deine Einstellungen und eigenen Übungen bleiben. Du startest wieder bei Level 1.'}
+            ? 'Alle Trainings, Rekorde, Fotos, die Mine, eigene Übungen und Einstellungen werden gelöscht. Die App startet danach wieder mit der Einrichtung.'
+            : 'Alle Trainings, Rekorde und deine Mine werden gelöscht, dein Programm endet. Fotos, Einstellungen und eigene Übungen bleiben.'}
         </p>
         <button
           className="btn-primary"
@@ -89,11 +96,11 @@ export function DataSection({ s }: { s: Settings }) {
         <button className="btn-ghost" onClick={() => setReset(null)}>Abbrechen</button>
       </Sheet>
 
-      <Sheet open={!!pending} title="Backup einspielen?" onClose={() => setPending(null)}>
+      <Sheet open={!!pending} title="Sicherung einspielen?" onClose={() => setPending(null)}>
         <p className="muted" style={{ margin: 0 }}>
           Sicherung vom {pending ? new Date(pending.exportedAt).toLocaleDateString('de-DE') : ''} mit{' '}
-          {pending?.tables.workouts?.length ?? 0} Workouts. Alle aktuellen Daten auf diesem Gerät werden ersetzt.
-          Exportiere vorher ein Backup, falls du den jetzigen Stand behalten willst.
+          {pending?.tables.workouts?.length ?? 0} Trainings{pending?.tables.photos ? ` und ${pending.tables.photos.length} Fotos` : ''}. Alle aktuellen Daten auf diesem Gerät werden ersetzt.
+          Speichere vorher eine Sicherung, falls du den jetzigen Stand behalten willst.
         </p>
         <button
           className="btn-primary"
@@ -101,8 +108,8 @@ export function DataSection({ s }: { s: Settings }) {
           onClick={async () => {
             try {
               if (pending) await restoreBackup(db, pending)
-              await ensureDefaults() // ältere Backups: Planverlauf und XP ergänzen
-              setMsg({ ok: true, text: 'Backup eingespielt.' })
+              await ensureDefaults() // ältere Sicherungen ergänzen
+              setMsg({ ok: true, text: 'Sicherung eingespielt.' })
             } catch {
               setMsg({ ok: false, text: 'Import fehlgeschlagen. Deine bisherigen Daten sind unverändert.' })
             }

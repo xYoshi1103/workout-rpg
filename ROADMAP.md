@@ -184,3 +184,18 @@ Richtwerte aus der Simulation (`game/mineSim.ts`): 1 Mio. nach rund 1 Monat, 1 M
 Datenbank-Version 10 mit `mine`, `hauls`, `treasures`, alles im Backup enthalten. `runs` bleibt nur als Verlauf.
 
 Danach ergänzt: Ränge passen zur Mine (RANKS, Steinklopfer bis Minenlegende). Verkaufs-Klang mit echten Münz-Schwingungen (`lib/mineSound.ts`), Stollen heißt jetzt "Tiefer graben".
+
+## Umbau: 10-Wochen-Programm, Mine und Fotos (31.12.2026)
+
+Raus sind XP, Level, Ränge, Prestige, Karten, Quests, Bosse, Kisten, Schätze, Abzeichen, Kumpel, Tiefenbohrung, Streak, Ziele, Rückblicke und Saisons. Die Tabellen bleiben in der Datenbank, offene Kisten und Kumpel wurden einmalig zu Geld (`retireExtras`).
+
+| Neu | Wo | Zahlen in |
+|---|---|---|
+| 10-Wochen-Programm, verpasste Tage rutschen nach hinten | Heute, `/plan`, `game/program.ts` | `config/program.ts` |
+| Vorgabe je Satz mit letztem Ergebnis, Vorschlag und Pause aus dem Plan | `/workout` | `config/program.ts` |
+| Vorher-Nachher-Fotos mit Vergleichsregler | `/fotos` | |
+| Kamera mit altem Foto durchsichtig darüber, Selbstauslöser 3 oder 10 s | `/fotos/kamera` | |
+| Tiefer graben kostet nur noch Geld | `/mine` | LAYER_GROWTH |
+
+Richtwerte aus der Simulation: 1 Mio. nach rund 3 Wochen, 1 Mrd. nach rund 7 Wochen, 1 Trillion nach rund 5 Monaten.
+Datenbank-Version 11 mit `photos`. Fotos kommen nur auf Wunsch in die Sicherung.

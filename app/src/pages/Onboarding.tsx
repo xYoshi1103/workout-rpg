@@ -3,16 +3,35 @@ import { useState } from 'react'
 import { db } from '../db/db'
 import type { Settings } from '../db/types'
 import { useDraftSettings } from '../ui/useDraftSettings'
-import { DaysSection, FeelSection, FigureSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
-import type { SectionProps } from '../ui/SettingsSections'
+import { FeelSection, FigureSection, UnitsSection, type SectionProps } from '../ui/SettingsSections'
+import { useToday } from '../db/workouts'
+import { weekStart, weekdayOf } from '../lib/date'
+import { Choice, Section } from '../ui/controls'
+
+function ProgramStep({ s, set }: SectionProps) {
+  const today = useToday()
+  const monday = weekStart(today) + 7
+  const value = !s.program ? 'none' : s.program.day === today ? 'today' : 'monday'
+  return (
+    <Section title="10-Wochen-Programm" hint="Erst vier, dann fünf Trainings pro Woche: Push, Pull und Beine. Verpasst du einen Tag, rutscht alles einfach nach hinten.">
+      <Choice
+        label="Wann startest du?"
+        value={value}
+        onChange={(v) => set({ program: v === 'none' ? undefined : { run: Date.now(), day: v === 'today' ? today : monday } })}
+        options={[
+          { value: 'today', label: 'Heute starten' },
+          ...(weekdayOf(today) !== 0 ? [{ value: 'monday', label: 'Am Montag starten' }] : []),
+          { value: 'none', label: 'Noch nicht', hint: 'Du kannst jederzeit starten oder frei trainieren' },
+        ]}
+      />
+    </Section>
+  )
+}
 
 const STEPS: Array<{ title: string; render: (p: SectionProps) => React.ReactNode }> = [
   { title: 'Deine Figur', render: (p) => <FigureSection {...p} /> },
-  { title: 'Fokus und Ziel', render: (p) => (<><FocusSection {...p} /><GoalSection {...p} /></>) },
-  { title: 'Rhythmus', render: (p) => <DaysSection {...p} /> },
-  { title: 'Plan', render: (p) => <SplitSection {...p} /> },
-  { title: 'Einheiten und Pausen', render: (p) => (<><UnitsSection {...p} /><RestSection {...p} /></>) },
-  { title: 'Gefühl', render: (p) => <FeelSection {...p} /> },
+  { title: 'Dein Plan', render: (p) => <ProgramStep {...p} /> },
+  { title: 'Einheiten und Gefühl', render: (p) => (<><UnitsSection {...p} /><FeelSection {...p} /></>) },
 ]
 
 export function Onboarding({ settings, onDone }: { settings: Settings; onDone: () => void }) {

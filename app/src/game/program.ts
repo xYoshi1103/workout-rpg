@@ -1,0 +1,199 @@
+import { LEGS_FROM_WEEK, MAX_PER_WEEK, PROGRAM, PROGRAM_WEEKS, SECONDS_PER_SET, WEEK_PATTERN, type ProgramSession } from '../config/program'
+import { REP_RANGES } from '../config/balance'
+import type { Exercise } from '../config/exercises'
+import type { SetPlan, SetRecord, Settings, WorkoutRecord } from '../db/types'
+import { epley1RM } from './strength'
+
+/** Liest "10-12@90 8-10s@60 …" */
+export function parseSets(text: string): SetPlan[] {
+  return text.split(' ').map((part) => {
+    const [what, rest] = part.split('@')
+    const base = { rest: Number(rest) }
+    if (what === 'frei') return { ...base, lo: 0, hi: 0, kind: 'free' as const }
+    if (what.startsWith('max')) return { ...base, lo: 1, hi: Number(what.slice(3)), kind: 'max' as const }
+    const kind = what.endsWith('s') ? { kind: 'side' as const } : what.endsWith('t') ? { kind: 'time' as const } : {}
+    const [lo, hi = lo] = what.replace(/[st]$/, '').split('-').map(Number)
+    return { ...base, lo, hi, ...kind }
+  })
+}
+
+export interface Slot {
+  /** Nummer im Programm, ab 0 */
+  index: number
+  week: number
+  session: ProgramSession
+  /** Geplanter Tag ab Programmstart, ab 0 */
+  offset: number
+}
+
+/** Alle Einheiten des Programms in Reihenfolge. Ab Woche 5 laufen Push, Pull und Beine fortlaufend weiter. */
+export const SLOTS: readonly Slot[] = (() => {
+  const out: Slot[] = []
+  let five = 0
+  for (let week = 1; week <= PROGRAM_WEEKS; week++) {
+    const legs = week >= LEGS_FROM_WEEK
+    let four = 0
+    ;(legs ? WEEK_PATTERN.five : WEEK_PATTERN.four).forEach((on, day) => {
+      if (!on) return
+      const session: ProgramSession = legs ? (['Push', 'Pull', 'Beine'] as const)[five++ % 3] : (['Push', 'Pull'] as const)[four++ % 2]
+      out.push({ index: out.length, week, session, offset: (week - 1) * 7 + day })
+    })
+  }
+  return out
+})()
+
+export const blockOf = (week: number) => PROGRAM.find((b) => week >= b.weeks[0] && week <= b.weeks[1]) ?? PROGRAM[PROGRAM.length - 1]
+export const daysIn = (week: number) => SLOTS.filter((s) => s.week === week).length
+
+export interface PlannedExercise {
+  id: string
+  sets: SetPlan[]
+}
+export const exercisesOf = (week: number, session: ProgramSession): PlannedExercise[] =>
+  (blockOf(week).sessions[session] ?? []).map(([id, sets]) => ({ id, sets: parseSets(sets) }))
+
+/** Geschätzte Dauer in Minuten mit Aufwärmen, auf 5 gerundet */
+export const sessionMinutes = (list: readonly PlannedExercise[]) =>
+  Math.round((5 + list.reduce((a, x) => a + x.sets.reduce((b, s) => b + SECONDS_PER_SET + s.rest, 0), 0) / 60) / 5) * 5
+
+/* ---------- Ablauf ---------- */
+
+export interface ProgramStart {
+  /** Kennung dieses Durchgangs (Zeitpunkt des Starts) */
+  run: number
+  /** Tageszahl der ersten Einheit */
+  day: number
+}
+export interface DoneSlot {
+  slot: number
+  day: number
+}
+
+/** Erledigte Einheiten dieses Durchgangs, jede nur einmal */
+export function doneSlots(workouts: readonly WorkoutRecord[], run: number, dayOf: (at: number) => number): DoneSlot[] {
+  const out = new Map<number, number>()
+  for (const w of workouts) if (w.program?.run === run && w.counted) out.set(w.program.slot, dayOf(w.startedAt))
+  return [...out].map(([slot, day]) => ({ slot, day })).sort((a, b) => a.slot - b.slot)
+}
+
+export interface Schedule {
+  /** Nächste offene Einheit. null = Programm geschafft */
+  next: Slot | null
+  /** Tag der nächsten Einheit (nie in der Vergangenheit) */
+  nextDay: number
+  /** Voraussichtliche Einheit je Tag, ab heute */
+  days: Map<number, Slot>
+  done: number
+}
+
+/**
+ * Verteilt die offenen Einheiten auf Tage. Der Abstand zur vorigen Einheit bleibt wie im Programm:
+ * Wer einen Tag auslässt, verschiebt alles danach, es fällt nichts weg.
+ */
+export function schedule(start: ProgramStart, done: readonly DoneSlot[], today: number): Schedule {
+  const have = new Map(done.map((d) => [d.slot, d.day]))
+  const open = SLOTS.filter((s) => !have.has(s.index))
+  const last = done.reduce<DoneSlot | null>((a, d) => (!a || d.day >= a.day ? d : a), null)
+  const days = new Map<number, Slot>()
+  let day = -Infinity
+  let prev: Slot | null = null
+  for (const s of open) {
+    const gap: number = prev ? Math.max(1, s.offset - prev.offset) : 0
+    if (prev) day += gap
+    else day = last ? last.day + Math.max(1, s.offset - SLOTS[last.slot].offset) : start.day + s.offset - SLOTS[0].offset
+    day = Math.max(day, today)
+    // Heute schon trainiert: die nächste Einheit ist frühestens morgen dran
+    if (last && day <= last.day) day = last.day + 1
+    days.set(day, s)
+    prev = s
+  }
+  return { next: open[0] ?? null, nextDay: open.length ? [...days.keys()][0] : today, days, done: have.size }
+}
+
+/** Volle Programmwochen über alle Durchgänge */
+export function fullWeeks(workouts: readonly WorkoutRecord[]): number {
+  const seen = new Map<string, Set<number>>()
+  for (const w of workouts) {
+    const slot = w.program && SLOTS[w.program.slot]
+    if (!w.program || !slot || !w.counted) continue
+    const key = `${w.program.run}:${slot.week}`
+    seen.set(key, (seen.get(key) ?? new Set()).add(w.program.slot))
+  }
+  return [...seen].filter(([key, slots]) => slots.size >= daysIn(Number(key.split(':')[1]))).length
+}
+
+/** Bringt eine Programm-Einheit heute volles Erz? Höchstens eine am Tag und so viele in sieben Tagen, wie das Programm vorsieht. */
+export const inBudget = (pastDays: readonly number[], today: number) =>
+  !pastDays.includes(today) && pastDays.filter((d) => d > today - 7 && d < today).length < MAX_PER_WEEK
+
+/* ---------- Vorschlag je Satz ---------- */
+
+type Done = Pick<SetRecord, 'weightKg' | 'reps'>
+export interface SetAdvice extends Done {
+  kind: 'more-weight' | 'more-reps' | 'hold' | 'less-weight' | 'start'
+}
+
+/** Gewicht, das bei diesen Wiederholungen etwa geht, auf Schritte abgerundet */
+function weightFor(from: Done, reps: number, stepKg: number, bodyKg: number): number {
+  const max = epley1RM(from.weightKg + bodyKg, from.reps)
+  const kg = max / (1 + reps / 30) - bodyKg
+  return stepKg > 0 ? Math.max(0, Math.floor(kg / stepKg + 1e-6) * stepKg) : 0
+}
+
+/**
+ * Was ist im nächsten Satz dran?
+ * `last` = derselbe Satz vom letzten Mal, `before` = der vorige Satz heute, `startKg` = ohne jede Erfahrung.
+ * Oben im Bereich angekommen: mehr Gewicht. Sonst eine Wiederholung mehr.
+ */
+export function adviseSet(p: SetPlan, x: AdviceInput): SetAdvice {
+  const a = advise(p, x)
+  const { last, before } = x
+  // Heute lief es schon besser als gedacht: nicht wieder leichter werden
+  if (!p.kind && last && before && before.reps >= p.lo && before.weightKg > a.weightKg) return { weightKg: before.weightKg, reps: before.reps >= p.hi ? p.lo : before.reps, kind: 'more-weight' }
+  return a
+}
+
+interface AdviceInput { last?: Done; before?: Done; startKg: number; stepKg: number; bodyKg?: number }
+function advise(p: SetPlan, x: AdviceInput): SetAdvice {
+  const { last, before, startKg, stepKg, bodyKg = 0 } = x
+  if (p.kind === 'time') return { weightKg: 0, reps: Math.max(p.hi, last?.reps ?? 0), kind: last ? 'hold' : 'start' }
+  if (p.kind === 'free') {
+    const reps = last ? last.reps + 1 : before?.reps ?? 10
+    return { weightKg: last?.weightKg ?? before?.weightKg ?? startKg, reps, kind: last ? 'more-reps' : 'start' }
+  }
+  const lo = p.kind === 'max' ? Math.min(p.hi, 8) : p.lo
+  if (last) {
+    // Ganz anderer Bereich als letztes Mal (anderer Plan): Gewicht umrechnen
+    if (p.kind !== 'max' && stepKg > 0 && last.weightKg > 0 && (last.reps < p.lo - 3 || last.reps > p.hi + 3)) {
+      return { weightKg: weightFor(last, p.hi, stepKg, bodyKg), reps: p.lo, kind: 'hold' }
+    }
+    if (last.reps >= p.hi) return stepKg > 0 ? { weightKg: last.weightKg + stepKg, reps: lo, kind: 'more-weight' } : { weightKg: last.weightKg, reps: p.hi, kind: 'hold' }
+    if (p.kind !== 'max' && last.reps < p.lo - 1 && last.weightKg > 0) return { weightKg: Math.max(0, last.weightKg - stepKg), reps: p.lo, kind: 'less-weight' }
+    return { weightKg: last.weightKg, reps: Math.max(p.kind === 'max' ? 1 : p.lo, last.reps + 1), kind: 'more-reps' }
+  }
+  if (before) {
+    if (p.kind === 'max' || before.weightKg <= 0 || stepKg <= 0) return { weightKg: before.weightKg, reps: Math.min(p.hi, Math.max(1, before.reps)), kind: 'start' }
+    // Höchstens drei Schritte mehr auf einmal, damit der erste Tag nicht zu schwer wird
+    const kg = Math.min(before.weightKg + 3 * stepKg, weightFor(before, p.hi, stepKg, bodyKg))
+    return { weightKg: before.reps < p.lo ? Math.max(0, Math.min(kg, before.weightKg)) : Math.max(before.weightKg, kg), reps: p.lo, kind: 'start' }
+  }
+  return { weightKg: startKg, reps: p.kind === 'max' ? Math.min(p.hi, 6) : p.lo, kind: 'start' }
+}
+
+/** Kurz wie im Plan: „10–12“, „max. 12“, „10 je Seite“, „30 s“, „frei“ */
+export function planText(p: SetPlan): string {
+  if (p.kind === 'free') return 'frei'
+  const range = p.lo === p.hi || p.kind === 'max' ? String(p.hi) : `${p.lo}–${p.hi}`
+  return p.kind === 'max' ? `max. ${range}` : p.kind === 'side' ? `${range} je Seite` : p.kind === 'time' ? `${range} s` : range
+}
+
+/** Vorgabe für Satz `k`. Ohne Programm ergibt sie sich aus Übungsart und Trainingsziel. */
+export function planFor(w: Pick<WorkoutRecord, 'plan'>, e: Exercise, k: number, s: Pick<Settings, 'goal' | 'restSeconds'>): SetPlan {
+  // Nach dem Tauschen kann die Vorgabe nicht passen: Sekunden für eine Übung mit Wiederholungen oder umgekehrt
+  const list = w.plan?.[e.id]?.filter((p) => p.kind === 'free' || (p.kind === 'time') === !!e.timed)
+  if (list?.length) return list[Math.min(k, list.length - 1)]
+  const type = e.type === 'run' ? 'core' : e.type
+  if (e.timed) return { lo: 30, hi: 30, rest: s.restSeconds[type], kind: 'time' }
+  const [lo, hi] = REP_RANGES[s.goal][type]
+  return { lo, hi, rest: s.restSeconds[type] }
+}

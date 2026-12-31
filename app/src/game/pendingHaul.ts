@@ -11,9 +11,6 @@ export interface PendingSet {
   vein: boolean
   prs: PersonalRecord[]
   bigMoment: boolean
-  xp: number
-  xpBefore: number
-  xpAfter: number
   goal?: GoalHitData
 }
 

@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+import { EXERCISE_BY_ID } from '../config/exercises'
+import { TRAINS } from '../config/muscles'
+import { PROGRAM } from '../config/program'
+import type { WorkoutRecord } from '../db/types'
+import { SLOTS, adviseSet, daysIn, exercisesOf, fullWeeks, inBudget, parseSets, planText, schedule } from './program'
+
+describe('Programm', () => {
+  it('alle Übungen gibt es, mit Muskeln und lesbaren Sätzen', () => {
+    for (const b of PROGRAM) for (const list of Object.values(b.sessions)) {
+      expect(new Set(list.map(([id]) => id)).size).toBe(list.length)
+      for (const [id, sets] of list) {
+        expect(EXERCISE_BY_ID[id], id).toBeDefined()
+        expect(TRAINS[id], id).toBeDefined()
+        for (const s of parseSets(sets)) {
+          expect(s.rest).toBeGreaterThanOrEqual(60)
+          expect(s.hi).toBeGreaterThanOrEqual(s.lo)
+          expect(Number.isInteger(s.lo)).toBe(true)
+        }
+      }
+    }
+  })
+  it('46 Einheiten: vier in Woche 1 bis 4, fünf ab Woche 5, Woche 6 beginnt mit Beinen', () => {
+    expect(SLOTS).toHaveLength(4 * 4 + 6 * 5)
+    expect(daysIn(4)).toBe(4)
+    expect(daysIn(5)).toBe(5)
+    expect(SLOTS.filter((s) => s.week === 1).map((s) => s.session)).toEqual(['Push', 'Pull', 'Push', 'Pull'])
+    expect(SLOTS.filter((s) => s.week === 5).map((s) => s.session)).toEqual(['Push', 'Pull', 'Beine', 'Push', 'Pull'])
+    expect(SLOTS.find((s) => s.week === 6)?.session).toBe('Beine')
+    for (const s of SLOTS) expect(exercisesOf(s.week, s.session).length).toBeGreaterThan(5)
+  })
+  it('Schreibweise', () => {
+    expect(parseSets('10-12@90 max12@90 8-10s@60 30t@60 frei@60').map(planText)).toEqual(['10–12', 'max. 12', '8–10 je Seite', '30 s', 'frei'])
+  })
+})
+
+describe('Ablauf', () => {
+  const start = { run: 1, day: 100 }
+  const days = (s: ReturnType<typeof schedule>, n: number) => [...s.days.keys()].slice(0, n)
+  it('ohne Pause genau wie im Plan', () => {
+    expect(days(schedule(start, [], 100), 5)).toEqual([100, 101, 103, 104, 107])
+    expect(days(schedule(start, [{ slot: 0, day: 100 }], 100), 3)).toEqual([101, 103, 104])
+  })
+  it('verpasstes Training rutscht nach hinten, nichts fällt weg', () => {
+    const s = schedule(start, [{ slot: 0, day: 100 }], 104)
+    expect(s.next?.index).toBe(1)
+    expect(days(s, 3)).toEqual([104, 106, 107])
+    expect(s.days.size).toBe(45)
+  })
+  it('Start in der Zukunft', () => expect(schedule(start, [], 97).nextDay).toBe(100))
+  it('nie mehr als drei Tage am Stück', () => {
+    const all = days(schedule(start, [], 100), 46)
+    for (const d of all) expect([d + 1, d + 2, d + 3].every((x) => all.includes(x))).toBe(false)
+  })
+  it('geschafft', () => expect(schedule(start, SLOTS.map((s) => ({ slot: s.index, day: 100 + s.offset })), 170).next).toBeNull())
+  it('jede geplante Einheit bringt Erz, eine zweite am selben Tag nicht', () => {
+    const all = SLOTS.map((s) => s.offset)
+    all.forEach((d, i) => expect(inBudget(all.slice(0, i), d)).toBe(true))
+    expect(inBudget([5], 5)).toBe(false)
+    expect(inBudget([1, 2, 3, 4, 5], 6)).toBe(false)
+  })
+  it('zählt volle Wochen', () => {
+    const w = (slot: number, counted = true) => ({ program: { run: 1, slot }, counted }) as WorkoutRecord
+    expect(fullWeeks([0, 1, 2].map((i) => w(i)))).toBe(0)
+    expect(fullWeeks([0, 1, 2, 3, 3, 4].map((i) => w(i)))).toBe(1)
+    expect(fullWeeks([w(0), w(1), w(2), w(3, false)])).toBe(0)
+  })
+})
+
+describe('Vorschlag je Satz', () => {
+  const [range, max, time, free] = parseSets('8-10@90 max12@90 30t@60 frei@60')
+  const kit = { startKg: 40, stepKg: 2.5 }
+  it('oben angekommen: mehr Gewicht, sonst eine Wiederholung mehr', () => {
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 10 } })).toMatchObject({ weightKg: 52.5, reps: 8, kind: 'more-weight' })
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 } })).toMatchObject({ weightKg: 50, reps: 9 })
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 6 } })).toMatchObject({ weightKg: 47.5, reps: 8 })
+    // Heute lief es schon besser: beim höheren Gewicht bleiben
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, before: { weightKg: 52.5, reps: 9 } })).toMatchObject({ weightKg: 52.5, reps: 9 })
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, before: { weightKg: 52.5, reps: 11 } })).toMatchObject({ weightKg: 52.5, reps: 8 })
+    expect(adviseSet(range, { ...kit, last: { weightKg: 50, reps: 8 }, before: { weightKg: 52.5, reps: 6 } })).toMatchObject({ weightKg: 50, reps: 9 })
+  })
+  it('anderer Bereich als letztes Mal: Gewicht umgerechnet', () => {
+    const a = adviseSet(range, { ...kit, last: { weightKg: 50, reps: 18 } })
+    expect(a.weightKg).toBeGreaterThan(50)
+    expect(a.weightKg).toBeLessThanOrEqual(60)
+  })
+  it('ohne Erfahrung: Startgewicht, danach aus dem vorigen Satz', () => {
+    expect(adviseSet(range, kit).weightKg).toBe(40)
+    expect(adviseSet(parseSets('6-8@90')[0], { ...kit, before: { weightKg: 40, reps: 12 } }).weightKg).toBeGreaterThan(40)
+    expect(adviseSet(range, { ...kit, before: { weightKg: 40, reps: 5 } }).weightKg).toBeLessThanOrEqual(40)
+  })
+  it('Körpergewicht, Haltezeit und freie Anzahl', () => {
+    expect(adviseSet(max, { startKg: 0, stepKg: 2.5, bodyKg: 70, last: { weightKg: 0, reps: 7 } })).toMatchObject({ weightKg: 0, reps: 8 })
+    expect(adviseSet(max, { startKg: 0, stepKg: 2.5, bodyKg: 70, last: { weightKg: 0, reps: 12 } })).toMatchObject({ weightKg: 2.5, reps: 8 })
+    expect(adviseSet(time, { startKg: 0, stepKg: 0 }).reps).toBe(30)
+    expect(adviseSet(free, { startKg: 0, stepKg: 0, last: { weightKg: 0, reps: 15 } }).reps).toBe(16)
+  })
+})

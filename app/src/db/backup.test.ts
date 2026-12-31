@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { backupDue, backupFileName, buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { SCHEMA_VERSION, createDb } from './db'
 import { DEFAULT_SETTINGS } from './settings-defaults'
@@ -77,6 +77,36 @@ describe('Backup', () => {
     await restoreBackup(d, f)
     expect((await d.profile.get('main'))?.xp).toBe(7)
     expect(await d.settings.get('main')).toBeTruthy()
+  })
+})
+
+describe('Fotos in der Sicherung', () => {
+  const photo = { pose: 'front' as const, takenAt: 5, week: 1, image: new Blob([new Uint8Array([1, 2, 250])], { type: 'image/jpeg' }) }
+  beforeAll(() => {
+    // Node kennt keinen FileReader
+    vi.stubGlobal('FileReader', class {
+      result = ''
+      onload = () => {}
+      readAsDataURL(b: Blob) { void b.arrayBuffer().then((x) => { this.result = `data:${b.type};base64,${btoa(String.fromCharCode(...new Uint8Array(x)))}`; this.onload() }) }
+    })
+  })
+  // fake-indexeddb kann keine Blobs klonen, darum wird die Tabelle hier nur nachgestellt
+  it('sind nur auf Wunsch dabei', async () => {
+    const d = fresh()
+    vi.spyOn(d.photos, 'toArray').mockResolvedValue([{ id: 1, ...photo }] as never)
+    expect((await buildBackup(d)).tables.photos).toBeUndefined()
+    expect((await buildBackup(d, 1, true)).tables.photos).toEqual([{ id: 1, pose: 'front', takenAt: 5, week: 1, image: 'data:image/jpeg;base64,AQL6' }])
+  })
+  it('eine Sicherung ohne Fotos lässt die auf dem Handy in Ruhe, eine mit Fotos ersetzt sie', async () => {
+    const d = fresh()
+    await d.photos.put({ id: 1, pose: 'back', takenAt: 1, image: 'alt' as never })
+    const file = await buildBackup(d)
+    await restoreBackup(d, file)
+    expect(await d.photos.count()).toBe(1)
+    await restoreBackup(d, { ...file, tables: { ...file.tables, photos: [{ id: 4, pose: 'front', takenAt: 5, image: 'data:image/jpeg;base64,AQL6' }] } })
+    expect((await d.photos.toArray()).map((p) => p.id)).toEqual([4])
+    await resetData(d, 'progress')
+    expect(await d.photos.count()).toBe(1)
   })
 })
 

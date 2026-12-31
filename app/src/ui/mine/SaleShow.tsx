@@ -12,7 +12,6 @@ import { CoinIcon } from './Icons'
 import { CoinRain, type CoinRainHandle } from './CoinRain'
 import { Odometer, type OdometerHandle } from './Odometer'
 import { OreIcon } from './OreIcon'
-import { TreasureIcon } from './TreasureIcon'
 
 /** Beschleunigt am Anfang, bremst am Ende: so rattert es am schönsten */
 const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2)
@@ -21,7 +20,7 @@ const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2)
  * Der Verkauf: Erz für Erz zählt herunter, das Zählwerk rattert hoch, Münzen fliegen und stapeln sich.
  * Gebucht ist schon alles, die Anzeige kann also jederzeit übersprungen werden.
  */
-export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale; settings: Settings; treasure?: string; onClose: () => void }) {
+export function SaleShow({ sale, settings: s, onClose }: { sale: Sale; settings: Settings; onClose: () => void }) {
   const reduce = s.reduceMotion
   const [active, setActive] = useState(0)
   const [done, setDone] = useState(reduce)
@@ -110,8 +109,6 @@ export function SaleShow({ sale, settings: s, treasure, onClose }: { sale: Sale;
               <strong>{row.smelted ? row.ore.product : row.ore.name}</strong>
               <span className="num muted" ref={count}>{formatMoney(row.count)}</span>
             </motion.div>
-          ) : !done && treasure ? (
-            <div className="sale-ore"><span className="shake"><TreasureIcon id={treasure} size={140} /></span></div>
           ) : (
             <motion.div className="sale-ore" initial={reduce ? false : { scale: 0.2, rotate: -160 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }}>
               <span className="sale-rays" aria-hidden="true" />

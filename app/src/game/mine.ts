@@ -1,7 +1,7 @@
 import { cardioCredit, cardioMinutes, machineKm } from './strength'
 import { BASE_DAYS_PER_WEEK, CARDIO } from '../config/balance'
 import {
-  BLOCK, MATERIALS, MINE, ORES, SMELT, STARS, TREASURES, TREASURE_BY_ID, TREASURE_ODDS, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
+  BLOCK, MATERIALS, MINE, ORES, SMELT, STARS, TREASURE_BY_ID, TREASURE_RARITY, UPGRADE, UPGRADES, UPGRADE_BY_ID,
   type Ore, type TreasureRarity, type UpgradeKind, MINE_ZONES, ORES_PER_ZONE } from '../config/mine'
 import type { SetRecord, WorkoutRecord } from '../db/types'
 
@@ -180,6 +180,10 @@ export const isWarden = (broken: number) => (broken + 1) % BLOCK.wardenEvery ===
 /** Ist unter den `add` nächsten zerbrochenen Blöcken ein Wächter? */
 export const wardenFalls = (broken: number, add: number) => Math.floor((broken + add) / BLOCK.wardenEvery) > Math.floor(broken / BLOCK.wardenEvery)
 
+/** Wert der `add` nächsten zerbrochenen Blöcke in normalen Blöcken: ein Wächter zählt mehrfach */
+export const blocksWorth = (broken: number, add: number) =>
+  add + (Math.floor((broken + add) / BLOCK.wardenEvery) - Math.floor(broken / BLOCK.wardenEvery)) * (BLOCK.wardenLoad - 1)
+
 /** Zugabe für zerbrochene Blöcke: Erz der tiefsten offenen Schicht */
 export function blockReward(broken: number, factor: number, oreMult: number, depth: number): OreBag {
   if (broken <= 0 || factor <= 0) return {}
@@ -270,26 +274,10 @@ export const restBag = (last: OreBag | undefined, days: number): OreBag => {
   return Object.fromEntries(Object.entries(last).map(([k, v]) => [k, Math.ceil(v * MINE.restShare * days)]))
 }
 
-export type DepthState = { next: Ore | null; needLevel: number; affordable: boolean; levelOk: boolean }
-export function nextDepth(depth: number, money: number, level: number): DepthState {
+export type DepthState = { next: Ore | null; affordable: boolean }
+export function nextDepth(depth: number, money: number): DepthState {
   const next = ORES[depth + 1] ?? null
-  if (!next) return { next: null, needLevel: 0, affordable: false, levelOk: false }
-  return { next, needLevel: next.level, affordable: money >= next.cost, levelOk: level >= next.level }
-}
-
-export function rollTreasure(tier: 'wood' | 'silver' | 'gold', rnd: () => number) {
-  const odds = TREASURE_ODDS[tier]
-  const list = (Object.keys(odds) as TreasureRarity[]).filter((k) => odds[k] > 0)
-  let r = rnd() * list.reduce((a, k) => a + odds[k], 0)
-  const rarity = list.find((k) => (r -= odds[k]) < 0) ?? list[list.length - 1]
-  const pool = TREASURES.filter((t) => t.rarity === rarity)
-  return pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))]
-}
-
-/** Chance auf genau diesen Schatz in dieser Kiste */
-export const treasureChance = (tier: keyof typeof TREASURE_ODDS, id: string): number => {
-  const rarity = TREASURE_BY_ID[id].rarity
-  return TREASURE_ODDS[tier][rarity] / TREASURES.filter((t) => t.rarity === rarity).length
+  return { next, affordable: !!next && money >= next.cost }
 }
 
 /** Verkaufswert eines Schatzes, gemessen am Wert deiner letzten Ausbeute */

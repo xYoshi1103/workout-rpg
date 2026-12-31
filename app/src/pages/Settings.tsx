@@ -1,20 +1,18 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { SPLITS, WEEKDAYS_SHORT } from '../config/defaults'
-import { BODY_WEIGHT } from '../config/standards'
 import { useProfile } from '../db/settings'
 import type { Settings } from '../db/types'
-import { levelFromXp } from '../game/level'
 import { activeWorld } from '../game/worlds'
-import { formatDuration, formatWeight } from '../lib/format'
+import { formatDuration } from '../lib/format'
 import { Section } from '../ui/controls'
 import { DataSection } from '../ui/DataSection'
-import { BodySection, DaysSection, FeelSection, FigureSection, FocusSection, GoalSection, RestSection, SplitSection, UnitsSection } from '../ui/SettingsSections'
+import { FeelSection, FigureSection, GoalSection, RestSection, UnitsSection } from '../ui/SettingsSections'
 import { Sheet } from '../ui/Sheet'
 import { useDraftSettings } from '../ui/useDraftSettings'
+import { Icon } from '../ui/Icon'
+import { TestMenu } from '../ui/TestMenu'
 import { WorldPicker } from '../ui/WorldPicker'
 
-const FOCUS = { gym: 'Studio', run: 'Laufen', both: 'Beides' }
 const GOAL = { muscle: 'Muskeln', endurance: 'Ausdauer', maintain: 'Fit bleiben' }
 
 interface Row {
@@ -30,33 +28,39 @@ export function SettingsPage({ settings }: { settings: Settings }) {
   const s = p.s
   const profile = useProfile()
   const [open, setOpen] = useState<string | null>(null)
-  const world = activeWorld(profile?.world, levelFromXp(profile?.xp ?? 0).level, profile?.prestige)
+  /** Sieben schnelle Tipps auf die Überschrift öffnen das Testmenü */
+  const [test, setTest] = useState(false)
+  const taps = useRef<number[]>([])
+  const tap = () => {
+    taps.current = [...taps.current.filter((t) => Date.now() - t < 3000), Date.now()]
+    if (taps.current.length < 7) return
+    taps.current = []
+    setTest(true)
+  }
+  const world = activeWorld(profile?.world)
   const sound = [!s.reduceMotion, s.sound, s.haptics].filter(Boolean).length
 
   const groups: { title: string; rows: Row[] }[] = [
     {
-      title: 'Training',
-      rows: [
-        { title: 'Fokus und Ziel', value: `${FOCUS[s.focus]}, ${GOAL[s.goal]}`, content: <><FocusSection {...p} /><GoalSection {...p} /></> },
-        { title: 'Trainingstage', value: s.trainingDays.map((d) => WEEKDAYS_SHORT[d]).join(', '), content: <DaysSection {...p} /> },
-        { title: 'Plan', value: s.focus === 'run' ? 'Laufen' : (SPLITS.find((x) => x.id === s.split)?.label ?? ''), content: <SplitSection {...p} /> },
-        { title: 'Pausenzeiten', value: formatDuration(s.restSeconds.compound), content: <RestSection {...p} /> },
-      ],
-    },
-    {
       title: 'App',
       rows: [
-        { title: 'Aussehen', value: world.name, content: <Section title="Aussehen" hint="Farben der ganzen App. Weitere schaltest du mit deinem Level frei."><WorldPicker /></Section> },
+        { title: 'Aussehen', value: world.name, content: <Section title="Aussehen" hint="Farben der ganzen App."><WorldPicker /></Section> },
         { title: 'Figur', value: s.figure === 'f' ? 'Weiblich' : 'Männlich', content: <FigureSection {...p} fallback="m" /> },
         { title: 'Einheiten', value: `${s.weightUnit}, ${s.distanceUnit}`, content: <UnitsSection {...p} /> },
         { title: 'Animationen und Sound', value: sound === 3 ? 'An' : sound === 0 ? 'Aus' : 'Teils an', content: <FeelSection {...p} /> },
       ],
     },
     {
+      title: 'Freies Training',
+      rows: [
+        { title: 'Ziel', value: GOAL[s.goal], content: <GoalSection {...p} /> },
+        { title: 'Pausenzeiten', value: formatDuration(s.restSeconds.compound), content: <RestSection {...p} /> },
+      ],
+    },
+    {
       title: 'Daten',
       rows: [
-        { title: 'Körpergewicht', value: formatWeight(s.bodyWeightKg ?? BODY_WEIGHT.default, s.weightUnit), content: <BodySection {...p} /> },
-        { title: 'Backup', value: s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }) : 'noch nie', content: <DataSection s={s} /> },
+        { title: 'Sicherung', value: s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }) : 'noch nie', content: <DataSection s={s} /> },
       ],
     },
   ]
@@ -64,9 +68,10 @@ export function SettingsPage({ settings }: { settings: Settings }) {
 
   return (
     <div className="app">
-      <header className="header">
-        <h1>Einstellungen</h1>
-        <button className="icon-btn" aria-label="Zurück zum Dashboard" onClick={() => nav('/')}>✕</button>
+      <header className="tr-top">
+        <button type="button" className="icon-plain" aria-label="Zurück" onClick={() => nav('/')}><Icon name="back" /></button>
+        <h2 onClick={tap}>Einstellungen</h2>
+        <span className="icon-plain" aria-hidden="true" />
       </header>
       {groups.map((g) => (
         <section key={g.title} aria-label={g.title}>
@@ -86,6 +91,7 @@ export function SettingsPage({ settings }: { settings: Settings }) {
         <div className="set-sheet">{row?.content}</div>
         <button className="btn-primary" onClick={() => setOpen(null)}>Fertig</button>
       </Sheet>
+      <TestMenu open={test} onClose={() => setTest(false)} />
     </div>
   )
 }

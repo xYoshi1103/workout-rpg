@@ -9,5 +9,6 @@ const curl = { kg: 10, lb: 25 }
 export const PLATE_BARS: Record<string, { kg: number; lb: number }> = {
   bankdruecken: straight, schraegbank: straight, 'enges-bankdruecken': straight, schulterdruecken: straight,
   rudern: straight, kniebeuge: straight, rdl: straight, kreuzheben: straight, 'hip-thrust': straight,
-  'french-press': curl, 'scott-curls': curl,
+  'langhantel-curls': straight, 't-hantel-rudern': straight,
+  'french-press': curl, 'sz-curls': curl, 'scott-curls': curl,
 }

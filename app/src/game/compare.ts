@@ -16,8 +16,3 @@ export function compareLoad(kg: number): Comparison | null {
   return { item, count, text: `Das ist so viel wie ${what}.` }
 }
 
-/** Nächster Vergleich über der Last und wie viel noch fehlt. */
-export function nextCompare(kg: number): { item: CompareItem; missingKg: number } | null {
-  const item = COMPARES.find((c) => c.kg > kg)
-  return item ? { item, missingKg: item.kg - kg } : null
-}

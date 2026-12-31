@@ -32,8 +32,8 @@ export function ShareSheet({ content, onClose }: { content: ShareContent | null;
   }
 
   return (
-    <Sheet open={!!content} title="Dein Workout als Bild" onClose={onClose}>
-      {image ? <img className="share-preview" src={image.url} alt="Zusammenfassung deines Workouts" /> : <p className="muted">Das Bild wird gezeichnet …</p>}
+    <Sheet open={!!content} title="Dein Training als Bild" onClose={onClose}>
+      {image ? <img className="share-preview" src={image.url} alt="Zusammenfassung deines Trainings" /> : <p className="muted">Das Bild wird gezeichnet …</p>}
       {canShare && <button className="btn-primary" onClick={() => void navigator.share({ files: [image!.file] }).catch(() => {})}>Teilen</button>}
       <button className={canShare ? 'btn-ghost' : 'btn-primary'} disabled={!image} onClick={save}>Speichern</button>
       <button className="btn-ghost" onClick={onClose}>Schließen</button>

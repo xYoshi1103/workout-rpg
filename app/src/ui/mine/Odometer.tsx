@@ -6,6 +6,9 @@ export interface OdometerHandle {
   set: (value: number, rolling?: boolean) => void
 }
 
+/** Stellen vor dem Komma, ohne Rundungsfehler rund um glatte Zehnerzahlen */
+const digitsOf = (v: number) => String(Math.floor(Math.max(1, v))).length
+
 const STRIP = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
 
 /**
@@ -17,16 +20,16 @@ export function Odometer({ max, start, ref }: { max: number; start: number; ref?
   const cells = useRef<Array<HTMLSpanElement | null>>([])
   const seps = useRef<Array<HTMLSpanElement | null>>([])
   const { scale, unit, decimals, digits } = useMemo(() => {
-    if (max < 1e12) return { scale: 1, unit: '', decimals: 0, digits: Math.max(1, Math.floor(Math.log10(Math.max(1, max)) + 1e-9) + 1) }
+    if (max < 1e12) return { scale: 1, unit: '', decimals: 0, digits: digitsOf(max) }
     let e = Math.floor(Math.log10(max) / 3)
     if (max / 1000 ** e >= 1000) e++
-    const whole = Math.floor(Math.log10(Math.max(1, max / 1000 ** e)) + 1e-9) + 1
+    const whole = digitsOf(max / 1000 ** e + 1e-9)
     return { scale: 1000 ** e / 1000, unit: moneyParts(1000 ** e).unit, decimals: 3, digits: whole + 3 }
   }, [max])
 
   const draw = (value: number, rolling = false) => {
     const v = Math.max(0, value / scale)
-    const shown = Math.max(decimals + 1, Math.floor(Math.log10(Math.max(1, v)) + 1e-9) + 1)
+    const shown = Math.max(decimals + 1, digitsOf(v))
     for (let k = 0; k < digits; k++) {
       const el = cells.current[k]
       if (!el) continue

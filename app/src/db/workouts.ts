@@ -1,28 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import type { StreakInfo } from '../game/streak'
 import { dayNumber } from '../lib/date'
 import { db } from './db'
-import { loadStreak } from './history'
 import { getTemplate, loadPlans } from './library'
 import { getExercise } from '../config/exercises'
-import { clampSets, fallbackSets, lightSets, toMinutes } from '../game/setplan'
-import { inDeload } from '../game/deload'
+import { clampSets, fallbackSets, toMinutes } from '../game/setplan'
 import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeSet, removeWorkout } from './progress'
 import type { SetRecord, WorkoutRecord } from './types'
 
 export const FREE_SESSION = 'Freies Training'
 
 export async function startWorkout(session: string): Promise<number> {
-  const [settings, profile] = await Promise.all([db.settings.get('main'), db.profile.get('main')])
+  const settings = await db.settings.get('main')
   const plan = settings && (await loadPlans(db, settings)).find((p) => p.session === session)
   const ids = plan ? plan.items.map((x) => x.id) : await getTemplate(db, session)
-  const light = inDeload(profile?.deloads, dayNumber(Date.now()))
-  const goals = Object.fromEntries(ids.map((id) => {
-    const n = plan?.items.find((x) => x.id === id)?.sets ?? fallbackSets(id)
-    return [id, light ? lightSets(n) : n]
-  }))
-  return createWorkout(db, session, ids, Date.now(), goals, toMinutes(plan?.items ?? []))
+  const goals = Object.fromEntries(ids.map((id) => [id, plan?.items.find((x) => x.id === id)?.sets ?? fallbackSets(id)]))
+  return createWorkout(db, session, ids, Date.now(), { setGoals: goals, cardioMin: toMinutes(plan?.items ?? []) })
 }
 
 const isCardio = (id: string) => getExercise(id).type === 'run'
@@ -61,13 +54,14 @@ export async function swapExerciseInWorkout(workoutId: number, oldId: string, ne
       : w.exerciseIds.map((x) => (x === oldId ? newId : x))
     // Die neue Übung übernimmt die geplanten Sätze der alten
     const setGoals = w.exerciseIds.includes(newId) ? w.setGoals : { ...w.setGoals, [newId]: isCardio(newId) || isCardio(oldId) ? fallbackSets(newId) : setGoalOf(w, oldId) }
-    await db.workouts.update(workoutId, { exerciseIds: ids, setGoals })
+    const plan = w.plan?.[oldId] && !isCardio(newId) ? { ...w.plan, [newId]: w.plan[newId] ?? w.plan[oldId] } : w.plan
+    await db.workouts.update(workoutId, { exerciseIds: ids, setGoals, ...(plan && { plan }) })
   })
 }
 export const logSet = (s: Omit<SetRecord, 'id' | 'loggedAt' | 'prs'>) => addSet(db, s)
 export const deleteSet = (id: number) => removeSet(db, id)
 export const finishWorkout = (id: number) => completeWorkout(db, id)
-/** Verwirft ein Workout samt Sätzen und deren XP (nur für leere/abgebrochene Einheiten). */
+/** Verwirft ein Workout samt Sätzen (nur für leere Einheiten). */
 export const discardWorkout = (id: number) => removeWorkout(db, id)
 
 export async function addExerciseToWorkout(workoutId: number, exerciseId: string): Promise<void> {
@@ -127,16 +121,8 @@ export function useToday(): number {
   return day
 }
 
-/** true, sobald der Wochenplan voll ist */
-export function useWeekFull(): boolean {
+/** true, wenn ein Training jetzt über den Plan hinausginge */
+export function useWeekFull(program?: WorkoutRecord['program']): boolean {
   const today = useToday()
-  return useLiveQuery(() => isExtraWorkout(db), [today]) ?? false
-}
-
-export function useStreak(): StreakInfo | undefined {
-  const today = useToday()
-  return useLiveQuery(async () => {
-    const done = (await db.workouts.orderBy('startedAt').toArray()).filter((w) => w.counted)
-    return loadStreak(db, done.map((w) => dayNumber(w.startedAt)), today)
-  }, [today])
+  return useLiveQuery(() => isExtraWorkout(db, Date.now(), program), [today, program?.run, program?.slot]) ?? false
 }

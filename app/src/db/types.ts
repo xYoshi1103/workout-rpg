@@ -34,6 +34,30 @@ export interface Settings {
   bodyWeightKg?: number
   /** Eigenes Stangengewicht je Übung ('kg:bankdruecken'), fehlt = das übliche */
   barWeights?: Record<string, number>
+  /** Laufendes 10-Wochen-Programm: Kennung des Durchgangs und Tag der ersten Einheit */
+  program?: { run: number; day: number }
+}
+
+/** Vorgabe für einen Satz. `kind` fehlt bei einem normalen Bereich. */
+export interface SetPlan {
+  lo: number
+  hi: number
+  /** Pause danach in Sekunden */
+  rest: number
+  /** max: so viele wie gehen bis `hi`, side: je Seite, time: Sekunden halten, free: Anzahl frei */
+  kind?: 'max' | 'side' | 'time' | 'free'
+}
+
+/** Ansicht eines Körperfotos */
+export type Pose = 'front' | 'back' | 'legs'
+/** Körperfoto. Liegt nur auf diesem Gerät. */
+export interface PhotoRecord {
+  id?: number
+  pose: Pose
+  takenAt: number
+  /** Programmwoche bei der Aufnahme */
+  week?: number
+  image: Blob
 }
 
 /** Spielstand. Wird von Einstellungen NIE angefasst. */
@@ -82,6 +106,10 @@ export interface WorkoutRecord {
   exerciseIds: string[]
   /** Geplante Arbeitssätze je Übung, beim Start festgelegt. Ein Ziel, kein Muss. */
   setGoals?: Record<string, number>
+  /** Vorgabe je Satz und Übung (10-Wochen-Programm) */
+  plan?: Record<string, SetPlan[]>
+  /** Einheit im 10-Wochen-Programm: Durchgang und Nummer */
+  program?: { run: number; slot: number }
   /** Geplante Minuten je Cardio-Übung */
   cardioMin?: Record<string, number>
   /** Anteil am Wochenplan und XP-Faktoren, beim Start festgelegt (seit DB v3) */

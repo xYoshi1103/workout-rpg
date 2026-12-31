@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { dayNumber } from '../lib/date'
 import { buildBackup, parseBackup, resetData, restoreBackup } from './backup'
 import { createDb, type AppDB } from './db'
-import { openChestNow } from './engagement'
-import { testLevel, buyCrew, buyUpgrade, settleCrew, digDeeper, endTest, keepTreasure, loadStock, openMine, payDive, placeDive, retireRuns, sellAll, sellTreasure, testMoney, testOre } from './mine'
-import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeWorkout, startPrestige } from './progress'
-import { levelFromXp } from '../game/level'
+import { buyUpgrade, digDeeper, endTest, loadStock, openMine, retireExtras, retireRuns, sellAll, testMoney, testOre } from './mine'
+import { loadProgram, startProgramWorkout } from './program'
+import { addSet, completeWorkout, createWorkout, isExtraWorkout, removeWorkout } from './progress'
+import { SLOTS } from '../game/program'
 import { DEFAULT_SETTINGS } from './settings-defaults'
 
 let n = 0
@@ -22,10 +22,10 @@ async function fresh(): Promise<AppDB> {
   await d.planHistory.put({ day: 0, trainingDays: [0, 1, 3, 4] })
   return d
 }
-async function train(d: AppDB, at: number, kg = 80, rnd = () => 0.99) {
+async function train(d: AppDB, at: number, kg = 80) {
   const id = await createWorkout(d, 'Push', ['bankdruecken'], at)
   for (let i = 0; i < 6; i++) await addSet(d, { workoutId: id, exerciseId: 'bankdruecken', warmup: false, weightKg: kg, reps: 8 }, at + i * 60000)
-  await completeWorkout(d, id, at + 600000, rnd)
+  await completeWorkout(d, id, at + 600000)
   return id
 }
 
@@ -46,12 +46,11 @@ describe('Erz und Verkauf', () => {
     const out = await Promise.all([sellAll(d, D0), sellAll(d, D0)])
     expect(out.filter(Boolean)).toHaveLength(1)
   })
-  it('Mehrtraining bringt weder Erz noch Kiste', async () => {
+  it('Mehrtraining bringt kein Erz', async () => {
     const d = await fresh()
     for (const x of [0, 1, 3, 4]) await train(d, T0 + x * DAY)
-    const id = await train(d, T0 + 5 * DAY + 3600000, 80, () => 0)
+    const id = await train(d, T0 + 5 * DAY + 3600000)
     expect(await d.hauls.get(id)).toBeUndefined()
-    expect(await d.chests.get(`mine:${id}`)).toBeUndefined()
   })
   it('gelöschtes Workout nimmt Erz oder Erlös mit, nie unter null', async () => {
     const d = await fresh()
@@ -105,56 +104,14 @@ describe('Ausbauten', () => {
     await buyUpgrade(d, 'pick', D0)
     expect(await d.mine.get('main')).not.toHaveProperty('pick')
   })
-  it('neue Schicht braucht Geld und Level, Prestige verschließt nichts', async () => {
+  it('neue Schicht kostet nur Geld', async () => {
     const d = await fresh()
     await openMine(d, T0)
-    await d.mine.update('main', { money: 1e6 })
     expect(await digDeeper(d, D0)).toBe(false)
-    await d.profile.update('main', { maxLevel: 3 })
+    await d.mine.update('main', { money: 1e4 })
     expect(await digDeeper(d, D0)).toBe(true)
     expect((await d.mine.get('main'))!.depth).toBe(1)
-    expect(await digDeeper(d, D0)).toBe(false) // Eisen ab Level 4
-  })
-})
-
-describe('Schätze', () => {
-  it('Kiste gibt einen Schatz: behalten erhöht den Preis, später verkaufen geht einmal', async () => {
-    const d = await fresh()
-    const id = await train(d, T0, 80, () => 0)
-    const out = (await openChestNow(d, `mine:${id}`, () => 0.5, T0))!
-    expect(out.treasure).toMatchObject({ state: 'new', id: `mine:${id}` })
-    const before = (await loadStock(d, D0)).mult
-    await keepTreasure(d, out.treasure.id)
-    expect((await loadStock(d, D0)).mult).toBeGreaterThan(before)
-    const sale = (await sellTreasure(d, out.treasure.id, D0))!
-    expect(sale.total).toBe(out.treasure.value)
-    expect(await sellTreasure(d, out.treasure.id, D0)).toBeNull()
-    expect((await loadStock(d, D0)).mult).toBe(before)
-  })
-
-  it('Behaltener Schatz wächst im Wert mit und fällt nie unter den Wert beim Fund', async () => {
-    const d = await fresh()
-    await train(d, T0)
-    await d.treasures.bulkPut([
-      { id: 'a', item: 'drachenei', foundAt: 1, value: 200, state: 'kept' },
-      { id: 'b', item: 'drachenei', foundAt: 2, value: 1e9, state: 'kept' },
-    ])
-    await d.mine.update('main', { ups: { pick: 60 } })
-    const a = (await sellTreasure(d, 'a', D0))!
-    expect(a.total).toBeGreaterThan(200)
-    expect(a.after - a.before).toBe(a.total)
-    expect((await sellTreasure(d, 'b', D0))!.total).toBe(1e9)
-  })
-
-  it('Behalten und sofort verkaufen bringt nicht mehr als gleich verkaufen', async () => {
-    for (const keep of [false, true]) {
-      const d = await fresh()
-      await train(d, T0)
-      const { lastValue } = await loadStock(d, D0)
-      await d.treasures.put({ id: 'a', item: 'drachenei', foundAt: 1, value: lastValue * 5, state: 'new' })
-      if (keep) await keepTreasure(d, 'a')
-      expect(Math.abs((await sellTreasure(d, 'a', D0))!.total - lastValue * 5)).toBeLessThanOrEqual(lastValue * 0.01 + 5)
-    }
+    expect(await digDeeper(d, D0)).toBe(false)
   })
 })
 
@@ -169,7 +126,6 @@ describe('Testmenü', () => {
     expect((await loadStock(d, D0)).mine).toMatchObject({ money: real.money + 1e9, earned: real.earned })
     expect(await buyUpgrade(d, 'pick', D0, 'max')).not.toBeNull()
     await testMoney(d, (m) => m * 1000, D0)
-    await sellTreasure(d, 'a', D0)
     await train(d, T0 + DAY)
     await sellAll(d, D0 + 1)
     expect(await endTest(d, D0 + 1)).toBe(true)
@@ -247,83 +203,69 @@ describe('Umstieg', () => {
   })
 })
 
-describe('Tiefenbohrung', () => {
-  it('bucht den Einsatz ab, nie mehr als vorhanden, und zählt Gewinne nicht als verdient', async () => {
+describe('Umbau: ohne Kisten und Kumpel', () => {
+  it('Offenes wird einmal zu Geld, Behaltenes und Kumpel-Erz bleiben', async () => {
     const d = await fresh()
-    await d.mine.put({ id: 'main', money: 1000, earned: 1000, depth: 0, shiftDay: D0 })
-    expect(await placeDive(d, 400, D0)).toBe(400)
-    await payDive(d, 1200, D0)
-    expect(await d.mine.get('main')).toMatchObject({ money: 1800, earned: 1000 })
-    expect(await placeDive(d, 1e9, D0)).toBe(1800)
-    expect(await placeDive(d, 5, D0)).toBe(0)
-    expect((await d.mine.get('main'))!.money).toBe(0)
+    const id = await train(d, T0)
+    await sellAll(d, D0)
+    await d.chests.put({ id: 'c', tier: 'gold', earnedAt: 1, workoutId: id, exerciseId: 'x', improvement: 0 })
+    await d.chests.put({ id: 'alt', tier: 'gold', earnedAt: 1, workoutId: id, exerciseId: 'x', improvement: 0, openedAt: 2 })
+    await d.treasures.bulkPut([
+      { id: 'a', item: 'drachenei', foundAt: 1, value: 500, state: 'new' },
+      { id: 'b', item: 'elytra', foundAt: 1, value: 500, state: 'kept' },
+    ])
+    await d.mine.update('main', { kumpel: { levels: [0, 2], since: T0 }, crewOres: { kohle: 10.5 } })
+    const before = await loadStock(d, D0)
+    const got = await retireExtras(d, T0)
+    // Goldkiste 2, Kumpel 1 + 3 Ausbeuten, dazu der Schatz
+    expect(got).toBeGreaterThan(before.lastValue * 6)
+    const after = await loadStock(d, D0)
+    expect(after.mine.money).toBe(before.mine.money + got)
+    expect(after.mine.earned).toBe(before.mine.earned)
+    expect(after.mult).toBe(before.mult)
+    expect(after.crew).toEqual({ kohle: 10 })
+    expect(await d.chests.count()).toBe(2)
+    expect(await retireExtras(d, T0)).toBe(0)
   })
-})
-
-describe('Kumpel', () => {
-  it('werden bezahlt und schürfen Erz ins Lager, nur solange der Proviant reicht', async () => {
+  it('wartet, solange der Testmodus läuft', async () => {
     const d = await fresh()
     await train(d, T0)
-    await d.mine.update('main', { money: 1e9 })
-    expect(await buyCrew(d, 'upgrade', T0 + DAY)).toBe(false)
-    expect(await buyCrew(d, 'hire', T0 + DAY)).toBe(true)
-    const before = (await d.mine.get('main'))!
-    expect(before.kumpel).toEqual({ levels: [0], since: T0 + DAY })
-    const c = await settleCrew(d, T0 + 30 * DAY)
-    // Proviant reicht 3 Tage ab dem Training, gekauft wurde am zweiten
-    expect(c.gained).toBeGreaterThan(c.perDay * 1.9)
-    expect(c.gained).toBeLessThan(c.perDay * 2.1)
-    expect((await d.mine.get('main'))!.crewOres!.kohle).toBeCloseTo(c.counts[0] * (c.gained / c.perDay))
-    expect((await d.mine.get('main'))!.money).toBe(before.money)
-    expect((await settleCrew(d, T0 + 40 * DAY)).gained).toBe(0)
-  })
-
-  it('verkaufen ihr Erz mit dem Lager, es zählt nicht als verdient', async () => {
-    const d = await fresh()
-    await train(d, T0)
-    const own = (await loadStock(d, D0)).value
-    await d.mine.update('main', { crewOres: { kohle: 10.5 } })
-    const s = await loadStock(d, D0)
-    expect(s.crew).toEqual({ kohle: 10 })
-    expect(s.crewValue).toBeGreaterThan(0)
-    const sale = (await sellAll(d, D0))!
-    expect(sale.total).toBeCloseTo(own + s.crewValue)
-    const m = (await d.mine.get('main'))!
-    expect(m.earned).toBeCloseTo(own)
-    expect(m.crewOres!.kohle).toBeCloseTo(0.5)
-  })
-
-  it('kosten ohne Gold nichts und kommen nicht', async () => {
-    const d = await fresh()
-    expect(await buyCrew(d, 'hire', T0)).toBe(false)
-  })
-})
-
-describe('Testmenü: Level', () => {
-  it('hebt aufs Maximum und gibt danach den echten Stand zurück, auch nach einem Prestige', async () => {
-    const d = await fresh()
-    await train(d, T0)
-    const real = (await d.profile.get('main'))!
-    const badges = await d.achievements.count()
-    await testLevel(d, dayNumber(T0))
-    expect(levelFromXp((await d.profile.get('main'))!.xp).isMax).toBe(true)
-    expect(await startPrestige(d, T0 + DAY)).toBe(true)
-    await endTest(d, dayNumber(T0))
-    const after = (await d.profile.get('main'))!
-    expect([after.xp, after.prestige]).toEqual([real.xp, real.prestige])
-    expect(await d.achievements.count()).toBe(badges)
-  })
-})
-
-describe('Testmenü: Kumpel', () => {
-  it('sind im Testmodus auch ohne Training versorgt', async () => {
-    const d = await fresh()
+    await d.mine.put({ id: 'main', money: 10, earned: 10, depth: 0, shiftDay: D0, ups: { pick: 1, cart: 1 }, kumpel: { levels: [0], since: T0 } })
     await testMoney(d, () => 1e9, D0)
-    expect(await buyCrew(d, 'hire', T0)).toBe(true)
-    const c = await settleCrew(d, T0 + 10 * DAY)
-    expect(c.gained).toBeCloseTo(c.perDay * 10)
-    expect(c.fedUntil).toBeGreaterThan(T0 + 10 * DAY)
+    expect(await retireExtras(d, T0)).toBe(0)
     await endTest(d, D0)
-    expect((await d.mine.get('main'))!.kumpel).toBeUndefined()
+    expect(await retireExtras(d, T0)).toBeGreaterThan(0)
+  })
+})
+
+describe('10-Wochen-Programm', () => {
+  const session = async (d: AppDB, at: number) => {
+    const p = (await loadProgram(d, dayNumber(at)))!
+    const id = await startProgramWorkout(d, p.start, p.next!, at)
+    const w = (await d.workouts.get(id))!
+    for (const x of w.exerciseIds) for (let k = 0; k < w.setGoals![x]; k++) await addSet(d, { workoutId: id, exerciseId: x, warmup: false, weightKg: 20, reps: 8 }, at + 1000)
+    await completeWorkout(d, id, at + 3600000)
+    return id
+  }
+  it('jede geplante Einheit bringt Erz, eine zweite am selben Tag nicht, volle Wochen heben den Preis', async () => {
+    const d = await fresh()
+    await d.settings.update('main', { program: { run: 7, day: D0 } })
+    for (const s of SLOTS.slice(0, 9)) {
+      const id = await session(d, T0 + s.offset * DAY)
+      expect((await d.workouts.get(id))!.program).toEqual({ run: 7, slot: s.index })
+      expect(await d.hauls.get(id)).toBeDefined()
+    }
+    const extra = await session(d, T0 + SLOTS[8].offset * DAY + 7200000)
+    expect(await d.hauls.get(extra)).toBeUndefined()
+    expect((await loadStock(d, D0 + 20)).weeks).toBe(2)
+  })
+  it('ein ausgelassener Tag schiebt alles nach hinten', async () => {
+    const d = await fresh()
+    await d.settings.update('main', { program: { run: 7, day: D0 } })
+    await session(d, T0)
+    const p = (await loadProgram(d, D0 + 4))!
+    expect(p.next).toMatchObject({ week: 1, session: 'Pull' })
+    expect(p.nextDay).toBe(D0 + 4)
+    expect(p.week).toBe(1)
   })
 })

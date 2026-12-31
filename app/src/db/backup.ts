@@ -8,9 +8,24 @@ export interface BackupFile {
   tables: Record<string, unknown[]>
 }
 
-export async function buildBackup(db: AppDB, now = Date.now()): Promise<BackupFile> {
+const toDataUrl = (b: Blob) => new Promise<string>((ok, no) => {
+  const r = new FileReader()
+  r.onload = () => ok(r.result as string)
+  r.onerror = () => no(r.error)
+  r.readAsDataURL(b)
+})
+function fromDataUrl(url: string): Blob {
+  const [head, data] = url.split(',')
+  return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: head.slice(5).split(';')[0] })
+}
+
+/** Körperfotos sind nur dabei, wenn du sie ausdrücklich mitsichern willst. */
+export async function buildBackup(db: AppDB, now = Date.now(), withPhotos = false): Promise<BackupFile> {
   const tables: Record<string, unknown[]> = {}
-  for (const t of db.tables) tables[t.name] = await t.toArray()
+  for (const t of db.tables) {
+    if (t.name !== 'photos') tables[t.name] = await t.toArray()
+    else if (withPhotos) tables.photos = await Promise.all((await db.photos.toArray()).map(async (p) => ({ ...p, image: await toDataUrl(p.image) })))
+  }
   return { app: 'workout-rpg', schemaVersion: SCHEMA_VERSION, exportedAt: now, tables }
 }
 
@@ -43,10 +58,13 @@ export function parseBackup(text: string): BackupFile {
  * schlaegt etwas fehl, bleiben die alten Daten unveraendert.
  */
 export async function restoreBackup(db: AppDB, file: BackupFile): Promise<void> {
+  const photos = file.tables.photos?.map((p) => ({ ...(p as object), image: fromDataUrl((p as { image: string }).image) }))
   await db.transaction('rw', db.tables, async () => {
     for (const t of db.tables) {
+      // Sicherung ohne Fotos: die auf dem Handy bleiben
+      if (t.name === 'photos' && !photos) continue
       await t.clear()
-      const rows = file.tables[t.name]
+      const rows = t.name === 'photos' ? photos : file.tables[t.name]
       if (rows?.length) await t.bulkPut(rows)
     }
     if (!(await db.settings.get('main'))) await db.settings.put(DEFAULT_SETTINGS)
@@ -59,7 +77,7 @@ const PROGRESS_TABLES = ['workouts', 'sets', 'xpLog', 'questLog', 'achievements'
 
 /**
  * Setzt zurück, in EINER Transaktion.
- * 'progress': alle Workouts, XP, Level, Abzeichen und Saisons weg, Einstellungen und eigene Übungen bleiben.
+ * 'progress': alle Trainings, Rekorde und die Mine weg. Einstellungen, eigene Übungen und Fotos bleiben.
  * 'all': wirklich alles, die App startet wieder mit der Einrichtung.
  */
 export async function resetData(db: AppDB, mode: 'progress' | 'all', now = Date.now()): Promise<void> {
@@ -70,7 +88,7 @@ export async function resetData(db: AppDB, mode: 'progress' | 'all', now = Date.
     } else {
       for (const name of PROGRESS_TABLES) await db.table(name).clear()
       const keep = await db.settings.get('main')
-      if (keep) await db.settings.put({ ...keep, lastBackupAt: null })
+      if (keep) await db.settings.put({ ...keep, lastBackupAt: null, program: undefined })
     }
     await db.profile.put({ id: 'main', xp: 0, createdAt: now })
   })

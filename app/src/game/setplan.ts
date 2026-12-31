@@ -109,9 +109,6 @@ export function muscleFrequency(rotation: readonly string[], lists: Record<strin
   return (m: MuscleId) => out.get(m) ?? 1
 }
 
-/** Leichte Woche: etwa die Hälfte der Sätze. */
-export const lightSets = (n: number): number => Math.max(1, Math.ceil(n / 2))
-
 /* ---------- Ablauf im Workout ---------- */
 
 /** Nächste offene Übung nach `from`, danach von vorn. -1 = alles geschafft. */
