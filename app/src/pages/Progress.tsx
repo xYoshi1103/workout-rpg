@@ -2,11 +2,14 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getExercise } from '../config/exercises'
+import { useBody } from '../db/body'
 import { db } from '../db/db'
 import { usePhotos } from '../db/photos'
 import { useProgram } from '../db/program'
 import type { Settings } from '../db/types'
+import { bodyPoints, trend } from '../game/body'
 import { lifts, type Lift } from '../game/lifts'
+import { bodyText } from '../lib/bodyText'
 import { dateOfDay } from '../lib/date'
 import { setWords, valueText } from '../lib/liftText'
 import { Icon } from '../ui/Icon'
@@ -18,8 +21,9 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
   const program = useProgram()
   const sets = useLiveQuery(() => db.sets.toArray(), [])
   const photos = usePhotos()
+  const body = useBody()
   const [all, setAll] = useState(false)
-  if (!sets || !photos || program === undefined) return null
+  if (!sets || !photos || !body || program === undefined) return null
 
   const from = program ? dateOfDay(program.start.day).setHours(0, 0, 0, 0) : 0
   const since = lifts(sets, from)
@@ -36,6 +40,8 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
 
   const records = ever.flatMap((l) => l.days.filter((d) => d.record)).sort((a, b) => b.at - a.at)
 
+  const weight = bodyPoints(body, 'weight'), waist = bodyPoints(body, 'waist')
+  const curve = weight.length ? weight : waist
   const poses = photos.filter((p) => p.pose === (photos.find((x) => x.pose === 'front') ?? photos[0])?.pose)
   const first = poses[0], last = poses[poses.length - 1]
   const newest = photos.reduce((a, p) => Math.max(a, p.takenAt), 0)
@@ -52,6 +58,13 @@ export function ProgressPage({ settings: s }: { settings: Settings }) {
           {first ? <><PhotoImage photo={first} />{last !== first && <PhotoImage photo={last} className="right" />}</> : <Icon name="camera" size={38} />}
         </span>
         <span><strong>Vorher und nachher</strong><small>{photoText}</small></span>
+      </button>
+
+      <button type="button" className="rec-link body-link" onClick={() => nav('/koerper')}>
+        <span><strong>Gewicht und Bauch</strong><small className="num">{curve.length
+          ? [weight.length && bodyText('weight', weight[weight.length - 1].value, s), waist.length && `Bauch ${bodyText('waist', waist[waist.length - 1].value, s)}`].filter(Boolean).join(', ')
+          : 'Wenn du magst, trag deine Werte ein'}</small></span>
+        {curve.length > 1 && <Spark points={trend(curve)} color="var(--cyan)" />}<Icon name="next" />
       </button>
 
       {ever.length > 0 && (

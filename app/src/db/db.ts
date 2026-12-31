@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Exercise } from '../config/exercises'
 import type {
-  AchievementEntry, ChestRecord, GoalRecord, HaulRecord, MineRecord, PhotoRecord, PlanEntry, RunRecord, SpinRecord, Profile, QuestLogEntry, SetRecord, Settings, TemplateRecord, TreasureRecord, UnlockEntry, WorkoutRecord, XpEntry,
+  AchievementEntry, BodyRecord, ChestRecord, GoalRecord, HaulRecord, MineRecord, PhotoRecord, PlanEntry, RunRecord, SpinRecord, Profile, QuestLogEntry, SetRecord, Settings, TemplateRecord, TreasureRecord, UnlockEntry, WorkoutRecord, XpEntry,
 } from './types'
 
 /**
@@ -11,7 +11,7 @@ import type {
  * So zerstoeren Updates nie vorhandene Daten.
  * SCHEMA_VERSION muss immer die hoechste version() sein (ein Test prueft das).
  */
-export const SCHEMA_VERSION = 11
+export const SCHEMA_VERSION = 12
 
 export type AppDB = Dexie & {
   settings: Table<Settings, string>
@@ -33,6 +33,7 @@ export type AppDB = Dexie & {
   hauls: Table<HaulRecord, number>
   treasures: Table<TreasureRecord, string>
   photos: Table<PhotoRecord, number>
+  body: Table<BodyRecord, number>
 }
 
 export function createDb(name: string): AppDB {
@@ -101,6 +102,11 @@ export function createDb(name: string): AppDB {
   // Umbau auf Mine und Programm: Körperfotos. Alle alten Tabellen bleiben, auch die nicht mehr benutzten.
   d.version(11).stores({
     photos: '++id, pose',
+  })
+
+  // Körperwerte: Gewicht und Bauchumfang, ein Eintrag je Tag
+  d.version(12).stores({
+    body: 'day',
   })
 
   return d

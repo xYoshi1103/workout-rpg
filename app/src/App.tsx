@@ -4,6 +4,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import { useCustomExercises } from './db/library'
 import { useProfile, useSettings } from './db/settings'
 import { activeWorld } from './game/worlds'
+import { BodyPage } from './pages/Body'
 import { CameraPage } from './pages/Camera'
 import { ExercisesPage } from './pages/Exercises'
 import { LiftPage } from './pages/Lift'
@@ -78,6 +79,7 @@ export default function App() {
             <Route path="/fortschritt" element={<ProgressPage settings={settings} />} />
             <Route path="/rekorde" element={<RecordsPage settings={settings} />} />
             <Route path="/uebung/:id" element={<LiftPage settings={settings} />} />
+            <Route path="/koerper" element={<BodyPage settings={settings} />} />
             <Route path="/fotos" element={<PhotosPage settings={settings} />} />
             <Route path="/fotos/kamera" element={<CameraPage settings={settings} />} />
             <Route path="/einstellungen" element={<SettingsPage settings={settings} />} />

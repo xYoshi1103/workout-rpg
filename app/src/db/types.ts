@@ -65,6 +65,14 @@ export interface PhotoRecord {
   mask?: Blob | null
 }
 
+/** Körperwerte eines Tages, jeder Wert freiwillig */
+export interface BodyRecord {
+  /** Tageszahl, höchstens ein Eintrag je Tag */
+  day: number
+  weightKg?: number
+  waistCm?: number
+}
+
 /** Deine Entscheidung, als eine Übung nicht weiterging */
 export interface CoachChoice {
   /** less: leichter neu aufbauen, rest: länger pausieren, swap: getauscht, keep: weiter wie bisher */

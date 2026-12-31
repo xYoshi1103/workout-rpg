@@ -220,3 +220,7 @@ Ansichten: Vorne, Seite, Hinten, Beine, jeweils mit Umriss für Mann und Frau. A
 ### Trainer
 
 Kommt eine Übung drei Trainings lang nicht voran, steht vor dem ersten Satz eine Karte mit drei Vorschlägen: leichter neu aufbauen, eine Minute länger pausieren, ähnliche Übung (`game/coach.ts`, `pages/workout/CoachSheet.tsx`). Leichte Wochen und Pausen über drei Wochen zählen nicht. Die Entscheidung liegt im Profil (`coach`), danach wird neu gezählt. Ein Tausch gilt für den Rest des Durchgangs (`settings.program.swaps`) und lässt sich im Plan zurücknehmen. War ein Satz heute deutlich zu schwer, wird der nächste leichter vorgeschlagen (`adviseSet`, `lighter-now`).
+
+### Gewicht und Bauchumfang
+
+`/koerper` zeigt freiwillige Messungen als ruhige Kurve (`game/body.ts`, `ui/BodyChart.tsx`): Die Linie ist der geglättete Trend, die Punkte sind die Messungen. Ein Eintrag je Tag, Tabelle `body` (DB v12), gespeichert in kg und cm. Kein Ziel, keine Erinnerung, keine Bewertung. Nur zwei Fälle werden erklärt, die die Waage allein nicht zeigt (`bodyNote`). Die Fotoseite zeigt die Veränderung zwischen beiden Fotos.

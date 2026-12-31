@@ -63,6 +63,8 @@ export async function restoreBackup(db: AppDB, file: BackupFile): Promise<void> 
     for (const t of db.tables) {
       // Sicherung ohne Fotos: die auf dem Handy bleiben
       if (t.name === 'photos' && !photos) continue
+      // Sicherung von früher, als es noch keine Körperwerte gab: die eingetragenen bleiben
+      if (t.name === 'body' && !file.tables.body) continue
       await t.clear()
       const rows = t.name === 'photos' ? photos : file.tables[t.name]
       if (rows?.length) await t.bulkPut(rows)
@@ -77,7 +79,7 @@ const PROGRESS_TABLES = ['workouts', 'sets', 'xpLog', 'questLog', 'achievements'
 
 /**
  * Setzt zurück, in EINER Transaktion.
- * 'progress': alle Trainings, Rekorde und die Mine weg. Einstellungen, eigene Übungen und Fotos bleiben.
+ * 'progress': alle Trainings, Rekorde und die Mine weg. Einstellungen, eigene Übungen, Fotos und Körperwerte bleiben.
  * 'all': wirklich alles, die App startet wieder mit der Einrichtung.
  */
 export async function resetData(db: AppDB, mode: 'progress' | 'all', now = Date.now()): Promise<void> {

@@ -1,7 +1,11 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useBody } from '../db/body'
 import { deletePhoto, usePhotos } from '../db/photos'
 import type { PhotoRecord, Pose, Settings } from '../db/types'
+import { bodyPoints, valueNear, type BodyKind } from '../game/body'
+import { bodyChange } from '../lib/bodyText'
+import { dayNumber } from '../lib/date'
 import { POSES, POSE_LABEL, nextPose, outlineUrl, savePhoto } from '../lib/photo'
 import { BackgroundToggle } from '../ui/BackgroundToggle'
 import { Icon } from '../ui/Icon'
@@ -60,6 +64,7 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
   const [params, setParams] = useSearchParams()
   const pose = (POSES.find((p) => p === params.get('ansicht')) ?? 'front') as Pose
   const all = usePhotos()
+  const body = useBody() ?? []
   const [pick, setPick] = useState<{ left?: number; right?: number }>({})
   const [open, setOpen] = useState<PhotoRecord | null>(null)
   const [sure, setSure] = useState(false)
@@ -74,6 +79,13 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
   const close = () => { setOpen(null); setSure(false) }
   const camera = () => nav(`/fotos/kamera?ansicht=${pose}`)
   const more = nextPose(all)
+  /** Veränderung zwischen den beiden gezeigten Fotos, wenn um beide Tage herum gemessen wurde */
+  const between = (kind: BodyKind) => {
+    if (shown.length < 2) return null
+    const p = bodyPoints(body, kind), a = valueNear(p, dayNumber(left.takenAt)), b = valueNear(p, dayNumber(right.takenAt))
+    return a == null || b == null ? null : bodyChange(kind, b - a, s)
+  }
+  const changes = [{ name: 'Gewicht', text: between('weight') }, { name: 'Bauch', text: between('waist') }].filter((x) => x.text)
 
   return (
     <div className="app">
@@ -98,6 +110,11 @@ export function PhotosPage({ settings: s }: { settings: Settings }) {
         )}
       {list.length > 0 && <BackgroundToggle on={!!s.bodyOnly} busy={busy} />}
       </div>
+      {changes.length > 0 && (
+        <button type="button" className="between" onClick={() => nav('/koerper')} aria-label={`Zwischen beiden Fotos: ${changes.map((x) => `${x.name} ${x.text}`).join(', ')}. Verlauf ansehen`}>
+          {changes.map((x) => <span key={x.name}><small>{x.name}</small><b className="num">{x.text}</b></span>)}<Icon name="next" size={20} />
+        </button>
+      )}
       <div role="status">
         {busy && <p className="muted" style={{ margin: 0 }}>Der Körper wird ausgeschnitten. Beim ersten Mal lädt die App dafür einmalig etwa 20 MB.</p>}
         {failed && <p className="muted" style={{ margin: 0 }}>Das Ausschneiden hat nicht geklappt. Beim ersten Mal brauchst du dafür Internet.</p>}

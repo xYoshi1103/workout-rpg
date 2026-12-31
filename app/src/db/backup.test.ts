@@ -33,6 +33,24 @@ describe('Datenbank-Migration', () => {
   })
 })
 
+describe('Körperwerte in der Sicherung', () => {
+  it('sind dabei, eine ältere Sicherung löscht sie nicht, Fortschritt zurücksetzen auch nicht', async () => {
+    const a = fresh(), b = fresh()
+    await a.body.put({ day: 100, weightKg: 80.5, waistCm: 90 })
+    const file = await buildBackup(a)
+    await restoreBackup(b, parseBackup(JSON.stringify(file)))
+    expect(await b.body.toArray()).toEqual([{ day: 100, weightKg: 80.5, waistCm: 90 }])
+    const old = { ...file, schemaVersion: 11, tables: { ...file.tables } }
+    delete old.tables.body
+    await restoreBackup(b, parseBackup(JSON.stringify(old)))
+    expect(await b.body.count()).toBe(1)
+    await resetData(b, 'progress')
+    expect(await b.body.count()).toBe(1)
+    await resetData(b, 'all')
+    expect(await b.body.count()).toBe(0)
+  })
+})
+
 describe('Backup', () => {
   it('Export -> Import stellt alles wieder her', async () => {
     const a = fresh()

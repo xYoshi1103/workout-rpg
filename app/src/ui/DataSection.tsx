@@ -77,8 +77,8 @@ export function DataSection({ s }: { s: Settings }) {
       <Sheet open={reset !== null} title={reset === 'all' ? 'Wirklich alles löschen?' : 'Fortschritt löschen?'} onClose={() => setReset(null)}>
         <p className="muted" style={{ margin: 0 }}>
           {reset === 'all'
-            ? 'Alle Trainings, Rekorde, Fotos, die Mine, eigene Übungen und Einstellungen werden gelöscht. Die App startet danach wieder mit der Einrichtung.'
-            : 'Alle Trainings, Rekorde und deine Mine werden gelöscht, dein Programm endet. Fotos, Einstellungen und eigene Übungen bleiben.'}
+            ? 'Alle Trainings, Rekorde, Fotos, Körperwerte, die Mine, eigene Übungen und Einstellungen werden gelöscht. Die App startet danach wieder mit der Einrichtung.'
+            : 'Alle Trainings, Rekorde und deine Mine werden gelöscht, dein Programm endet. Fotos, Körperwerte, Einstellungen und eigene Übungen bleiben.'}
         </p>
         <button
           className="btn-primary"
